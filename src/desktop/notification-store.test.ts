@@ -24,5 +24,20 @@ test("sıralı atomik yazılar, hesap ayrımı ve bekleyen gönderimin belirsizl
     await writeFile(join(directory, `${account}.json`), invalid);
     await expect(store.load(account)).rejects.toThrow("korunuyor");
     expect(await readFile(join(directory, `${account}.json`), "utf8")).toBe(invalid);
+
+    // Eski v1 dosyada catchUpReached olmasa da okunur ve :catch-up-reached: gönderim kaydı korunur.
+    const legacyAccount = "c".repeat(64);
+    await writeFile(join(directory, `${legacyAccount}.json`), JSON.stringify({
+      version: 1,
+      preferences: {
+        leadMinutes: 10,
+        approaching: { native: true, telegram: false },
+        reached: { native: true, telegram: false },
+      },
+      deliveries: { "2026-10-21:catch-up-reached:native": { state: "accepted", attempts: 1, retryAt: 0 } },
+    }));
+    const legacyLoaded = await store.load(legacyAccount);
+    expect(legacyLoaded.preferences.catchUpReached).toEqual({ native: false, telegram: false });
+    expect(legacyLoaded.deliveries["2026-10-21:catch-up-reached:native"].state).toBe("accepted");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

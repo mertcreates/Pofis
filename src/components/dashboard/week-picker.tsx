@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Undo2 } from "lucide-react";
 import Icon from "../ui-icon.js";
 import { weekLabel, formatDate } from "@/domain/time";
 import { addDays, weekStart } from "@/domain/rules/calendar";
@@ -49,6 +50,17 @@ export function WeekPicker({
   }
   return (
     <div className="week-selector" role="group" aria-label={ui.reportPeriod}>
+      {week !== currentWeek && (
+        <button
+          type="button"
+          className="week-current-shortcut"
+          disabled={disabled}
+          onClick={() => choose(currentWeek)}
+        >
+          <Undo2 size={14} aria-hidden="true" />
+          <span>{ui.returnToCurrentWeek}</span>
+        </button>
+      )}
       <div className="chart-navigation">
         <button
           type="button"

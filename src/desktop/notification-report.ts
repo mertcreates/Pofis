@@ -16,5 +16,12 @@ export function notificationGoal(report: Report | null, plans: WorkPlans | null,
     .days.find(day => day.date === today);
   if (!day?.source.workingDay) return null;
   const at = targetExitAt(day.firstEntry, day.source.exitGoalSeconds);
-  return at === null ? null : { date: today, at };
+  if (at === null) return null;
+  const catchUp = day.source.catchUp;
+  const rawCatchUpAt = catchUp && !catchUp.closed &&
+    catchUp.remainingSeconds === 0 && catchUp.goalSeconds > (day.source.exitGoalSeconds ?? 0)
+    ? targetExitAt(day.firstEntry, catchUp.goalSeconds)
+    : null;
+  const catchUpAt = rawCatchUpAt !== null && dateKey(rawCatchUpAt) === today ? rawCatchUpAt : null;
+  return catchUpAt === null ? { date: today, at } : { date: today, at, catchUpAt };
 }

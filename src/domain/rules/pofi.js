@@ -48,17 +48,18 @@ function stateForProgress(progress, { isOpen = false } = {}) {
 
 function resolveBreakContext({ passages, day, today, isToday }) {
   if (!Array.isArray(passages) || !day?.date) {
-    return { uncertain: false, onBreak: false };
+    return { invalid: false, onBreak: false };
   }
   const passage = passageDay(passages, day.date, today ?? day.date);
-  if (passage.uncertain && !(isToday && passage.hasReliableOpenEntry)) {
-    return { uncertain: true, onBreak: false };
+  const invalid = passage.issues.some(issue => issue.kind === "invalid-record");
+  if (invalid) {
+    return { invalid: true, onBreak: false };
   }
   const onBreak =
     Boolean(isToday) &&
     passage.openEntry === null &&
     passage.intervals.length > 0;
-  return { uncertain: false, onBreak };
+  return { invalid: false, onBreak };
 }
 
 /**
@@ -92,7 +93,7 @@ export function pofiNote({
   if (
     record === "uncertain" ||
     (!isToday && record === "open") ||
-    breakContext.uncertain
+    breakContext.invalid
   ) {
     return buildResult("error");
   }

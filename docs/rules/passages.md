@@ -34,7 +34,7 @@ Bugünkü güvenilir açık giriş geçerli durumdur. Geçersiz saatte `time` al
 
 ## Kullanan yerler
 
-- [Günlük kayıt durumu](record-status.md) rapor adaptöründen bu analizin sonucunu alır; ara geçiş belirsizliğini ve geçmiş açık girişi korur.
+- [Günlük kayıt durumu](record-status.md) rapor adaptöründen bu analizin ürettiği `issues` ve `hasReliableOpenEntry` alanlarını kullanır; ham hareketler rapor ayrıntısında korunur.
 
 - [report.ts](../../src/domain/report.ts)
 

@@ -11,7 +11,7 @@ export const desktopScenarios = [
   { id: "leave", label: "İzinli gün", time: "14:30:00" },
   { id: "weekend", label: "Hafta sonu", time: "14:30:00" },
   { id: "no-entry", label: "Henüz giriş yok", time: "09:30:00" },
-  { id: "uncertain", label: "Belirsiz geçişler", time: "14:30:00" },
+  { id: "uncertain", label: "Eksik giriş kaydı", time: "14:30:00" },
 ] as const;
 
 export type DesktopScenarioId = typeof desktopScenarios[number]["id"];

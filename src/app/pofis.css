@@ -119,7 +119,61 @@
 .report-day-facts dd { margin: 0; }
 .report-day-facts dd small { display: block; color: var(--secondary); }
 .report-accordion-day { border-top: 1px solid var(--line); }
-.report-future-day { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 12px var(--panel-padding); color: var(--secondary); font-weight: 400; }
+.report-future-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px var(--panel-padding); color: var(--secondary); font-weight: 400; }
+.report-future-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.report-status-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.report-status-cell > small { flex-basis: 100%; }
+.report-inline-leave-btn,
+.report-inline-leave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.report-inline-leave-btn {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--accent-text);
+}
+.report-inline-leave-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.report-inline-leave-btn:focus:not(:focus-visible):not(:disabled) {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--accent-text);
+}
+.report-inline-leave {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--secondary);
+}
+.report-inline-leave:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.report-inline-leave:focus:not(:focus-visible):not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--secondary);
+}
+.report-inline-leave-btn:focus-visible:not(:disabled),
+.report-inline-leave:focus-visible:not(:disabled) {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+@media (pointer: coarse) {
+  .report-inline-leave-btn, .report-inline-leave { min-height: 44px; padding-inline: 12px; }
+}
 .daily-report-table tbody .report-future-cell { padding: 0; }
 .report-accordion-day > summary { display: flex; align-items: center; gap: 16px; padding: 16px var(--panel-padding); min-height: var(--control-height); list-style: none; cursor: pointer; color: var(--ink); }
 .report-accordion-day > summary::-webkit-details-marker { display: none; }
@@ -738,10 +792,47 @@ body {
 .chart-period,
 .week-selector {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   max-width: 100%;
+}
+.week-current-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.week-current-shortcut:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+}
+.week-current-shortcut:focus:not(:focus-visible):not(:disabled) {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--accent-text);
+}
+.week-current-shortcut:focus-visible:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.week-current-shortcut:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .week-current-shortcut { min-height: 44px; }
 }
 .week-selector .chart-navigation {
   gap: 4px;

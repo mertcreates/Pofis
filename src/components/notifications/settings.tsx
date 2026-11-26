@@ -142,7 +142,8 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
           <fieldset disabled={disabled}>
             <legend className="notification-sr-only">{ui.notifications.reminders}</legend>
             {([ ["approaching", ui.notifications.approachingTitle, ui.notifications.approachingDescription],
-              ["reached", ui.notifications.reachedTitle, ui.notifications.reachedDescription] ] as const).map(([kind, label, description]) =>
+              ["reached", ui.notifications.reachedTitle, ui.notifications.reachedDescription],
+              ["catchUpReached", ui.notifications.catchUpReachedTitle, ui.notifications.catchUpReachedDescription] ] as const).map(([kind, label, description]) =>
               <section className="notification-event" key={kind} aria-labelledby={`notification-${kind}`}>
                 <div className="notification-event-heading">
                   <h2 id={`notification-${kind}`}>{label}</h2>
@@ -285,15 +286,20 @@ function ActionFeedback({ id, result, deliveryError }: { id: string; result?: Fe
 }
 
 function NotificationTarget({ kind, channel, status, preferences, onChange }: {
-  kind: "approaching" | "reached"; channel: NotificationChannel;
+  kind: "approaching" | "reached" | "catchUpReached"; channel: NotificationChannel;
   status: NotificationStatus; preferences: NotificationPreferences; onChange: (value: boolean) => void;
 }) {
   const name = channel === "native" ? ui.notifications.native : ui.notifications.telegram;
   const available = channel === "native" ? status.nativeSupported : status.telegram.connected;
   const checked = preferences[kind][channel];
+  const eventTitle = kind === "approaching"
+    ? ui.notifications.approachingTitle
+    : kind === "reached"
+      ? ui.notifications.reachedTitle
+      : ui.notifications.catchUpReachedTitle;
   return <label className="notification-channel-switch">
     <input type="checkbox" role="switch"
-      aria-label={ui.notifications.targetLabel(kind === "approaching" ? ui.notifications.approachingTitle : ui.notifications.reachedTitle, name)}
+      aria-label={ui.notifications.targetLabel(eventTitle, name)}
       checked={checked} disabled={!checked && !available} onChange={event => onChange(event.target.checked)} />
     <span className="notification-switch-label">{name}</span>
     <span className="notification-switch-track" aria-hidden="true" />

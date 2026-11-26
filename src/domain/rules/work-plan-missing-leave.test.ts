@@ -97,8 +97,15 @@ test("markLeaveDays + changeWeekPlan diğer günlerin devrini dondurmaz, açığ
 
   const initial = emptyWorkPlans();
   const before = presentReport(report, initial.defaultPlan, now, false);
-  expect(before.blocked).toBe(true);
-  expect(before.days[2].source.catchUp).toBeNull();
+  expect(before.blocked).toBe(false);
+  expect(before.days[2].source.catchUp).toEqual({
+    goalSeconds: 32400,
+    deficitSeconds: 3600,
+    remainingSeconds: 0,
+    closed: false,
+    estimate: null,
+    extra: null,
+  });
   expect(missingPastWorkdays(before.days, week, wednesday)).toEqual(["2026-10-12"]);
 
   const locked = lockedDays(before.days, week, wednesday);

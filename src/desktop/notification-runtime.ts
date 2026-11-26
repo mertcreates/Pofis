@@ -1,7 +1,7 @@
 import { ui } from "../lib/ui-text.js";
 import { dateKey, weekStart, addDays } from "@/domain/rules/calendar";
-import { defaultNotificationPreferences, readNotificationPreferences, mesaiNotifications, NOTIFICATION_POLICY,
-  type NotificationChannel, type NotificationGoal } from "@/domain/rules/notifications";
+import { defaultNotificationPreferences, readNotificationPreferences, channelMesaiNotifications, isCatchUpNearTarget, NOTIFICATION_POLICY,
+  type NotificationChannel, type NotificationGoal, type NotificationKind } from "@/domain/rules/notifications";
 import { readStoredPlans } from "@/lib/plan-storage.js";
 import { readReportResponse } from "@/data/report-response";
 import type { WorkPlans } from "@/domain/rules/work-plan";
@@ -239,45 +239,55 @@ export function createNotificationRuntime(deps: Dependencies) {
       const current = requireAccount();
       const goal = notificationGoal(report, plans, now());
       publishGoal(goal);
-      const candidates = mesaiNotifications(goal, account.preferences, dateKey(now()), now(), eligibleSince);
-      for (const event of candidates) for (const channel of ["native", "telegram"] as const) {
-        if (current.generation !== generation || !account || !session || session.expiresAt <= now() ||
-            (account.preferencesRevision ?? 0) !== current.preferencesRevision) return;
-        if (!account.preferences[event.kind][channel] || (channel === "native" ? !deps.nativeSupported : !credentials)) continue;
-        const key = `${event.key}:${channel}`;
-        const previous = account.deliveries[key];
-        if (previous && (previous.state !== "failed" || previous.attempts >= NOTIFICATION_POLICY.maxAttempts || previous.retryAt > now())) continue;
-        const attempts = (previous?.attempts ?? 0) + 1;
-        await persist(value => {
-          if ((value.preferencesRevision ?? 0) !== current.preferencesRevision) return value;
-          const deliveries = Object.fromEntries(Object.entries(value.deliveries).filter(([key]) => key.slice(0, 10) >= dateKey(now() - 7 * 86400_000)));
-          return { ...value, deliveries: { ...deliveries, [key]: { state: "pending", attempts, retryAt: 0 } } };
-        }, current);
-        if (current.generation !== generation || now() >= event.expiresAt || session.expiresAt <= now() ||
-            (account!.preferencesRevision ?? 0) !== current.preferencesRevision) return;
-        if (syncing || pendingSync !== null || !account!.preferences[event.kind][channel] || (channel === "telegram" && !credentials) ||
-            notificationGoal(report, plans, now())?.at !== goal?.at) {
-          await persist(value => { const deliveries = { ...value.deliveries }; delete deliveries[key]; return { ...value, deliveries }; }, current);
-          continue;
+      const sameEventGoal = (expected: NotificationGoal | null, latest: NotificationGoal | null, kind: NotificationKind) => {
+        if (!expected || !latest || expected.date !== latest.date) return false;
+        if (kind === "approaching") return latest.at === expected.at;
+        if (kind === "catchUpReached") return (latest.catchUpAt ?? null) === (expected.catchUpAt ?? null);
+        const expectedNear = typeof expected.catchUpAt === "number" && expected.catchUpAt > expected.at && isCatchUpNearTarget(expected.at, expected.catchUpAt);
+        return latest.at === expected.at && (!expectedNear || (latest.catchUpAt ?? null) === expected.catchUpAt);
+      };
+      for (const channel of ["native", "telegram"] as const) {
+        if (channel === "native" ? !deps.nativeSupported : !credentials) continue;
+        const candidates = channelMesaiNotifications(goal, account.preferences, channel, dateKey(now()), now(), eligibleSince);
+        for (const event of candidates) {
+          if (current.generation !== generation || !account || !session || session.expiresAt <= now() ||
+              (account.preferencesRevision ?? 0) !== current.preferencesRevision) return;
+          if (!account.preferences[event.kind][channel]) continue;
+          const key = `${event.key}:${channel}`;
+          const previous = account.deliveries[key];
+          if (previous && (previous.state !== "failed" || previous.attempts >= NOTIFICATION_POLICY.maxAttempts || previous.retryAt > now())) continue;
+          const attempts = (previous?.attempts ?? 0) + 1;
+          await persist(value => {
+            if ((value.preferencesRevision ?? 0) !== current.preferencesRevision) return value;
+            const deliveries = Object.fromEntries(Object.entries(value.deliveries).filter(([key]) => key.slice(0, 10) >= dateKey(now() - 7 * 86400_000)));
+            return { ...value, deliveries: { ...deliveries, [key]: { state: "pending", attempts, retryAt: 0 } } };
+          }, current);
+          if (current.generation !== generation || now() >= event.expiresAt || session.expiresAt <= now() ||
+              (account!.preferencesRevision ?? 0) !== current.preferencesRevision) return;
+          if (syncing || pendingSync !== null || !account!.preferences[event.kind][channel] || (channel === "telegram" && !credentials) ||
+              !sameEventGoal(goal, notificationGoal(report, plans, now()), event.kind)) {
+            await persist(value => { const deliveries = { ...value.deliveries }; delete deliveries[key]; return { ...value, deliveries }; }, current);
+            continue;
+          }
+          let result: NotificationAccount["deliveries"][string];
+          try {
+            if (channel === "native") await deps.sendNative(event.title, event.body);
+            else await deps.sendTelegram(credentials!, event.title, event.body, controller.signal);
+            result = { state: "accepted", attempts, retryAt: 0 };
+            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
+              delete deliveryErrors[channel];
+          } catch (error) {
+            const failure = error instanceof DeliveryError ? error : new DeliveryError(ui.notificationErrors.deliveryFailed, null, true);
+            const retryAt = failure.retryAfterMs !== null && Number.isSafeInteger(failure.retryAfterMs) && failure.retryAfterMs >= 0
+              ? Math.min(Number.MAX_SAFE_INTEGER, now() + failure.retryAfterMs) : Number.MAX_SAFE_INTEGER;
+            result = { state: failure.uncertain ? "unknown" : "failed", attempts, retryAt, error: failure.message };
+            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
+              deliveryErrors[channel] = failure.message;
+          }
+          // Resolve account ownership and preference revision when the queued write runs.
+          await persistDeliveryResult(current, key, result);
+          publish();
         }
-        let result: NotificationAccount["deliveries"][string];
-        try {
-          if (channel === "native") await deps.sendNative(event.title, event.body);
-          else await deps.sendTelegram(credentials!, event.title, event.body, controller.signal);
-          result = { state: "accepted", attempts, retryAt: 0 };
-          if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
-            delete deliveryErrors[channel];
-        } catch (error) {
-          const failure = error instanceof DeliveryError ? error : new DeliveryError(ui.notificationErrors.deliveryFailed, null, true);
-          const retryAt = failure.retryAfterMs !== null && Number.isSafeInteger(failure.retryAfterMs) && failure.retryAfterMs >= 0
-            ? Math.min(Number.MAX_SAFE_INTEGER, now() + failure.retryAfterMs) : Number.MAX_SAFE_INTEGER;
-          result = { state: failure.uncertain ? "unknown" : "failed", attempts, retryAt, error: failure.message };
-          if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
-            deliveryErrors[channel] = failure.message;
-        }
-        // Resolve account ownership and preference revision when the queued write runs.
-        await persistDeliveryResult(current, key, result);
-        publish();
       }
     } catch (error) {
       if (tickGeneration !== generation) {
@@ -300,7 +310,7 @@ export function createNotificationRuntime(deps: Dependencies) {
       let changed = false;
       await persist(value => {
         changed = value.preferences.leadMinutes !== preferences.leadMinutes ||
-          (["approaching", "reached"] as const).some(kind =>
+          (["approaching", "reached", "catchUpReached"] as const).some(kind =>
             value.preferences[kind].native !== preferences[kind].native || value.preferences[kind].telegram !== preferences[kind].telegram);
         if (!changed) return value;
         const today = dateKey(now());

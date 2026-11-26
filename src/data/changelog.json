@@ -3,8 +3,15 @@
     "version": "1.3.0",
     "publishedOn": "2026-11-26",
     "features": [
-      "Bu haftanın önceki mesai günlerinde hiç giriş-çıkış kaydı yoksa açılan pencerede o günleri tek seferde “İzinli” işaretleyip haftalık hedefini güncelleyebilirsin.",
+      "Bu haftanın kayıtsız geçmiş mesai günlerini açılan pencerede tek seferde “İzinli” işaretleyebilir, giriş-çıkış raporundan da günleri tek tıkla izinli yapıp kaldırabilirsin.",
+      "Mesai planında günleri “Yarım izin” olarak işaretleyebilir, Planlama sekmesinde bu hafta için denediğin saat ve izinleri tek tıkla haftanın planına uygulayabilirsin.",
+      "Yemek menüsüne “Haftalık” görünüm eklendi; haftanın menülerini tek ekranda görüp istediğin güne geçebilirsin.",
+      "Pofi Mini’de önceki günlerden kalan açığı bugün kapatma saatini görebilir ve kayıtları yenileyebilirsin.",
+      "Bildirimlerde “Açığı kapatma saatinde” hatırlatması eklendi; önceki günlerden kalan açığı kapatacağın saat geldiğinde masaüstü veya Telegram’dan haber alabilirsin.",
       "Pofi’nin günlüğü, odasındaki çalışma notları, panel mesajları ve yemek yorumları daha doğal ve akıcı bir dille yenilendi."
+    ],
+    "fixes": [
+      "Giriş ve çıkışı eksiksiz günlerin süre ve haftalık toplam görünümü sadeleştirildi; eksik giriş veya çıkış olan günlerde doğrudan ilgili kayıt durumu gösteriliyor."
     ],
     "maintenance": [
       "Next.js güncel güvenlik sürümüne yükseltildi."

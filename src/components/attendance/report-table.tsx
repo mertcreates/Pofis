@@ -4,6 +4,7 @@ import Icon from "../ui-icon.js";
 import { ui } from "@/lib/ui-text.js";
 import type { DayReport } from "@/domain/attendance";
 import { weekday } from "@/domain/rules/calendar";
+import { WORKING_DAY_COUNT } from "@/domain/rules/work-plan";
 import {
   durationText,
   formatClock,
@@ -22,6 +23,10 @@ const DayRow = memo(function DayRow({
   today,
   compact,
   onLeave,
+  halfLeave,
+  canToggleLeave,
+  planBusy,
+  onToggleLeave,
   ref,
 }: {
   day: DayReport;
@@ -30,6 +35,10 @@ const DayRow = memo(function DayRow({
   today: string;
   compact: boolean;
   onLeave: boolean;
+  halfLeave: boolean;
+  canToggleLeave: boolean;
+  planBusy: boolean;
+  onToggleLeave?: (date: string, leave: boolean) => void;
   ref: Ref<DayRowHandle>;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -41,23 +50,39 @@ const DayRow = memo(function DayRow({
       setExpanded(true);
       setDetailsLoaded(true);
       if (row.current instanceof HTMLDetailsElement) row.current.open = true;
-      const target = row.current.querySelector<HTMLElement>("summary, .report-day-toggle") ?? row.current;
+      const target = row.current.querySelector<HTMLElement>("summary, .report-day-toggle, .report-inline-leave-btn, .report-inline-leave") ?? row.current;
       target.focus({ preventScroll: true });
       row.current.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     },
   }), [day.date, today]);
   const id = `day-passages-${day.date}`;
   const label = formatDate(day.date);
+  const weekdayLong = formatDate(day.date, { weekday: "long" });
+  const dayFullName = `${label} ${weekdayLong}`;
   if (onLeave || day.date > today) {
     const content = <div className="report-future-day">
-      <span className="report-accordion-date">{label} <small>{formatDate(day.date, { weekday: "long" })}</small></span>
-      <span className="report-status">{onLeave ? ui.planner.onLeave : ui.reportFutureDay}</span>
+      <span className="report-accordion-date">{label} <small>{weekdayLong}</small></span>
+      <span className="report-future-actions">
+        <span className="report-status">{onLeave ? ui.planner.onLeave : ui.reportFutureDay}</span>
+        {onLeave && canToggleLeave && onToggleLeave && (
+          <button
+            type="button"
+            className="report-inline-leave"
+            aria-label={ui.planner.removeLeaveForDate(dayFullName)}
+            disabled={planBusy}
+            onClick={() => onToggleLeave(day.date, false)}
+          >
+            {ui.planner.removeLeave}
+          </button>
+        )}
+      </span>
     </div>;
     return compact
       ? <div ref={node => { row.current = node; }} tabIndex={-1} className="report-accordion-day future-row">{content}</div>
       : <tr ref={node => { row.current = node; }} tabIndex={-1} className="future-row"><th colSpan={6} className="report-future-cell">{content}</th></tr>;
   }
   const hasDetails = day.records.length > 0 || day.state === "uncertain" || day.recordIssues.length > 0;
+  const canMarkMissingLeave = canToggleLeave && !!onToggleLeave && !hasDetails && day.date < today && day.state === "missing";
   const detailLabel = day.records.length > 0 ? ui.recordsForDate(label) : ui.recordStatus;
   const delta =
     (working || day.state === "recorded") &&
@@ -71,6 +96,29 @@ const DayRow = memo(function DayRow({
     : delta === 0
       ? ui.targetEqual
       : `${durationText(Math.abs(delta))} ${delta > 0 ? "fazla" : "eksik"}`;
+  if (compact && canMarkMissingLeave) {
+    return (
+      <div ref={node => { row.current = node; }} tabIndex={-1} className="report-accordion-day report-missing-row">
+        <div className="report-future-day">
+          <span className="report-accordion-date">
+            {label} <small>{formatDate(day.date, { weekday: "long" })}</small>
+          </span>
+          <span className="report-future-actions">
+            <span className="report-status">{stateLabel(day, false)}</span>
+            <button
+              type="button"
+              className="report-inline-leave-btn"
+              aria-label={ui.planner.markLeaveForDate(dayFullName)}
+              disabled={planBusy}
+              onClick={() => onToggleLeave!(day.date, true)}
+            >
+              {ui.planner.markLeave}
+            </button>
+          </span>
+        </div>
+      </div>
+    );
+  }
   if (compact) {
     const live = day.liveSeconds !== null;
     const seconds = live ? day.source.total : day.recordedSeconds;
@@ -79,7 +127,14 @@ const DayRow = memo(function DayRow({
         onToggle={event => { if (event.currentTarget.open) setDetailsLoaded(true); }}>
         <summary>
           <span className="report-accordion-heading">
-            <span className="report-accordion-date">{label} <small>{formatDate(day.date, { weekday: "long" })}{day.date === today && <> · {ui.today}</>}</small></span>
+            <span className="report-accordion-date">
+              {label}{" "}
+              <small>
+                {formatDate(day.date, { weekday: "long" })}
+                {day.date === today && <> · {ui.today}</>}
+                {halfLeave && <> · {ui.planner.halfLeave}</>}
+              </small>
+            </span>
             <span className="report-accordion-clocks">
               <span>{ui.firstEntry}{" "}<time>{formatClock(day.firstEntry)}</time></span>
               <span>{ui.lastExit}{" "}<time>{formatClock(day.lastExit)}</time></span>
@@ -92,7 +147,7 @@ const DayRow = memo(function DayRow({
           <dl className="report-day-facts">
             <div><dt>{ui.recordedTime}</dt><dd>{day.recordedSeconds === null ? ui.emptyValue : durationText(day.recordedSeconds)}</dd></div>
             <div><dt>{ui.targetDifference}</dt><dd>{difference}</dd></div>
-            <div><dt>{ui.recordStatus}</dt><dd>{stateLabel(day)}{!working && day.records.length > 0 && <small>{ui.nonWorkingDay}</small>}</dd></div>
+            <div><dt>{ui.recordStatus}</dt><dd>{stateLabel(day)}{halfLeave && <small>{ui.planner.halfLeave}</small>}{!working && day.records.length > 0 && <small>{ui.nonWorkingDay}</small>}</dd></div>
           </dl>
           {detailsLoaded && day.records.length > 0 && <div className="day-passages"><h3>{ui.recordsForDate(label)}</h3><RawPassages day={day} /></div>}
         </div>
@@ -140,10 +195,24 @@ const DayRow = memo(function DayRow({
           {difference}
         </td>
         <td data-label={ui.recordStatus}>
-          <span className="report-status">{stateLabel(day, false)}</span>
-          {!working && day.records.length > 0 && (
-            <small>{ui.nonWorkingDay}</small>
-          )}
+          <div className="report-status-cell">
+            <span className="report-status">{stateLabel(day, false)}</span>
+            {halfLeave && <small>{ui.planner.halfLeave}</small>}
+            {!working && day.records.length > 0 && (
+              <small>{ui.nonWorkingDay}</small>
+            )}
+            {canMarkMissingLeave && (
+              <button
+                type="button"
+                className="report-inline-leave-btn"
+                aria-label={ui.planner.markLeaveForDate(dayFullName)}
+                disabled={planBusy}
+                onClick={() => onToggleLeave!(day.date, true)}
+              >
+                {ui.planner.markLeave}
+              </button>
+            )}
+          </div>
         </td>
       </tr>
       {hasDetails && (
@@ -169,21 +238,42 @@ export const ReportTable = memo(function ReportTable({
   today,
   compact = false,
   leaveDays,
+  halfLeaveDays = [],
+  lockedDays,
+  userLockedDays = [],
+  planBusy = false,
+  onToggleLeave,
   ref,
 }: {
   days: DayReport[];
   today: string;
   compact?: boolean;
   leaveDays: readonly number[];
+  halfLeaveDays?: readonly number[];
+  lockedDays?: readonly boolean[];
+  userLockedDays?: readonly number[];
+  planBusy?: boolean;
+  onToggleLeave?: (date: string, leave: boolean) => void;
   ref?: Ref<ReportTableHandle>;
 }) {
   const rows = useRef(new Map<string, DayRowHandle>());
   useImperativeHandle(ref, () => ({ openDay: date => rows.current.get(date)?.open() }), []);
-  const dayRows = days.filter(day => weekday(day.date) < 5 || day.records.length > 0 || day.recordedSeconds !== null || day.liveSeconds !== null).map(day => (
-    <DayRow key={day.date} day={day} today={today} compact={compact}
-      ref={handle => { if (handle) rows.current.set(day.date, handle); else rows.current.delete(day.date); }}
-      onLeave={leaveDays.includes(weekday(day.date))} working={day.source.workingDay} target={day.source.dailyGoalSeconds} />
-  ));
+  const dayRows = days.filter(day => weekday(day.date) < WORKING_DAY_COUNT || day.records.length > 0 || day.recordedSeconds !== null || day.liveSeconds !== null).map(day => {
+    const dayIndex = weekday(day.date);
+    const onLeave = leaveDays.includes(dayIndex);
+    const dayLocked = lockedDays ? Boolean(lockedDays[dayIndex]) : (day.date < today && (day.records.length > 0 || day.recordedSeconds !== null));
+    const canToggleLeave = dayIndex < WORKING_DAY_COUNT && !dayLocked && !userLockedDays.includes(dayIndex);
+    return (
+      <DayRow key={day.date} day={day} today={today} compact={compact}
+        ref={handle => { if (handle) rows.current.set(day.date, handle); else rows.current.delete(day.date); }}
+        onLeave={onLeave}
+        halfLeave={!onLeave && halfLeaveDays.includes(dayIndex)}
+        canToggleLeave={canToggleLeave}
+        planBusy={planBusy}
+        onToggleLeave={onToggleLeave}
+        working={day.source.workingDay} target={day.source.dailyGoalSeconds} />
+    );
+  });
   return (
     <section
       className={`records${compact ? " records-compact" : ""}`}

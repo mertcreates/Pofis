@@ -29,10 +29,11 @@
 .notification-channel-switch:has(input:disabled) { opacity: 0.6; cursor: default; }
 .notification-channel-switch > input:disabled { cursor: default; }
 .notification-segments { display: inline-flex; justify-self: start; flex-wrap: wrap; max-width: 100%; gap: 4px; padding: 4px; border-radius: var(--radius-control); background: var(--surface-subtle); }
-.notification-segments button { min-height: var(--control-compact); padding: 8px 12px; border: 0; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 14px; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.notification-segments button[aria-pressed='true'] { background: var(--paper); color: var(--accent-text); box-shadow: var(--card-shadow); font-weight: 600; }
+.notification-segments button { min-height: var(--control-compact); padding: 8px 12px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 14px; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notification-segments button[aria-pressed='true'] { background: var(--segment-active); border-color: var(--segment-active-border); color: var(--accent-text); box-shadow: var(--card-shadow); font-weight: 600; }
 .notification-segments button:hover:not(:disabled):not([aria-pressed='true']) { background: var(--surface-hover); color: var(--ink); }
-.notification-segments button:focus-visible { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.notification-segments button:focus:not(:focus-visible):not([aria-pressed='true']):not(:disabled) { background: transparent; border-color: transparent; color: var(--secondary); }
+.notification-segments button:focus-visible { border-color: var(--accent-text); color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .notification-custom-toggle { anchor-name: --notification-custom-lead; }
 .notification-custom-popover { position: fixed; position-anchor: --notification-custom-lead; inset: auto; top: anchor(bottom); left: anchor(right); transform: translate(-100%, 8px); width: min(240px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); box-shadow: var(--popover-shadow); }
 .notification-custom-popover:not(:popover-open) { display: none; }

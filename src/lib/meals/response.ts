@@ -33,6 +33,18 @@ export interface MealMenuResponse {
   commentary: string | null;
 }
 
+export interface MealWeekDayResponse {
+  date: string;
+  outOfRange: boolean;
+  menu: MealMenu | null;
+  unavailable: boolean;
+}
+
+export interface MealWeekApiResponse {
+  week: string;
+  days: MealWeekDayResponse[];
+}
+
 export function readMealApiResponse(value: unknown, requestedDate: string): MealMenuResponse {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("menu" in value)) {
     throw new MealResponseError(ui.mealErrors.invalidResponse);
@@ -46,4 +58,30 @@ export function readMealApiResponse(value: unknown, requestedDate: string): Meal
     throw new MealResponseError(ui.mealErrors.commentaryWithoutMenu);
   }
   return { menu, commentary };
+}
+
+export function readMealWeekApiResponse(value: unknown, expectedWeekStart: string): MealWeekApiResponse {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new MealResponseError(ui.mealErrors.invalidResponse);
+  }
+  const response = value as Record<string, unknown>;
+  if (response.week !== expectedWeekStart || !Array.isArray(response.days) || response.days.length !== 5) {
+    throw new MealResponseError(ui.mealErrors.invalidResponse);
+  }
+  const days = response.days.map((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new MealResponseError(ui.mealErrors.invalidResponse);
+    }
+    const day = item as Record<string, unknown>;
+    if (typeof day.date !== "string" || typeof day.outOfRange !== "boolean" || typeof day.unavailable !== "boolean") {
+      throw new MealResponseError(ui.mealErrors.invalidResponse);
+    }
+    return {
+      date: day.date,
+      outOfRange: day.outOfRange,
+      unavailable: day.unavailable,
+      menu: day.menu === null ? null : readMealMenu(day.menu, day.date),
+    };
+  });
+  return { week: expectedWeekStart, days };
 }

@@ -4,13 +4,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ui } from "@/lib/ui-text.js";
 
-export function PlanCompletion({ targetSeconds, surplus, disabled, canEqual, canLast, descriptionId, onComplete }: {
+export function PlanCompletion({ targetSeconds, surplus, disabled, canEqual, canLast, descriptionId, variant = "primary", onComplete }: {
   targetSeconds: number;
   surplus: boolean;
   disabled: boolean;
   canEqual: boolean;
   canLast: boolean;
   descriptionId?: string;
+  variant?: "primary" | "secondary";
   onComplete: (mode: "equal" | "last") => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +31,7 @@ export function PlanCompletion({ targetSeconds, surplus, disabled, canEqual, can
     onKeyDown={event => {
       if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); button.current?.focus(); }
     }}>
-    <button type="button" className="work-plan-complete" ref={button} disabled={disabled || (!canEqual && !canLast)}
+    <button type="button" className={`work-plan-complete${variant === "secondary" ? " work-plan-complete--secondary" : ""}`} ref={button} disabled={disabled || (!canEqual && !canLast)}
       aria-expanded={open} aria-controls={id} aria-describedby={!canEqual && !canLast ? descriptionId : undefined}
       onClick={() => setOpen(value => !value)}>
       {ui.planner.complete((targetSeconds / 3600).toLocaleString("tr-TR"), surplus)}<ChevronDown size={14} aria-hidden="true" />

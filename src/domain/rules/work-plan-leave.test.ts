@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import {
-  DEFAULT_WORK_PLAN, changeDefaultPlan, changeWeekPlan, completeWeekPlan, completedDaySeconds,
-  editRequiredMinutes, emptyWorkPlans, readDayPlan, readLeaveDays, referenceWeekTarget,
-  resolveLeaveDays, resolveStoredPlan, resolveStoredTarget, resolveWeekPlan as resolvePlan, type WorkPlans,
+  DEFAULT_WORK_PLAN, applyWeekSchedule, changeDefaultPlan, changeWeekPlan, completeWeekPlan, completedDaySeconds,
+  editRequiredMinutes, emptyWorkPlans, halfLeaveAllowanceMinutes, halfLeaveWorkMinutes, markLeaveDays,
+  readDayPlan, readLeaveDays, readWorkPlans, referenceWeekTarget, resolveHalfLeaveDays,
+  resolveLeaveDays, resolveStoredPlan, resolveStoredTarget, resolveWeekPlan as resolvePlan,
+  setDayLeaveMode, weeklyTarget, type WorkPlans,
 } from "./work-plan";
 import type { DayState } from "./record-status";
 
@@ -192,7 +194,162 @@ test("sıfırda korunan özel hedef yeni izin karşılığında tekrar tekrar ar
 
 test("gerçek değişiklik içermeyen düzenleme planı korur; kilitli ve geçersiz girdi yine reddedilir", () => {
   const resolved = resolve(emptyWorkPlans());
-  expect(editRequiredMinutes(DEFAULT_WORK_PLAN, resolved, [])).toEqual({ plan: DEFAULT_WORK_PLAN, targetSeconds: 144000, leaveDays: [] });
+  expect(editRequiredMinutes(DEFAULT_WORK_PLAN, resolved, [])).toEqual({
+    plan: DEFAULT_WORK_PLAN,
+    targetSeconds: 144000,
+    leaveDays: [],
+    halfLeaveDays: [],
+  });
   expect(() => editRequiredMinutes(DEFAULT_WORK_PLAN, resolved, [{ day: 0, minutes: 480 }])).toThrow("Tamamlanan");
   expect(() => editRequiredMinutes(DEFAULT_WORK_PLAN, resolved, [{ day: 5, minutes: 0 }])).toThrow("Geçersiz");
+});
+
+test("yarım gün izin şablonun yarısını hedeften düşer, devri dondurmaz ve tam izne yükseltilebilir", () => {
+  expect(halfLeaveAllowanceMinutes(480)).toBe(240);
+  expect(halfLeaveWorkMinutes(480)).toBe(240);
+  expect(halfLeaveAllowanceMinutes(450)).toBe(225);
+  expect(halfLeaveWorkMinutes(450)).toBe(225);
+  expect(halfLeaveAllowanceMinutes(451)).toBe(225);
+  expect(halfLeaveWorkMinutes(451)).toBe(226);
+
+  const initial = emptyWorkPlans();
+  const mondayHalf = setDayLeaveMode(
+    initial.defaultPlan,
+    weeklyTarget(initial.defaultPlan),
+    0,
+    "half",
+    initial.defaultPlan,
+    [],
+    [],
+  );
+  expect(mondayHalf.plan).toEqual([240, 480, 480, 480, 480, 0, 0]);
+  expect(mondayHalf.targetSeconds).toBe(36 * 3600);
+  expect(mondayHalf.leaveDays).toEqual([]);
+  expect(mondayHalf.halfLeaveDays).toEqual([0]);
+
+  const savedHalf = changeWeekPlan(
+    initial,
+    week,
+    mondayHalf.plan,
+    [],
+    mondayHalf.targetSeconds,
+    mondayHalf.leaveDays,
+    mondayHalf.halfLeaveDays,
+  );
+  expect(resolveHalfLeaveDays(savedHalf, week)).toEqual([0]);
+  expect(referenceWeekTarget(initial.defaultPlan, [], [0])).toBe(36 * 3600);
+
+  // Yarım gün izinliyken tam güne veya tam izne geçildiğinde şablon payı çifte düşülmez.
+  const upgradedToFullLeave = markLeaveDays(
+    mondayHalf.plan,
+    mondayHalf.targetSeconds,
+    [0],
+    initial.defaultPlan,
+    mondayHalf.leaveDays,
+    [false, false, false, false, false, false, false],
+    [],
+    mondayHalf.halfLeaveDays,
+  );
+  expect(upgradedToFullLeave.plan).toEqual([0, 480, 480, 480, 480, 0, 0]);
+  expect(upgradedToFullLeave.targetSeconds).toBe(32 * 3600);
+  expect(upgradedToFullLeave.leaveDays).toEqual([0]);
+  expect(upgradedToFullLeave.halfLeaveDays).toEqual([]);
+
+  // Yarım gün izni kapatıp tam güne dönünce hedef 40 saate geri çıkar.
+  const reverted = setDayLeaveMode(
+    mondayHalf.plan,
+    mondayHalf.targetSeconds,
+    0,
+    "work",
+    initial.defaultPlan,
+    mondayHalf.leaveDays,
+    mondayHalf.halfLeaveDays,
+  );
+  expect(reverted.plan).toEqual(DEFAULT_WORK_PLAN);
+  expect(reverted.targetSeconds).toBe(40 * 3600);
+  expect(reverted.halfLeaveDays).toEqual([]);
+});
+
+test("yarım gün izin diğer günlerin devrini dondurmaz, şablon değişimini ve Tamamla'yı korur", () => {
+  const initial = emptyWorkPlans();
+  const halfTue = setDayLeaveMode(
+    initial.defaultPlan,
+    weeklyTarget(initial.defaultPlan),
+    1,
+    "half",
+    initial.defaultPlan,
+    [],
+    [],
+  );
+  const plans = changeWeekPlan(
+    initial,
+    week,
+    halfTue.plan,
+    [],
+    halfTue.targetSeconds,
+    halfTue.leaveDays,
+    halfTue.halfLeaveDays,
+  );
+  // Pazartesi 7 saat kayıt -> Salı yarım izinli, Perşembe bugün -> Cuma açığı karşılamak üzere 9 saate çıkar.
+  const resolved = resolve(plans, source([7 * 3600, null, null, null, null, null, null]));
+  expect(resolved.weeklySeconds).toBe(36 * 3600);
+  expect(resolved.targets.slice(2, 5)).toEqual([28800, 28800, 32400]);
+
+  // Şablon Cuma'yı 480 -> 540 yapınca aktif haftada Salı yarım izinli kaydı ve haftalık hedef uyumlu kalır.
+  const updatedDefault = readDayPlan([480, 480, 480, 480, 540, 0, 0])!;
+  const afterTemplate = changeDefaultPlan(plans, updatedDefault, week);
+  expect(resolveHalfLeaveDays(afterTemplate, week)).toEqual([1]);
+  expect(resolveStoredPlan(afterTemplate, week)).toEqual([480, 240, 480, 480, 540, 0, 0]);
+  expect(resolveStoredTarget(afterTemplate, week)).toBe(37 * 3600);
+
+  // Pazartesi 8 sa kayıt + Salı yarım izinli, Perşembe'de Tamamla sonrası Salı 4 sa olarak kalır ve hedef 36 saate iner.
+  const loweredInput = readDayPlan([480, 240, 420, 480, 480, 0, 0])!;
+  const loweredResolved = resolvePlan(source([8 * 3600, null, null, null, null, null, null]), loweredInput, today, false);
+  const completed = completeWeekPlan(loweredInput, initial.defaultPlan, loweredResolved, "equal", [], [1]);
+  expect(completed).toEqual([480, 240, 420, 510, 510, 0, 0]);
+});
+
+test("applyWeekSchedule planlama taslağını haftanın planına atomik olarak uygular", () => {
+  const initial = emptyWorkPlans();
+  const nextPlan = readDayPlan([480, 0, 480, 240, 540, 0, 0])!;
+  const saved = applyWeekSchedule(initial, week, {
+    plan: nextPlan,
+    targetSeconds: weeklyTarget(nextPlan),
+    leaveDays: [1],
+    halfLeaveDays: [3],
+    times: { 0: { anchor: "entry", minute: 9 * 60 } },
+  });
+  expect(resolveStoredPlan(saved, week)).toEqual(nextPlan);
+  expect(resolveLeaveDays(saved, week)).toEqual([1]);
+  expect(resolveHalfLeaveDays(saved, week)).toEqual([3]);
+  expect(saved.weekTimes?.[week]).toEqual({ 0: { anchor: "entry", minute: 9 * 60 } });
+  const roundTripped = readWorkPlans(saved);
+  expect(roundTripped.weekLeaves?.[week]).toEqual([1]);
+  expect(roundTripped.weekHalfLeaves?.[week]).toEqual([3]);
+});
+
+test("setDayLeaveMode elle değiştirilmiş günde şablon izin payını uygular ve yarım izinde readWorkPlans geçersiz kilidi bozmaz", () => {
+  const initial = emptyWorkPlans();
+  // Cuma 450 dk'ya (7 sa 30 dk, toplam 39.5 sa) indirilmişken tam izin veya yarım izin seçildiğinde şablon payı (8 sa / 4 sa) uygulanır.
+  const customFridayPlan = readDayPlan([480, 480, 480, 480, 450, 0, 0])!;
+  const fullFromCustom = setDayLeaveMode(customFridayPlan, 39.5 * 3600, 4, "full", initial.defaultPlan, [], []);
+  expect(fullFromCustom.plan[4]).toBe(0);
+  expect(fullFromCustom.targetSeconds).toBe(31.5 * 3600);
+
+  const halfFromCustom = setDayLeaveMode(customFridayPlan, 39.5 * 3600, 4, "half", initial.defaultPlan, [], []);
+  expect(halfFromCustom.plan[4]).toBe(240);
+  expect(halfFromCustom.targetSeconds).toBe(35.5 * 3600);
+
+  // Şablonunda 0 dk olan günü tam izinden tekrar Mesai'ye açmak 8 saat ekler.
+  const closedTemplate = readDayPlan([480, 480, 480, 480, 0, 0, 0])!;
+  const closedWithLeave = setDayLeaveMode(closedTemplate, 32 * 3600, 4, "full", closedTemplate, [], []);
+  expect(closedWithLeave.targetSeconds).toBe(32 * 3600);
+  const reopenedFromClosed = setDayLeaveMode(closedWithLeave.plan, closedWithLeave.targetSeconds, 4, "work", closedTemplate, closedWithLeave.leaveDays, []);
+  expect(reopenedFromClosed.plan[4]).toBe(480);
+  expect(reopenedFromClosed.targetSeconds).toBe(40 * 3600);
+
+  // Yarım izinli haftada plan şablona elle eşitlense bile readWorkPlans ile changeWeekPlan aynı weekOverrides çıktısını verir.
+  const savedHalfEqual = changeWeekPlan(initial, week, DEFAULT_WORK_PLAN, [], 36 * 3600, [], [1]);
+  expect(savedHalfEqual.weekOverrides[week]).toEqual(DEFAULT_WORK_PLAN);
+  expect(readWorkPlans(savedHalfEqual)).toEqual(savedHalfEqual);
 });

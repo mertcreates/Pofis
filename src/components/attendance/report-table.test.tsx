@@ -32,3 +32,56 @@ test.each([true, false])("izinli günler geçmiş, bugün ve gelecekte sade duru
   expect(regular(".report-accordion, tbody").text()).toContain("10:00");
   expect(regular(".report-accordion, tbody").text()).toContain("2 sa");
 });
+
+test.each([true, false])("kayıtsız geçmiş iş gününde satır içi İzinli işaretle ve izin satırında İzni kaldır sunulur (compact=%s)", compact => {
+  const now = Date.parse("2026-10-14T18:00:00+03:00");
+  const report: Report = {
+    person: { id: "self", name: "Örnek kullanıcı", title: "", unit: "" },
+    from: "2026-10-12", to: "2026-10-18", fetchedAt: new Date(now).toISOString(),
+    passages: [
+      { date: "2026-10-14", time: "09:00:00", direction: "in" },
+      { date: "2026-10-14", time: "13:00:00", direction: "out" },
+    ],
+  };
+  const { days } = presentReport(report, [480, 0, 240, 480, 480, 0, 0], now, false);
+  const html = load(renderToStaticMarkup(
+    <ReportTable
+      days={days}
+      today="2026-10-14"
+      compact={compact}
+      leaveDays={[1]}
+      halfLeaveDays={[2]}
+      lockedDays={[false, false, false, false, false, false, false]}
+      userLockedDays={[]}
+      onToggleLeave={() => {}}
+    />,
+  ));
+  const rows = compact ? html(".report-accordion > *") : html("tbody > tr:not(.report-detail-row)");
+  // Pazartesi (0): kayıtsız geçmiş gün -> İzinli işaretle; kompakt modda <summary> içinde düğme yok.
+  const markBtn = rows.eq(0).find(".report-inline-leave-btn");
+  expect(markBtn.text()).toBe("İzinli işaretle");
+  expect(markBtn.attr("aria-label")).toBe("12 Ekim Pazartesi: İzinli işaretle");
+  if (compact) expect(html("summary button")).toHaveLength(0);
+  // Salı (1): izinli düzenlenebilir gün -> İzni kaldır
+  const removeBtn = rows.eq(1).find(".report-inline-leave");
+  expect(removeBtn.text()).toBe("İzni kaldır");
+  expect(removeBtn.attr("aria-label")).toBe("13 Ekim Salı: İzni kaldır");
+  expect(removeBtn.hasClass("text-button")).toBe(false);
+  // Çarşamba (2): yarım izin etiketi
+  expect(rows.eq(2).text()).toContain("Yarım gün izin");
+
+  // Kullanıcı kilidi açıkken satır içi izin eylemleri gizlenir.
+  const lockedHtml = load(renderToStaticMarkup(
+    <ReportTable
+      days={days}
+      today="2026-10-14"
+      compact={compact}
+      leaveDays={[1]}
+      lockedDays={[true, false, false, false, false, false, false]}
+      userLockedDays={[1]}
+      onToggleLeave={() => {}}
+    />,
+  ));
+  expect(lockedHtml(".report-inline-leave-btn")).toHaveLength(0);
+  expect(lockedHtml(".report-inline-leave")).toHaveLength(0);
+});

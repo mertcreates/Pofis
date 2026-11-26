@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useReducer, useState, type ReactNode } from "react";
 import { DashboardView } from "@/components/dashboard/view";
+import { MiniDashboardCard } from "@/components/mini/mini-dashboard";
 import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
@@ -38,6 +39,7 @@ export function DemoDashboard({
   const [promptReset, setPromptReset] = useState(0);
   const [historical, setHistorical] = useState(false);
   const [view, setView] = useState<DemoView>("attendance");
+  const [miniPinned, setMiniPinned] = useState(false);
   const [errorPreview, setErrorPreview] = useState<ErrorPreviewState>(initialErrorPreview);
   const [noticePreview, setNoticePreview] = useState<NoticePreviewState>(initialNoticePreview);
   const notifications = useDemoNotifications();
@@ -112,6 +114,39 @@ export function DemoDashboard({
     <DemoErrorPreview state={errorPreview} onChange={setErrorPreview} controls={controls} />
   );
 
+  const scenarioSelector = (
+    <div className="demo-preset-row">
+      <label className="demo-control-select">
+        <span>{ui.demo.controls.scenario}</span>
+        <select value={selectedPreset} onChange={event => {
+          const past = event.currentTarget.value === "historical";
+          setHistorical(past);
+          if (past) {
+            setDate(addDays(weekStart(dateKey(capturedAt)), -7));
+            setExtraMinutes(0);
+            setOmittedDates([]);
+            return;
+          }
+          const preset = attendancePresets[event.currentTarget.value as keyof typeof attendancePresets];
+          setDate(preset.date);
+          setExtraMinutes(preset.minutes);
+          setOmittedDates(preset.omittedDates);
+          if (preset.omittedDates.length > 0) {
+            clearPromptedMissingDates("demo");
+            setPromptReset(value => value + 1);
+          }
+        }}>
+          <option value="custom" disabled>{ui.demo.controls.custom}</option>
+          <option value="historical">{ui.demo.controls.historical}</option>
+          {(Object.keys(attendancePresets) as (keyof typeof attendancePresets)[]).map(key => (
+            <option key={key} value={key}>{ui.demo.controls.presets[key]}</option>
+          ))}
+        </select>
+      </label>
+      <p className="demo-notice">{ui.demo.notice}</p>
+    </div>
+  );
+
   return (
     <DashboardView
       now={now}
@@ -127,41 +162,62 @@ export function DemoDashboard({
       }}
       workPlans={workPlans}
       promptReset={promptReset}
+      hideReport={view === "mini"}
     >
-      {view === "notices" ? <>
+      {view === "mini" ? <>
+        {controls(<>
+          {scenarioSelector}
+          <button
+            type="button"
+            className="demo-control-reset"
+            onClick={() => {
+              setHistorical(false);
+              setDate("2026-09-30");
+              setExtraMinutes(30);
+              setOmittedDates([]);
+            }}
+          >
+            {ui.demo.controls.miniCatchUp}
+          </button>
+          {!historical && <DemoDayPicker
+            dates={dates}
+            selected={date}
+            now={now}
+            capturedAt={capturedAt}
+            extraMinutes={extraMinutes}
+            maxExtraMinutes={report.maxExtraMinutes}
+            onExtraMinutesChange={setExtraMinutes}
+            onSelect={selectDate}
+          />}
+        </>)}
+        <div className="demo-mini-workbench">
+          <div className="demo-mini-frame">
+            <MiniDashboardCard
+              now={now}
+              today={dateKey(now)}
+              week={week}
+              report={report.report}
+              connected={true}
+              stale={false}
+              failure={null}
+              plansReady={workPlans.ready}
+              plan={workPlans.plan}
+              targetSeconds={workPlans.targetSeconds}
+              zeroOpenDays={workPlans.zeroOpenDays}
+              userLockedDays={workPlans.userLockedDays}
+              planError={workPlans.error}
+              pinned={miniPinned}
+              onTogglePin={() => setMiniPinned(current => !current)}
+              onRefresh={refresh}
+              onOpenMain={() => setView("attendance")}
+            />
+          </div>
+        </div>
+      </> : view === "notices" ? <>
         {controls(<DemoNoticeControls state={noticePreview} onChange={setNoticePreview} />)}
         <DemoNoticePreview state={noticePreview} onChange={setNoticePreview} today={date} notes={report.report.pofiNotes} />
       </> : controls(<>
-        <div className="demo-preset-row">
-          <label className="demo-control-select">
-            <span>{ui.demo.controls.scenario}</span>
-            <select value={selectedPreset} onChange={event => {
-              const past = event.currentTarget.value === "historical";
-              setHistorical(past);
-              if (past) {
-                setDate(addDays(weekStart(dateKey(capturedAt)), -7));
-                setExtraMinutes(0);
-                setOmittedDates([]);
-                return;
-              }
-              const preset = attendancePresets[event.currentTarget.value as keyof typeof attendancePresets];
-              setDate(preset.date);
-              setExtraMinutes(preset.minutes);
-              setOmittedDates(preset.omittedDates);
-              if (preset.omittedDates.length > 0) {
-                clearPromptedMissingDates("demo");
-                setPromptReset(value => value + 1);
-              }
-            }}>
-              <option value="custom" disabled>{ui.demo.controls.custom}</option>
-              <option value="historical">{ui.demo.controls.historical}</option>
-              {(Object.keys(attendancePresets) as (keyof typeof attendancePresets)[]).map(key => (
-                <option key={key} value={key}>{ui.demo.controls.presets[key]}</option>
-              ))}
-            </select>
-          </label>
-          <p className="demo-notice">{ui.demo.notice}</p>
-        </div>
+        {scenarioSelector}
         {!historical && <DemoDayPicker
           dates={dates}
           selected={date}

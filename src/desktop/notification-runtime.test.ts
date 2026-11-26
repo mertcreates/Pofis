@@ -146,7 +146,7 @@ function fixture() {
     },
     seal: () => "encrypted", unseal: () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
     async verifyTelegram() { return { token: "fixture", chatId: "12345", label: "@fixture" }; },
-    async sendNative() { sent.push("native"); },
+    async sendNative(_title: string, _body: string) { sent.push("native"); },
     async sendTelegram() { sent.push("telegram"); },
     onChange(status: NotificationStatus) { changes.push(status); }, onReport() {}, onGoal(goal: NotificationGoal | null) { goals.push(goal); },
   };
@@ -669,4 +669,92 @@ test("menü çubuğu hedefi bildirimlerin ortak planından gelir, çıkış ve o
   expect(f.goals.at(-1)).toBeNull();
   f.runtime.pause();
   expect(f.goals.at(-1)).toBeNull();
+});
+
+test("açığı kapatma hedefi saatinde tetiklenir, erken çıkışta iptal edilir ve gece yarısında üretilmez", async () => {
+  const f = fixture();
+  f.report.passages[1].time = "16:15:00"; // Pazartesi 45 dk açık -> Çarşamba kapanış 17:45:00
+  const delivered: { title: string; body: string }[] = [];
+  f.deps.sendNative = async (title, body) => { delivered.push({ title, body }); };
+  await f.runtime.sync(plans);
+  await f.runtime.refresh();
+  expect(f.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00"), catchUpAt: at("17:45:00") });
+
+  await f.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: true, telegram: false },
+    catchUpReached: { native: true, telegram: false },
+  });
+  f.time("17:00:00");
+  await f.runtime.tick();
+  expect(delivered).toHaveLength(1);
+  expect(delivered[0].title).toBe("Hedef çıkış saatin geldi");
+
+  // 17:45:00 anında canlı tahmin "closed" olsa bile çıkış kaydı yoksa catchUpReached yine tetiklenir.
+  f.time("17:45:00");
+  await f.runtime.tick();
+  expect(delivered).toHaveLength(2);
+  expect(delivered[1].title).toBe("Haftalık açığın kapandı");
+  expect(delivered[1].body).toContain("17:45");
+
+  // Yeni günde/erken çıkışta iptal ve gece yarısı taşması kontrolü:
+  const early = fixture();
+  early.report.passages[1].time = "16:15:00";
+  await early.runtime.sync(plans);
+  await early.runtime.refresh();
+  await early.runtime.save({ ...defaultNotificationPreferences(), catchUpReached: { native: true, telegram: false } });
+  early.report.passages.push({ date: "2026-10-21", time: "17:20:00", direction: "out" });
+  await early.runtime.refresh();
+  expect(early.goals.at(-1)).toBeNull();
+  early.time("17:45:00");
+  await early.runtime.tick();
+  expect(early.sent).toEqual([]);
+
+  const midnight = fixture();
+  midnight.report.passages[1].time = "09:30:00"; // 7 sa 30 dk açık -> 00:30 ertesi gün
+  await midnight.runtime.sync(plans);
+  await midnight.runtime.refresh();
+  expect(midnight.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00") });
+  f.runtime.pause();
+  early.runtime.pause();
+  midnight.runtime.pause();
+});
+
+test("bir dakikadan yakın hedef ve açığı kapatma yalnız iki bildirim de açıkken tek mesajda birleşir", async () => {
+  const f = fixture();
+  f.report.passages[1].time = "16:59:30"; // 30 sn açık -> 17:00:00 ve 17:00:30
+  const delivered: { title: string; body: string }[] = [];
+  f.deps.sendNative = async (title, body) => { delivered.push({ title, body }); };
+  await f.runtime.sync(plans);
+  await f.runtime.refresh();
+  await f.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: true, telegram: false },
+    catchUpReached: { native: true, telegram: false },
+  });
+  f.time("17:00:30");
+  await f.runtime.tick();
+  expect(delivered).toHaveLength(1);
+  expect(delivered[0].title).toBe("Hedef çıkış ve açık tamamlandı");
+  f.time("17:00:45");
+  await f.runtime.tick();
+  expect(delivered).toHaveLength(1);
+
+  // Çıkış bildirimi kapalıyken yalnızca açığı kapatma açıksa kendi mesajını üretir.
+  const onlyCatchUp = fixture();
+  onlyCatchUp.report.passages[1].time = "16:59:30";
+  const single: string[] = [];
+  onlyCatchUp.deps.sendNative = async (title) => { single.push(title); };
+  await onlyCatchUp.runtime.sync(plans);
+  await onlyCatchUp.runtime.refresh();
+  await onlyCatchUp.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: false, telegram: false },
+    catchUpReached: { native: true, telegram: false },
+  });
+  onlyCatchUp.time("17:00:30");
+  await onlyCatchUp.runtime.tick();
+  expect(single).toEqual(["Haftalık açığın kapandı"]);
+  f.runtime.pause();
+  onlyCatchUp.runtime.pause();
 });

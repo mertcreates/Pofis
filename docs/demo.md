@@ -8,7 +8,7 @@ Yerel adres: http://127.0.0.1:3000/demo. Sayfa giriş gerektirmeden Mesaim'i ör
 
 ### Mesaim önizlemesi
 
-Mesaim, Hata ekranları ve Durum mesajları sekmeleri arasında seçimler korunur. Mesaim'de iki önizleme vardır:
+Mesaim, Pofi Mini, Hata ekranları ve Durum mesajları sekmeleri arasında seçimler korunur. **Pofi Mini** sekmesinde gerçek kartın önizlemesi ve tek dokunuşla 30 Eylül’de gerçek açık kapatmayı gösteren **Canlı + açık kapatma (30 Eyl)** hızlı önizlemesi bulunur. Üst menüdeki **Yemek menüsü**, [demo yemek adaptörü](../src/demo/meals.ts) üzerinden örnek haftalık/günlük menülerle çalışır. Mesaim'de iki önizleme vardır:
 
 | Önizleme | Kontrol ve sonuç |
 | --- | --- |
@@ -27,7 +27,7 @@ Mesai planı → Bu hafta → düzenlenebilir gün → Planlayıcı, canlı ekra
 
 Seçilen saat, yalnız seçili hafta/gün için demo plan deposuna kaydedilir; canlı planları değiştirmez. Yerel hata senaryoları aynı bileşeni bellek içi durumla kullanır.
 
-Mesai planı → **Planlama** sekmesinde demo kayıtlarıyla **Bu hafta** veya çalışma düzeninden başlayan **Yeni hafta** denenebilir. Yeni hafta taslağı demo deposunda saklanır ve sayfa yenilendiğinde geri gelir. Taslağı temizlemek için Yeni hafta içindeki **Hesabı sıfırla** eylemini kullan. [Planlama kuralları](rules/week-schedule.md).
+Mesai planı → **Planlama** sekmesinde demo kayıtlarıyla **Bu hafta** veya çalışma düzeninden başlayan **Yeni hafta** denenebilir. **Bu hafta** değişiklikleri **Bu haftaya uygula** ile demo plan deposuna kaydedilebilir. Yeni hafta taslağı demo deposunda saklanır ve sayfa yenilendiğinde geri gelir. Taslağı temizlemek için Yeni hafta içindeki **Hesabı sıfırla** eylemini kullan. [Planlama kuralları](rules/week-schedule.md).
 
 ## Mesai bildirimi ayarları
 
@@ -74,7 +74,7 @@ Pozitif ek sürede sanal saat saniyede bir ilerler; sayaçlar, haftalık toplam 
 
 Gün önizlemesinde örnekler:
 
-- 9 Ekim: kayıtsız çalışma günü; haftalık toplam yaklaşık, hedef farkı hesaplanmıyor.
+- 9 Ekim: kayıtsız çalışma günü; geçmiş iş günü satır içi izin işaretleme ve haftalık toplam görünümünü örnekler.
 - 15 Ekim: 04:51:52 kayıtlı süre; varsayılan 8 saat hedefe göre eksik.
 - 7 Ekim: 09:15:58 kayıtlı süre; 13:11:58'de arada çıkış kaydı olmadan yeni giriş vardır. Tekrar uyarısı saatiyle gösterilir; günlük hedef farkı ve Pofi ilerlemesi kayıtlı süreyi kullanır. Ek süre seçimi de açıktır.
 - 28 Eylül: eşleşmeyen ara hareketler; ham hareketler ve ilk giriş–son çıkış özeti birlikte korunuyor.

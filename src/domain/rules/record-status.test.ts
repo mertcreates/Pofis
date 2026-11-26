@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { presentReport, type Report } from "../report";
-import { DEFAULT_WORK_PLAN, completedDaySeconds, planProtectionMarkers, resolveWeekPlan,
+import { DEFAULT_WORK_PLAN, completedDaySeconds, lockedDays, planProtectionMarkers, resolveWeekPlan,
   editRequiredMinutes, changeDefaultPlan, emptyWorkPlans, resolveStoredPlan, type WorkPlan } from "./work-plan";
 import { summarizeWeek } from "./week";
 import type { DayState } from "./record-status";
@@ -175,15 +175,15 @@ test("ara tekrarlar korunurken son güvenilir giriş canlı mesaiyi sürdürür"
 test.each([
   { name: "eski rapor", stale: true, clock: "15:00:00", state: "open" },
   { name: "girişten önceki saat", stale: false, clock: "13:00:00", state: "open" },
-  { name: "ertesi gün", stale: false, clock: "15:00:00", nextDay: true, state: "uncertain" },
-] as const)("ara tekrarlar sonrası güven sınırı: $name", (scenario) => {
+  { name: "ertesi gün", stale: false, clock: "15:00:00", nextDay: true, state: "recorded" },
+] as const)("ara tekrarlar sonrası ilk giriş–son çıkış korunur: $name", (scenario) => {
   const day = presentReport(fixture(today, repeatedPassages), DEFAULT_WORK_PLAN,
     Date.parse(`${"nextDay" in scenario ? "2026-10-17" : today}T${scenario.clock}+03:00`), scenario.stale).days[4];
   expect(day.state).toBe(scenario.state);
   expect(day.liveSeconds).toBeNull();
   expect(day.recordedSeconds).toBe(24064);
   expect(day.recordIssues.length).toBeGreaterThanOrEqual(2);
-  if (scenario.state === "uncertain") expect(day.source.pofi.state).toBe("error");
+  expect(day.source.pofi.state).not.toBe("error");
 });
 
 test("tekrar çıkışın ardından gelen giriş canlı hesabı sürdürür", () => {
@@ -271,10 +271,10 @@ const cases: {
     state: "open",
   },
   {
-    name: "geçmiş günün sonunda açık",
+    name: "geçmiş ilk giriş ve son çıkış varsa sonraki açık giriş günü bloklamaz",
     date: "2026-10-15",
     events: open,
-    state: "uncertain",
+    state: "recorded",
   },
   {
     name: "geçmiş yalnız giriş",
@@ -289,10 +289,10 @@ const cases: {
     state: "uncertain",
   },
   {
-    name: "ilk giriş öncesi çıkış",
+    name: "ilk giriş öncesi çıkış bilinen günde durumu değiştirmez",
     date: today,
     events: [["07:00:00", "out"], ...closed],
-    state: "uncertain",
+    state: "outside",
   },
   {
     name: "tekrarlanan giriş",
@@ -311,7 +311,7 @@ const cases: {
     state: "outside",
   },
   {
-    name: "yeni geçerli çift önceki belirsizliği silmez",
+    name: "geçerli çift varken önceki çıkış günü bozmaz",
     date: today,
     events: [
       ["07:00:00", "out"],
@@ -319,7 +319,7 @@ const cases: {
       ["13:00:00", "in"],
       ["14:00:00", "out"],
     ],
-    state: "uncertain",
+    state: "outside",
   },
   {
     name: "kaynak sırası tarihe göre düzenlenir",
@@ -383,9 +383,17 @@ test.each(["12:00:00", "16:00:00", "17:00:00"])(
   },
 );
 
-test("belirsiz geçmiş kayıt tablo, haftalık bütünlük ve çıkış hedefinde aynı sonucu kullanır", () => {
-  const report = fixture("2026-10-15", open);
-  report.passages.push(
+test("süresi hesaplanamayan geçmiş kayıt haftalık bütünlüğü ve etiketi korur, ilk giriş-son çıkışı bilinen günü bloklamaz", () => {
+  const knownPast = presentReport({
+    ...fixture("2026-10-15", open),
+  }, DEFAULT_WORK_PLAN, now, false);
+  expect(knownPast.days[3].state).toBe("recorded");
+  expect(knownPast.days[3].recordedSeconds).toBe(14400);
+  expect(knownPast.days[3].source.pofi.state).not.toBe("error");
+  expect(knownPast.blocked).toBe(false);
+
+  const missingExit = fixture("2026-10-15", [["08:00:00", "in"]]);
+  missingExit.passages.push(
     ...["2026-10-12", "2026-10-13", "2026-10-14", today].flatMap((date) =>
       (
         [
@@ -395,20 +403,21 @@ test("belirsiz geçmiş kayıt tablo, haftalık bütünlük ve çıkış hedefin
       ).map(([time, direction]) => ({ date, time, direction })),
     ),
   );
-  const view = presentReport(report, DEFAULT_WORK_PLAN, now, false);
+  const view = presentReport(missingExit, DEFAULT_WORK_PLAN, now, false);
   expect(view.days[3].state).toBe("uncertain");
-  expect(view.days[3].recordedSeconds).toBe(14400);
+  expect(view.days[3].recordedSeconds).toBeNull();
   expect(view.days[3].source.pofi.state).toBe("error");
-  expect(view.blocked).toBe(true);
-  expect(view.days[4].source.exitGoalSeconds).toBe(43200);
+  expect(stateLabel(view.days[3], false)).toBe("Çıkış kaydı yok");
+  expect(view.blocked).toBe(false);
+  expect(view.days[4].source.exitGoalSeconds).toBe(28800);
   expect(summarizeWeek(view.days, today).incomplete).toBe(true);
-  expect(summarizeWeek(view.days, today).recordedSeconds).toBe(129600);
 });
 
-test("eksik gün devamsızlık ya da sıfır süre sayılmaz; plan dışı boş gün haftayı eksik yapmaz", () => {
+test("kayıtsız geçmiş iş günü missing kalır ve haftayı bozuk saymaz", () => {
   const view = presentReport(fixture(today, []), DEFAULT_WORK_PLAN, now, false);
   expect(view.days[3].recordedSeconds).toBeNull();
   expect(view.days[3].state).toBe("missing");
+  expect(summarizeWeek([view.days[3]], today).incomplete).toBe(false);
   const off = presentReport(
     fixture(today, []),
     offPlan,
@@ -417,4 +426,28 @@ test("eksik gün devamsızlık ya da sıfır süre sayılmaz; plan dışı boş 
   );
   expect(off.days[4].state).toBe("non-working");
   expect(summarizeWeek([off.days[4]], "2026-10-17").incomplete).toBe(false);
+});
+
+test("ara tekrarlar, ilk giriş öncesi çıkış ve geçmiş son açık giriş varken turnike kayıtları ve kilit bütünlüğü korunur", () => {
+  const mixed = fixture("2026-10-14", [
+    ["07:15:00", "out"],
+    ["08:00:00", "in"],
+    ["08:05:00", "in"],
+    ["12:00:00", "out"],
+    ["13:00:00", "in"],
+  ]);
+  const view = presentReport(mixed, DEFAULT_WORK_PLAN, now, false);
+  const day = view.days[2];
+  expect(day.state).toBe("recorded");
+  expect(day.recordedSeconds).toBe(14400);
+  expect(day.records).toHaveLength(5);
+  expect(day.intervals).toHaveLength(4);
+  expect(day.recordIssues).toEqual([
+    { kind: "unmatched-exit", time: "07:15:00" },
+    { kind: "repeated-entry", time: "08:05:00" },
+    { kind: "missing-exit", time: "13:00:00" },
+  ]);
+  expect(day.source.pofi.state).not.toBe("error");
+  expect(lockedDays([day], mixed.from, today)[2]).toBe(true);
+  expect(completedDaySeconds([day], mixed.from, today)[2]).toBe(14400);
 });

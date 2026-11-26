@@ -4,8 +4,9 @@ import type { usePdks } from "@/data/use-pdks";
 import type { useWorkPlans } from "@/data/use-work-plans";
 import { markPromptedMissingDates, readPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { prepareReport, type Report } from "@/domain/report";
-import { addDays, dateKey, weekStart } from "@/domain/rules/calendar";
-import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers } from "@/domain/rules/work-plan";
+import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
+import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode } from "@/domain/rules/work-plan";
+import { createDemoMealLoader } from "@/demo/meals";
 import { Connection } from "../connection";
 import AppShell from "../shell/app-shell.js";
 import LoadingState from "../loading-state.js";
@@ -45,6 +46,7 @@ export function DashboardView({
   data,
   workPlans,
   promptReset = 0,
+  hideReport = false,
   children,
 }: {
   now: number;
@@ -53,6 +55,7 @@ export function DashboardView({
   data: Source;
   workPlans: ReturnType<typeof useWorkPlans>;
   promptReset?: number;
+  hideReport?: boolean;
   children?: ReactNode;
 }) {
   const appearance = useAppearance();
@@ -85,6 +88,11 @@ export function DashboardView({
     return prepared ? prepared(now) : null;
   }, [prepared, now]);
   const days = presentation?.days ?? [];
+  const weekLockedDays = useMemo(() => lockedDays(days, week, today), [days, week, today]);
+  const demoMealLoader = useMemo(
+    () => (data.kind === "demo" ? createDemoMealLoader(navigationDate) : undefined),
+    [data.kind, navigationDate],
+  );
   const missingPastDates = useMemo(
     () => missingPastWorkdays(days, week, today, workPlans.leaveDays, workPlans.userLockedDays),
     [days, week, today, workPlans.leaveDays, workPlans.userLockedDays],
@@ -201,7 +209,7 @@ export function DashboardView({
         notifications={data.kind === "demo" ? data.notifications : { ...notifications, mode: notifications.available ? "desktop" : "web" }}
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}
-        showMeals={data.kind === "pdks"}
+        showMeals={connected === true}
         onContentActiveChange={setContentActive}
         onSection={(section: string) => {
           if (section === "meals") {
@@ -247,6 +255,7 @@ export function DashboardView({
         ) : (
           <>
             {children}
+            {!hideReport && <>
             <DashboardHeader
               week={week}
               today={navigationDate}
@@ -275,8 +284,45 @@ export function DashboardView({
                   owner={source.person.name}
                   targetSeconds={workPlans.targetSeconds}
                   leaveDays={workPlans.leaveDays}
+                  halfLeaveDays={workPlans.halfLeaveDays}
+                  lockedDays={weekLockedDays}
+                  userLockedDays={workPlans.userLockedDays}
+                  planBusy={!workPlans.ready || workPlans.saving}
                   onOpenRoom={() => setDialog({ kind: "room" })}
                   onEditPlan={date => setDialog({ kind: "plan", initialDate: date })}
+                  onToggleLeave={workPlans.ready && source.from === week ? (async (date, leave) => {
+                    const dayIndex = weekday(date);
+                    const next = leave
+                      ? markLeaveDays(
+                        workPlans.plan,
+                        workPlans.targetSeconds,
+                        [dayIndex],
+                        workPlans.defaultPlan,
+                        workPlans.leaveDays,
+                        weekLockedDays,
+                        workPlans.userLockedDays,
+                        workPlans.halfLeaveDays,
+                      )
+                      : setDayLeaveMode(
+                        workPlans.plan,
+                        workPlans.targetSeconds,
+                        dayIndex,
+                        "work",
+                        workPlans.defaultPlan,
+                        workPlans.leaveDays,
+                        workPlans.halfLeaveDays,
+                        weekLockedDays,
+                        workPlans.userLockedDays,
+                      );
+                    const saved = await workPlans.save(
+                      next.plan,
+                      planProtectionMarkers(days, week, today),
+                      next.targetSeconds,
+                      next.leaveDays,
+                      next.halfLeaveDays,
+                    );
+                    if (saved && date < today) rememberSeenMissingDates(week, [date]);
+                  }) : undefined}
                 />
               ) : !workPlans.ready && !workPlans.error ? (
                 <LoadingState label={ui.loadingSelf} />
@@ -289,6 +335,7 @@ export function DashboardView({
                 </div>
               )}
             </div>
+            </>}
           </>
         )}
         {connected && workPlans.ready && dialog?.kind === "plan" && (
@@ -303,6 +350,7 @@ export function DashboardView({
             defaultPlan={workPlans.defaultPlan}
             independentWeek={{ value: workPlans.independentWeek, onChange: workPlans.setIndependentWeek }}
             leaveDays={workPlans.leaveDays}
+            halfLeaveDays={workPlans.halfLeaveDays}
             zeroOpenDays={workPlans.zeroOpenDays}
             userLockedDays={workPlans.userLockedDays}
             onSetLockedDays={workPlans.setLockedDays}
@@ -311,13 +359,25 @@ export function DashboardView({
             special={workPlans.special}
             ready={!workPlans.saving && source?.from === week}
             error={workPlans.error}
-            onSave={async (plan, targetSeconds, leaveDays) => {
+            onSave={async (plan, targetSeconds, leaveDays, halfLeaveDays) => {
               const nextLeaves = leaveDays ?? workPlans.leaveDays;
               const removedPastLeaves = workPlans.leaveDays
                 .filter(day => !nextLeaves.includes(day))
                 .map(day => addDays(week, day))
                 .filter(date => date < today);
-              const saved = await workPlans.save(plan, planProtectionMarkers(days, week, today), targetSeconds, leaveDays);
+              const saved = await workPlans.save(plan, planProtectionMarkers(days, week, today), targetSeconds, leaveDays, halfLeaveDays);
+              if (saved && removedPastLeaves.length) rememberSeenMissingDates(week, removedPastLeaves);
+              return saved;
+            }}
+            onApplySchedule={async next => {
+              const removedPastLeaves = workPlans.leaveDays
+                .filter(day => !next.leaveDays.includes(day))
+                .map(day => addDays(week, day))
+                .filter(date => date < today);
+              const saved = await workPlans.applySchedule({
+                ...next,
+                completed: planProtectionMarkers(days, week, today),
+              });
               if (saved && removedPastLeaves.length) rememberSeenMissingDates(week, removedPastLeaves);
               return saved;
             }}
@@ -335,7 +395,7 @@ export function DashboardView({
             onClose={() => setDialog(null)}
           />
         )}
-        {connected && workPlans.ready && dialog?.kind === "missing-leave" && (
+        {connected && workPlans.ready && !hideReport && dialog?.kind === "missing-leave" && (
           <MissingLeaveModal
             key={`${week}:${dialog.dates.join(",")}`}
             dates={dialog.dates}
@@ -344,6 +404,7 @@ export function DashboardView({
             defaultPlan={workPlans.defaultPlan}
             targetSeconds={workPlans.targetSeconds}
             leaveDays={workPlans.leaveDays}
+            halfLeaveDays={workPlans.halfLeaveDays}
             locked={lockedDays(days, week, today)}
             userLockedDays={workPlans.userLockedDays}
             saving={workPlans.saving}
@@ -358,12 +419,14 @@ export function DashboardView({
                 workPlans.leaveDays,
                 lockedDays(days, week, today),
                 workPlans.userLockedDays,
+                workPlans.halfLeaveDays,
               );
               const saved = await workPlans.save(
                 next.plan,
                 planProtectionMarkers(days, week, today),
                 next.targetSeconds,
                 next.leaveDays,
+                next.halfLeaveDays,
               );
               if (saved) {
                 rememberSeenMissingDates(week, shownDates);
@@ -384,8 +447,13 @@ export function DashboardView({
             onClose={() => setDialog(null)}
           />
         )}
-        {connected && pdks && dialog?.kind === "meals" && (
-          <MealMenuModal today={today} onClose={() => setDialog(null)} onSessionExpired={pdks.verifySessionAfterExpiry} />
+        {connected && dialog?.kind === "meals" && (
+          <MealMenuModal
+            today={navigationDate}
+            onClose={() => setDialog(null)}
+            onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : async () => {}}
+            loader={demoMealLoader}
+          />
         )}
       </AppShell>
       <PofiCall />

@@ -12,6 +12,13 @@ function recordIssueLabel(day: DayReport) {
       }
     }).join(" ");
 }
+export function shortRecordIssueLabel(day: DayReport) {
+  if (day.recordIssues.some(issue => issue.kind === "invalid-record")) return ui.recordShortIssues.invalidRecord;
+  if (day.recordIssues.some(issue => issue.kind === "missing-exit")) return ui.recordShortIssues.missingExit;
+  if (day.recordIssues.some(issue => issue.kind === "unmatched-exit")) return ui.recordShortIssues.unmatchedExit;
+  return ui.incompleteRecord;
+}
+
 export function stateLabel(day: DayReport, includeIssues = true) {
   const issues = includeIssues ? recordIssueLabel(day) : "";
   switch (day.state) {
@@ -24,7 +31,7 @@ export function stateLabel(day: DayReport, includeIssues = true) {
     case "missing":
       return ui.noRecord;
     case "uncertain":
-      return includeIssues ? issues || ui.recordIssues.inconsistentSummary : ui.incompleteRecord;
+      return includeIssues ? issues || ui.recordIssues.inconsistentSummary : shortRecordIssueLabel(day);
     case "ongoing":
       return [ui.mesaiOngoing, issues].filter(Boolean).join(" ");
     case "open":

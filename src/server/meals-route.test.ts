@@ -92,3 +92,55 @@ test.each(["success", "failure"])("meal response rechecks a revoked session afte
     globals[symbol] = previous;
   }
 });
+
+test("haftalık yemek rotası beş iş gününü paralel okur, kısmi hatayı ayırır ve oturum/aralık sınırını korur", async () => {
+  const symbol = Symbol.for("pofis.session-manager:account-key-v3");
+  const globals = globalThis as typeof globalThis & Record<symbol, unknown>;
+  const previous = globals[symbol];
+  const dates = await import("../lib/meals/dates");
+  const istanbulSpy = spyOn(dates, "getIstanbulDate").mockReturnValue("2026-10-21");
+  const source = spyOn(meals, "getMealForDate");
+  let active = true;
+  globals[symbol] = {
+    sessionFor: async () => ({ client: { self: { accountKey: "c".repeat(64) } } }),
+    disconnect: async () => {},
+    assertActive: () => {
+      if (!active) throw new PdksError("Fixture session expired", "SESSION_EXPIRED", 401);
+    },
+  };
+  try {
+    expect((await GET(new NextRequest("http://localhost/api/meals?week=bad-date"))).status).toBe(400);
+    // Aralık dışı hafta (ör. çok eski bir pazartesi) 400 döner.
+    expect((await GET(new NextRequest("http://localhost/api/meals?week=2025-01-06"))).status).toBe(400);
+
+    // Kısmi kaynak hatası: Salı başarılı, Çarşamba hata -> 200 döner ve yalnızca Çarşamba unavailable=true olur.
+    const tuesdayMenu = { date: "2026-10-20T00:00:00", city: "ISTANBUL", dishes: [{ name: "Izgara köfte", calorie: 420 }] };
+    source.mockImplementation(async (day: string) => {
+      if (day === "2026-10-21") throw new meals.MealSourceError("day failed");
+      if (day === "2026-10-20") return tuesdayMenu;
+      return null;
+    });
+    const partialResponse = await GET(new NextRequest("http://localhost/api/meals?week=2026-10-21"));
+    expect(partialResponse.status).toBe(200);
+    const partialBody = await partialResponse.json();
+    expect(partialBody.week).toBe("2026-10-19");
+    expect(partialBody.days).toHaveLength(5);
+    expect(partialBody.days[1]).toEqual({ date: "2026-10-20", outOfRange: false, unavailable: false, menu: tuesdayMenu });
+    expect(partialBody.days[2]).toEqual({ date: "2026-10-21", outOfRange: false, unavailable: true, menu: null });
+
+    // Aralık içindeki tüm günler kaynak hatası verirse 502 döner.
+    source.mockRejectedValue(new meals.MealSourceError("all failed"));
+    expect((await GET(new NextRequest("http://localhost/api/meals?week=2026-10-19"))).status).toBe(502);
+
+    // Oturum sorgu sırasında düşerse 401 önceliğini korur.
+    source.mockImplementation(async () => {
+      active = false;
+      throw new meals.MealSourceError("after expiry");
+    });
+    expect((await GET(new NextRequest("http://localhost/api/meals?week=2026-10-19"))).status).toBe(401);
+  } finally {
+    source.mockRestore();
+    istanbulSpy.mockRestore();
+    globals[symbol] = previous;
+  }
+});

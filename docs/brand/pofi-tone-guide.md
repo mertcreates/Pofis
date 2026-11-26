@@ -27,7 +27,7 @@ Pofis açık, kısa ve doğal Türkçeyle konuşur. Her kelime bilgi veya uygula
 - "Hedef çıkış"
 - "Mesai devam ediyor"
 - "Henüz giriş kaydı yok."
-- "Kayıtlarda belirsizlik var."
+- "Çıkış kaydı yok."
 - "Son çıkış kaydı"
 - "Haftalık toplam"
 
@@ -186,7 +186,7 @@ Küçük sürprizlerin açıklaması kısa tutulur; bazen tek bir cümle yeterli
 
 ## Teknik doğruluk ve karakter dili arasındaki sınır
 
-Süre etiketleri [süre sözleşmesini](../rules/duration.md), hesaplar [kural sahiplerini](../rules/README.md) izler. Son çıkış gözlenen turnike hareketini belirtir. Ciddi hata ve belirsizliklerde sorun ile uygulanabilir sonraki adım açıkça anlatılır.
+Süre etiketleri [süre sözleşmesini](../rules/duration.md), hesaplar [kural sahiplerini](../rules/README.md) izler. Son çıkış gözlenen turnike hareketini belirtir. Ciddi hata ve eksik kayıtlarda sorun ile uygulanabilir sonraki adım açıkça anlatılır.
 
 **Sistem gerçeği söyler. Pofi ona eşlik eder.**
 
@@ -198,7 +198,7 @@ Süre etiketleri [süre sözleşmesini](../rules/duration.md), hesaplar [kural s
 - Kayıt yokluğunu gözlenen bilgiyle anlat: “Henüz giriş kaydı yok”. Geçmiş bir açık girişte gözlenen kayıt durumunu “Eşleşen çıkış kaydı yok” diye belirt.
 - Sürelerde kayıtlı süre, canlı toplam ve ek tahmin ayrımını koru. Günün akışında “Bugünkü mesai”, “Kayıtlı” ve “Tahmini” kullan; diğer bağlamların etiketleri [süre sözleşmesindedir](../rules/duration.md). Hedef karşılaştırmalarında “Hedefe kalan”, “Hedefi aşan” ve “Hedefle aynı” kullan.
 - Hata açıklaması sorunu ve uygulanabilir sonraki adımı söylesin. HTTP, API ve PDKS tanılarını teknik ayrıntılar alanında göster.
-- Pofi'nin sistem durumunu bildiren başlığı ile kendi gözlemini anlatan mesajını ayır. Kayıt belirsizliğinde açık yönlendirme önceliklidir.
+- Pofi'nin sistem durumunu bildiren başlığı ile kendi gözlemini anlatan mesajını ayır. Eksik veya okunamayan kayıtta açık yönlendirme önceliklidir.
 
 Ortak arayüz metinlerinin sahibi [ui-text.js](../../src/lib/ui-text.js) dosyasıdır. Pofi notlarının metinleri [içerik kataloğunda](../pofi-notes.md) yönetilir.
 

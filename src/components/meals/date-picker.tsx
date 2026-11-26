@@ -2,7 +2,7 @@
 
 import { ui } from "../../lib/ui-text.js";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import { getMealCalendarDates, getMealWeekDates, shiftMealCalendarMonth, shiftMealDate, shiftMealWeek } from "@/lib/meals/dates";
@@ -31,11 +31,13 @@ function mealWeekRange(weekDates: string[]) {
 const calendarMonthFormatter = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: TIME_ZONE });
 const calendarWeekdays = ui.weekdays.map(day => day.short);
 
-export function MealDatePicker({ value, today, minDate, maxDate, onChange }: {
+export function MealDatePicker({ value, today, minDate, maxDate, hideDays = false, leadingControl, onChange }: {
   value: string;
   today: string;
   minDate: string;
   maxDate: string;
+  hideDays?: boolean;
+  leadingControl?: ReactNode;
   onChange: (date: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -152,38 +154,41 @@ export function MealDatePicker({ value, today, minDate, maxDate, onChange }: {
   return (
     <span className="meal-date-picker" ref={rootRef} role="group" aria-label={ui.mealLabels.date}>
       <span className="meal-week-navigation">
-        <span className="meal-week-control-group">
-          <button type="button" className="meal-date-step" aria-label={ui.previousWeek} disabled={previousWeek === null} onClick={() => changeSelectedDate(previousWeek)}>
-            <ChevronLeft size={18} strokeWidth={1.9} aria-hidden="true" />
-          </button>
-          <span className="meal-week-label" role="status" aria-atomic="true" aria-label={weekAccessibleLabel}>{weekLabel}</span>
-          <button type="button" className="meal-date-step" aria-label={ui.nextWeek} disabled={nextWeek === null} onClick={() => changeSelectedDate(nextWeek)}>
-            <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" />
+        {leadingControl}
+        <span className="meal-week-nav-actions">
+          <span className="meal-week-control-group">
+            <button type="button" className="meal-date-step" aria-label={ui.previousWeek} disabled={previousWeek === null} onClick={() => changeSelectedDate(previousWeek)}>
+              <ChevronLeft size={18} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+            <span className="meal-week-label" role="status" aria-atomic="true" aria-label={weekAccessibleLabel}>{weekLabel}</span>
+            <button type="button" className="meal-date-step" aria-label={ui.nextWeek} disabled={nextWeek === null} onClick={() => changeSelectedDate(nextWeek)}>
+              <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+          </span>
+          <button
+            ref={triggerRef}
+            type="button"
+            className="meal-calendar-trigger"
+            aria-label={ui.mealLabels.dateTrigger(ui.mealLabels.dateLabel(mealDate(value), value === today))}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => {
+              if (open) {
+                setOpen(false);
+                return;
+              }
+              setVisibleMonth(value.slice(0, 7));
+              setFocusedDate(value);
+              setPopoverPosition(null);
+              shouldFocusDateRef.current = true;
+              setOpen(true);
+            }}
+          >
+            <CalendarDays size={17} strokeWidth={1.7} aria-hidden="true" />
           </button>
         </span>
-        <button
-          ref={triggerRef}
-          type="button"
-          className="meal-calendar-trigger"
-          aria-label={ui.mealLabels.dateTrigger(ui.mealLabels.dateLabel(mealDate(value), value === today))}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => {
-            if (open) {
-              setOpen(false);
-              return;
-            }
-            setVisibleMonth(value.slice(0, 7));
-            setFocusedDate(value);
-            setPopoverPosition(null);
-            shouldFocusDateRef.current = true;
-            setOpen(true);
-          }}
-        >
-          <CalendarDays size={17} strokeWidth={1.7} aria-hidden="true" />
-        </button>
       </span>
-      <span className="meal-week-days" role="group" aria-label={ui.mealLabels.weekdays}>
+      {!hideDays && <span className="meal-week-days" role="group" aria-label={ui.mealLabels.weekdays}>
         {weekDates.map((date, index) => <button
           type="button"
           className="meal-week-day"
@@ -198,7 +203,7 @@ export function MealDatePicker({ value, today, minDate, maxDate, onChange }: {
           <strong>{Number(date.slice(-2))}</strong>
           <span className="meal-weekday-dot" aria-hidden="true" />
         </button>)}
-      </span>
+      </span>}
       {open && portalTarget && createPortal(<div popover="manual" className="meal-calendar-popover" role="dialog" aria-label={ui.mealLabels.chooseDate} ref={calendarRef} style={popoverPosition ? {
         top: popoverPosition.top,
         left: popoverPosition.left,

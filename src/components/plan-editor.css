@@ -8,7 +8,7 @@
 .week-schedule-help, .week-schedule-label { color: var(--secondary); font-size: 12px; }
 .work-plan-day-editor.week-schedule-editor,
 .work-plan-day-editor.work-plan-week-editor { margin-top: 24px; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.week-schedule-clocks { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; }
+.week-schedule-clocks { display: flex; align-items: center; justify-content: flex-start; gap: 24px; margin-top: 8px; }
 .week-schedule-clocks > svg { color: var(--muted); margin-top: 20px; flex-shrink: 0; }
 .week-schedule-clock { display: grid; gap: 8px; }
 .week-schedule-clock .work-plan-time-field { padding: 4px 0; }
@@ -57,7 +57,7 @@
   gap: 4px;
   min-width: 0;
   padding: 4px 8px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--secondary);
@@ -65,11 +65,22 @@
   line-height: 1.4;
 }
 .work-plan-tabs button[aria-pressed="true"] {
-  background: var(--paper);
+  background: var(--segment-active);
+  border-color: var(--segment-active-border);
   color: var(--accent-text);
   box-shadow: var(--card-shadow);
   font-weight: 500;
 }
+.work-plan-tabs button:not([aria-pressed="true"]):focus:not(:focus-visible):not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--secondary);
+}
+.work-plan-tabs button:focus-visible:not(:disabled) {
+  border-color: var(--accent-text);
+}
+.work-plan-tab-label { display: inline; }
+.work-plan-tab-range { white-space: nowrap; }
 .work-plan-dot {
   display: inline-block;
   flex: 0 0 6px;
@@ -104,20 +115,23 @@
 .work-plan-summary dt { font-size: 12px; font-weight: 400; color: var(--secondary); }
 .work-plan-summary dd { margin: 0; text-align: right; font-size: 14px; font-weight: 600; color: var(--ink); }
 .work-plan-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.work-plan-day {
+.work-plan-modal .work-plan-day {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 64px;
-  padding: 4px 4px;
+  min-height: 72px;
+  padding: 6px 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--sidebar);
   color: var(--secondary);
   font-size: 12px;
+}
+.work-plan-modal .week-schedule-preview .work-plan-day {
+  min-height: 88px;
 }
 .work-plan-day strong { font-size: 14px; font-weight: 600; }
 .work-plan-day > span { max-width: 100%; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
@@ -179,18 +193,27 @@
 .work-plan-day-title { display: flex; flex-direction: column; gap: 4px; }
 .work-plan-day-title strong { font-size: 14px; font-weight: 600; }
 .work-plan-day-title span { color: var(--muted); font-size: 12px; }
-.work-plan-editable .work-plan-editor-top { display: grid; grid-template-columns: minmax(0, 1fr) max-content; width: 100%; align-items: center; column-gap: 12px; row-gap: 4px; }
-.work-plan-editable .work-plan-day-title { flex-direction: row; align-items: center; gap: 16px; flex-wrap: wrap; min-height: max(var(--control-height), var(--plan-control-size)); }
+.work-plan-editable .work-plan-editor-top { display: grid; grid-template-columns: minmax(0, 1fr) max-content; width: 100%; align-items: center; column-gap: 12px; row-gap: 6px; }
+.work-plan-editable .work-plan-day-title { flex-direction: row; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: var(--plan-control-size); }
 .work-plan-day-options > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--secondary); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .work-plan-day-options > button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--accent-text); background: var(--accent-soft); }
 .work-plan-day-options > button:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-soft); }
+.work-plan-day-options > button:focus:not(:focus-visible):not([aria-pressed="true"]):not([aria-expanded="true"]):not(:disabled) { color: var(--secondary); background: transparent; border-color: transparent; }
 .work-plan-day-options > button:focus-visible { border-color: var(--accent-text); }
-.work-plan-day-options > .work-plan-lock { flex-shrink: 0; width: var(--plan-control-size); padding: 0; }
-.work-plan-locked-time { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: max(var(--control-height), var(--plan-control-size)); color: var(--ink); font-size: var(--field-font-size); font-weight: 600; }
+.week-schedule-editor .work-plan-day-options > .work-plan-day-action { padding: 0 10px; border-color: var(--line); background: var(--paper); color: var(--ink); }
+.week-schedule-editor .work-plan-day-options > .work-plan-day-action:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); color: var(--accent-text); }
+.week-schedule-editor .work-plan-day-options > .work-plan-day-action[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 42%, transparent); background: var(--accent-soft); color: var(--accent-text); }
+.week-schedule-editor .work-plan-day-options > .work-plan-day-action:focus:not(:focus-visible):not([aria-pressed="true"]):not(:disabled) { border-color: var(--line); background: var(--paper); color: var(--ink); }
+.work-plan-duration-row { display: inline-flex; align-items: center; gap: 6px; }
+.work-plan-lock { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--plan-control-size); min-height: var(--plan-control-size); padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--secondary); }
+.work-plan-lock:is([aria-pressed="true"], :hover:not(:disabled)) { color: var(--accent-text); background: var(--accent-soft); }
+.work-plan-lock:focus:not(:focus-visible):not([aria-pressed="true"]):not(:disabled) { border-color: transparent; background: transparent; color: var(--secondary); }
+.work-plan-lock:focus-visible:not(:disabled) { border-color: var(--accent-text); background: var(--accent-soft); color: var(--accent-text); }
+.work-plan-locked-time { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: var(--plan-control-size); color: var(--ink); font-size: var(--field-font-size); font-weight: 600; }
 .work-plan-locked-time svg { color: var(--secondary); flex-shrink: 0; }
-.work-plan-closed-status { display: inline-flex; align-items: center; min-height: max(var(--control-height), var(--plan-control-size)); color: var(--secondary); font-size: 14px; }
-.work-plan-day-options { display: inline-flex; align-items: center; gap: 4px; }
-.work-plan-modal :is(.work-plan-lock, .work-plan-day-action, .work-plan-clock-toggle) { min-height: var(--control-sm); }
+.work-plan-closed-status { display: inline-flex; align-items: center; min-height: var(--plan-control-size); color: var(--secondary); font-size: 14px; }
+.work-plan-day-options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.work-plan-modal :is(.work-plan-lock, .work-plan-day-action, .work-plan-clock-toggle) { min-height: var(--plan-control-size); }
 .work-plan-clock { min-width: 0; }
 .work-plan-clock-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .work-plan-clock-panel { margin-top: 8px; padding-top: 12px; }
@@ -225,7 +248,7 @@
 .work-plan-clock :is(button, input):focus-visible:not(:disabled) { border-color: var(--accent-text); }
 .work-plan-clock button:focus-visible:not(:disabled) { text-decoration: underline !important; text-underline-offset: 3px; background: var(--accent-soft); }
 .work-plan-clock-error { grid-column: 1 / -1; color: var(--error); font-size: 12px; }
-.work-plan-duration-control { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: calc(2 * var(--icon-button-sm) + 72px); min-height: max(var(--control-height), var(--plan-control-size)); margin-left: auto; }
+.work-plan-duration-control { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: calc(2 * var(--plan-control-size) + 80px); min-height: var(--plan-control-size); margin-left: auto; }
 .work-plan-stepper {
   position: relative;
   display: inline-flex;
@@ -235,8 +258,8 @@
 }
 .work-plan-stepper button,
 .work-plan-stepper button:is(:hover, :focus):not(:disabled) {
-  width: max(var(--icon-button-sm), 1.5em);
-  min-height: max(var(--icon-button-sm), 1.5em);
+  width: var(--plan-control-size);
+  min-height: var(--plan-control-size);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -244,11 +267,11 @@
   color: var(--ink);
   font-size: 18px;
 }
-.work-plan-duration-input { width: 96px; min-width: 0; min-height: max(var(--control-height), var(--plan-control-size)); margin: 0; padding: 4px 4px; border: 1px solid var(--control); border-radius: 8px; color: var(--ink); text-align: center; font-family: inherit; font-size: var(--field-font-size); font-weight: 600; }
+.work-plan-duration-input { width: 88px; min-width: 0; min-height: var(--plan-control-size); margin: 0; padding: 4px 4px; border: 1px solid var(--control); border-radius: 8px; color: var(--ink); text-align: center; font-family: inherit; font-size: var(--field-font-size); font-weight: 600; }
 .work-plan-duration-input[aria-invalid="true"] { border-color: var(--error); }
 .work-plan-input-help { position: absolute; z-index: 1; top: calc(100% + 4px); right: 0; width: max-content; max-width: 220px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--secondary); font-size: 12px; }
-.work-plan-modal .work-plan-apply { grid-column: 2; justify-self: end; min-height: var(--control-sm); max-width: 100%; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--secondary); font-size: 12px; font-weight: 400; text-align: right; }
-.work-plan-modal .work-plan-apply:is(:hover, :focus):not(:disabled) { background: transparent; border-color: transparent; color: var(--secondary); }
+.work-plan-modal .work-plan-apply { grid-column: 2; justify-self: end; min-height: var(--control-sm); max-width: 100%; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--accent-text); font-size: 12px; font-weight: 500; text-align: right; }
+.work-plan-modal .work-plan-apply:is(:hover, :focus):not(:disabled) { background: transparent; border-color: transparent; color: var(--accent-text); }
 .work-plan-modal .work-plan-apply:is(:hover, :focus-visible):not(:disabled) { color: var(--accent-text); text-decoration: underline !important; text-underline-offset: 3px; }
 .work-plan-modal .work-plan-apply:focus-visible:not(:disabled) { border-color: var(--accent-text); }
 .work-plan-actions {
@@ -277,19 +300,24 @@
 }
 .work-plan-actions .work-plan-complete { background: var(--accent); color: var(--accent-content); border-color: var(--accent); font-size: 14px; }
 .work-plan-actions .work-plan-complete:is(:hover, :focus):not(:disabled) { background: var(--accent-hover); color: var(--accent-content); border-color: var(--accent-hover); }
+.work-plan-actions .work-plan-complete:not(.work-plan-complete--secondary):focus-visible:not(:disabled) { outline: 2px solid var(--accent-text); outline-offset: 2px; border-color: var(--accent-hover); }
+.work-plan-actions .work-plan-complete--secondary { background: var(--paper); border-color: var(--line); color: var(--ink); font-size: 13px; font-weight: 500; }
+.work-plan-actions .work-plan-complete--secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 36%, var(--line)); color: var(--accent-text); }
+.work-plan-actions .work-plan-complete--secondary:focus:not(:focus-visible):not(:disabled) { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.work-plan-actions .work-plan-complete--secondary:focus-visible:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .work-plan-completion { position: relative; display: inline-flex; align-items: center; }
 .work-plan-completion > .work-plan-complete { display: inline-flex; align-items: center; gap: 8px; }
 .work-plan-completion-options { position: absolute; z-index: 3; right: 0; bottom: calc(100% + 6px); display: grid; gap: 4px; min-width: 190px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); box-shadow: var(--popover-shadow); }
 .work-plan-actions .work-plan-completion-options button { width: 100%; height: auto; min-height: 36px; padding: 4px 8px; border: 0; background: transparent; color: var(--ink); font-weight: 400; text-align: left; }
 .work-plan-actions .work-plan-completion-options button:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-soft); }
-.work-plan-actions .work-plan-reset:hover:not(:disabled) { background: var(--accent-soft); }
-.work-plan-capacity { margin: 12px 0 0; font-size: 14px; color: var(--secondary); text-align: right; }
+.work-plan-actions .work-plan-reset:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
+.work-plan-capacity { margin: 12px 0 0; font-size: 13px; color: var(--secondary); text-align: right; }
 .work-plan-stepper button:focus-visible:not(:disabled) { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .work-plan-actions .work-plan-completion-options button:focus-visible:not(:disabled) { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
-.work-plan-actions .work-plan-complete:focus-visible:not(:disabled) { border-color: var(--accent-content); }
 .work-plan-day[aria-pressed="true"]:focus-visible:not(:disabled) { border-color: var(--accent-text); }
 @media (pointer: coarse) {
   .work-plan-modal { --plan-control-size: 44px; }
+  .work-plan-day-options { gap: 8px; }
   .work-plan-actions button { min-height: 44px; }
   .work-plan-time-field input { min-width: 44px; min-height: 44px; }
   .work-plan-time-field .work-plan-time-clear { width: 40px; }
@@ -300,15 +328,18 @@
   .work-plan-modal .app-modal-body { padding: 24px; }
 }
 @media (max-width: 480px) {
-  .work-plan-editable .work-plan-editor-top { grid-template-columns: minmax(0, 1fr); }
-  .work-plan-modal .work-plan-apply { grid-column: 1; }
+  .work-plan-editable .work-plan-editor-top { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .work-plan-day-options { gap: 8px; }
+  .work-plan-modal .work-plan-apply { grid-column: 1; justify-self: start; text-align: left; }
   .work-plan-clock-editor { column-gap: 8px; }
   .work-plan-clock-prompt { flex-direction: column; align-items: flex-start; gap: 4px; }
   .work-plan-clock-result { padding-top: 24px; }
   .work-plan-editor-top { flex-wrap: wrap; }
-  .work-plan-duration-control { width: 100%; }
-  .work-plan-stepper { margin-left: auto; }
+  .work-plan-duration-control { width: 100%; align-items: flex-start; margin-left: 0; }
+  .work-plan-stepper { margin-left: 0; }
   .work-plan-days { gap: 4px; }
+  .work-plan-modal .work-plan-day { min-height: 80px; }
+  .work-plan-modal .week-schedule-preview .work-plan-day { min-height: 96px; }
   .work-plan-day strong { font-size: 14px; }
   .work-plan-day > .work-plan-day-time { white-space: normal; line-height: 1.1; }
   .work-plan-tabs button { font-size: 12px; }
@@ -317,11 +348,27 @@
   .work-plan-clock-editor { grid-template-columns: minmax(0, 1fr) max-content; }
   .work-plan-clock-controls { grid-column: 1 / -1; }
   .work-plan-clock-result { padding-top: 0; }
+  .work-plan-day { padding: 4px 2px; gap: 2px; }
   .work-plan-day-title strong { font-size: 14px; }
   .work-plan-duration-input { width: 80px; }
 }
 
+.work-plan-half-tag { font-size: 12px; font-weight: 500; color: var(--accent-text); line-height: 1.15; text-align: center; }
+.work-plan-day-modes { display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; align-items: center; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--surface-subtle); }
+.work-plan-day-modes .work-plan-day-action { min-height: calc(var(--plan-control-size) - 4px); padding: 0 8px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.work-plan-day-modes .work-plan-day-action[aria-pressed="true"] { background: var(--segment-active); border-color: var(--segment-active-border); color: var(--accent-text); font-weight: 600; box-shadow: var(--card-shadow); }
+.work-plan-day-modes .work-plan-day-action[data-leave="true"][aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 42%, transparent); color: var(--accent-text); box-shadow: none; }
+.work-plan-day-modes .work-plan-day-action:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--ink); background: var(--surface-hover); }
+.work-plan-day-modes .work-plan-day-action:not([aria-pressed="true"]):focus:not(:focus-visible):not(:disabled) { background: transparent; border-color: transparent; color: var(--secondary); }
+.work-plan-day-modes .work-plan-day-action:focus-visible { border-color: var(--accent-text); }
+.work-plan-actions .work-plan-apply-schedule { background: var(--accent); border-color: var(--accent); color: var(--accent-content); font-size: 14px; font-weight: 600; }
+.work-plan-actions .work-plan-apply-schedule:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-content); }
+.work-plan-actions .work-plan-apply-schedule:focus:not(:focus-visible):not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-content); }
+.work-plan-actions .work-plan-apply-schedule:focus-visible:not(:disabled) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.work-plan-actions :is(.work-plan-apply-schedule, .work-plan-complete):disabled { background: var(--surface-subtle); border-color: var(--line); color: var(--muted); opacity: 1; cursor: default; }
+.work-plan-applied-status { color: var(--success); font-size: 12px; font-weight: 500; }
 @media (pointer: coarse) {
+  .work-plan-day-modes .work-plan-day-action { min-height: 44px; padding-inline: 10px; }
   .week-schedule-context-switch label span { min-height: 44px; }
   .work-plan-modal .week-schedule-day-reset { width: 44px; min-height: 44px; }
 }

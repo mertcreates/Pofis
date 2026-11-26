@@ -8,7 +8,7 @@ import { WeekChart } from "../attendance/week-chart";
 import { DashboardMetrics } from "./metrics";
 import { PofiPanel } from "./pofi-panel";
 
-export function ReportContent({ prepared, initialNow, today, isCurrent, liveClock, week, owner, targetSeconds, leaveDays, onOpenRoom, onEditPlan }: {
+export function ReportContent({ prepared, initialNow, today, isCurrent, liveClock, week, owner, targetSeconds, leaveDays, halfLeaveDays = [], lockedDays, userLockedDays = [], planBusy = false, onOpenRoom, onEditPlan, onToggleLeave }: {
   prepared: ReturnType<typeof prepareReport>;
   initialNow: number;
   today: string;
@@ -18,8 +18,13 @@ export function ReportContent({ prepared, initialNow, today, isCurrent, liveCloc
   owner: string;
   targetSeconds: number;
   leaveDays: readonly number[];
+  halfLeaveDays?: readonly number[];
+  lockedDays?: readonly boolean[];
+  userLockedDays?: readonly number[];
+  planBusy?: boolean;
   onOpenRoom: () => void;
   onEditPlan: (date: string) => void;
+  onToggleLeave?: (date: string, leave: boolean) => void;
 }) {
   const report = useRef<ReportTableHandle>(null);
   const clock = useClock(initialNow, liveClock && isCurrent ? "second" : false);
@@ -32,11 +37,11 @@ export function ReportContent({ prepared, initialNow, today, isCurrent, liveCloc
     else onEditPlan(date);
   }
   return <section className="dashboard" aria-label={ui.personRecords(owner)}>
-    <DashboardMetrics targetSeconds={targetSeconds} days={days} today={today} isCurrent={isCurrent} week={week} leaveDays={leaveDays} onSelectDay={selectDay} onOpenRecords={() => report.current?.openDay(today)} />
+    <DashboardMetrics targetSeconds={targetSeconds} days={days} today={today} isCurrent={isCurrent} week={week} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} onSelectDay={selectDay} onOpenRecords={() => report.current?.openDay(today)} />
     {isCurrent && <div className="middle-grid">
       <WeekChart days={days} today={today} start={week} current />
       {todayReport && <PofiPanel key={today} day={todayReport} now={now} onOpen={onOpenRoom} />}
     </div>}
-    <ReportTable ref={report} days={days} today={today} compact={!isCurrent || !!todayReport} leaveDays={leaveDays} />
+    <ReportTable ref={report} days={days} today={today} compact={!isCurrent || !!todayReport} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} lockedDays={lockedDays} userLockedDays={userLockedDays} planBusy={planBusy} onToggleLeave={onToggleLeave} />
   </section>;
 }

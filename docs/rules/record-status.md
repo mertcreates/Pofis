@@ -15,20 +15,22 @@ Girdiler günlük ilk giriş/son çıkış özeti, geçiş analizi, raporun İst
 | Koşul | Durum | Gösterim |
 | --- | --- | --- |
 | Tarih raporun bugün değerinden ileride | `future` | Gelecek gün |
-| Günlük özet belirsiz değil, bugün ve güvenilir açık giriş var | Canlı süre varsa `ongoing`, yoksa `open` | Mesai devam ediyor / Son hareket: giriş; önceki kayıt sorunları ayrıca korunur |
-| Günlük özet veya geçiş eşleşmesi belirsiz | `uncertain` | Kayıt sorununun nedeni ve ilgili saat |
+| Okunamayan kayıt satırı (`invalid-record`) var | `uncertain` | Kayıt okunamadı |
+| Bugün ve okunamayan kayıt yok, güvenilir açık giriş var | Canlı süre varsa `ongoing`, yoksa `open` | Mesai devam ediyor / Son hareket: giriş; önceki kayıt sorunları ham ayrıntıda korunur |
+| İlk giriş ve son çıkış tutarlı (`record === "recorded"`) | `outside` (bugün) veya `recorded` (geçmiş) | Son hareket: çıkış / Giriş–çıkış kaydı var |
+| Günlük özet okunamıyor veya geçiş eşleşmesi süreyi hesaplayamıyor | `uncertain` | Kısa somut neden (`Çıkış kaydı yok`, `Giriş kaydı yok`, `Kayıt okunamadı`) |
 | Hareket yok, plan dışı | `non-working` | Planlı mesai yok |
 | Hareket yok, bugün ve planlı | `awaiting-entry` | Henüz giriş kaydı yok |
 | Hareket yok, geçmiş ve planlı | `missing` | Kayıt bulunamadı |
-| Açık giriş var, geçmiş tarih | `uncertain` | Giriş saatinden sonra çıkış kaydı yok |
+| Açık giriş var, geçmiş tarih ve son çıkış yok | `uncertain` | Çıkış kaydı yok |
 | Açık giriş var, bugün ve güvenilir canlı süre üretiliyor | `ongoing` | Mesai devam ediyor |
 | Açık giriş var, bugün ve canlı süre üretilemiyor | `open` | Son hareket: giriş |
 | Giriş/çıkış kaydı tutarlı, bugün | `outside` | Son hareket: çıkış |
 | Giriş/çıkış kaydı tutarlı, geçmiş | `recorded` | Giriş–çıkış kaydı var |
 
-[Geçiş analizi](passages.md) sorunları belirler. Çift giriş/çıkış ve bugünkü güvenilir son açık girişten önceki eşleşmeyen çıkış `recordIssues` içinde korunur; tek başlarına `uncertain` üretmez. İlk giriş–son çıkış süresi bilinen günde eşleşmeyen ara çıkış da Günün akışı uyarısı üretmez. Açık giriş bulunmayan eşleşmeyen çıkış, okunamayan hareket ve geçmişte çıkışsız kalan giriş belirsizdir. Plan dışı günlerde de aynı kayıt kuralları uygulanır.
+[Geçiş analizi](passages.md) sorunları belirler. Çift giriş/çıkış, önceki eşleşmeyen çıkış ve geçmişte son çıkıştan sonraki açık giriş, ilk giriş–son çıkış süresi bilinen günde `recordIssues` içinde ham uyarı olarak korunur ve gün satırının ayrıntısında listelenir. `uncertain` durumu yalnız okunamayan hareket (`invalid-record`), girişsiz tek başına çıkış veya geçmişte hiç çıkışı olmayan giriş için üretilir. Plan dışı günlerde de aynı kayıt kuralları uygulanır.
 
-Örnek: 12:00 çıkış / 13:00 giriş bugün güvenilir açık gündür. Güncel rapor ve uygun saatte `ongoing`, eski raporda veya saat son girişten önceyse `open`, ertesi gün hâlâ çıkış yoksa `uncertain` olur. Canlı süre örnekleri [süre sözleşmesindedir](duration.md).
+Örnek: 12:00 çıkış / 13:00 giriş bugün güvenilir açık gündür. Güncel rapor ve uygun saatte `ongoing`, eski raporda veya saat son girişten önceyse `open`, ertesi gün ilk giriş–son çıkış bulunmadığı için (`08:00 in` yalnızsa) `uncertain` olur; 08:00 giriş + 12:00 çıkış + 13:00 giriş varsa ertesi gün `recorded` (4 sa) korunur. Canlı süre örnekleri [süre sözleşmesindedir](duration.md).
 
 Hedefin altında, hedefte veya üzerinde olmak kayıt bütünlüğünü değiştirmez. Örneğin 08:00–12:00 tutarlı geçmiş kayıt, dört saat süreyle `recorded` olur; hedef farkında dört saat eksik görünür. Eksik süre ile eksik geçiş ayrı bilgilerdir. Boş geçmiş günün kayıt durumu plan kapsamına göre `missing` veya `non-working` olur.
 
@@ -40,14 +42,14 @@ Eski raporda kayıtlı süre esas alınır. Son açık giriş bilgisi korunur, `
 
 ## Bağlı sonuçlar
 
-Rapor modeli `recordIssues` ile [geçiş sahibinin nedenlerini](passages.md#kayıt-sorunları) taşır. Gün akışı, belirsiz durumda kullanılabilir kayıtlı/anlık süre yoksa veya okunamayan kayıt/geçmişte eksik çıkış gibi hesabı etkileyen neden varsa kısa uyarıyı ve “Kayıtları aç” eylemini gösterir. Tekrarlar ve süresi bilinen güne ait eşleşmeyen ara çıkış burada uyarı üretmez. Giriş–çıkış raporunun ana listesi turnike uyarılarını göstermez; neden ve saat açılan günün ayrıntısında bulunur. Her sorun türünün ilk örneği sunulur; ham hareketlerin tamamı ayrıntıda korunur. Geçiş nedeni bulunmayan tutarsız özette “Giriş ve çıkış saatlerinden süre hesaplanamıyor.” kullanılır.
+Rapor modeli `recordIssues` ile [geçiş sahibinin nedenlerini](passages.md#kayıt-sorunları) taşır. Gün akışı, `uncertain` durumda kullanılabilir kayıtlı/anlık süre yoksa veya `invalid-record`/`missing-exit` gibi hesabı etkileyen neden varsa somut kısa neden (`shortRecordIssueLabel`: `Çıkış kaydı yok`, `Giriş kaydı yok`, `Kayıt okunamadı`, `Eksik giriş–çıkış`) ile “Kayıtları aç” eylemini gösterir. Giriş–çıkış raporunun ana listesi yalnızca kısa durumu sunar; neden ve saat açılan günün ayrıntısında bulunur. Her sorun türünün ilk örneği sunulur; ham hareketlerin tamamı ayrıntıda korunur. Geçiş nedeni bulunmayan tutarsız özette “Giriş ve çıkış saatlerinden süre hesaplanamıyor.” kullanılır.
 
-- [Rapor uyarlaması](../../src/domain/report.ts) durumu bir kez hazırlanan geçiş analizi ve süre sonucundan üretir. Belirsiz kayıt `state: "uncertain"` sonucuyla aktarılır.
+- [Rapor uyarlaması](../../src/domain/report.ts) durumu bir kez hazırlanan geçiş analizi ve süre sonucundan üretir. Süresi hesaplanamayan veya okunamayan kayıt `state: "uncertain"` sonucuyla aktarılır.
 - Turnike hareketi bulunan geçmiş gün, `recorded` veya `uncertain` durumundan bağımsız olarak haftalık plan düzenlemesinde kilitlenir. İlk giriş–son çıkış süresi varsa [plan sahibi](work-plan.md) bu süreyi devir ve toplamda kullanır. Süre yoksa gerçekleşen bilinmez ve günün planı korunur. Bugünün `outside` durumunda tekrar giriş olasılığı için plan düzenlemesi açık kalır.
-- Belirsiz gün [plan sahibine](work-plan.md) `uncertain` olarak aktarılır. Bugünün durumu `uncertain` ise bugünkü çıkış hedefi engellenir. Önceki yön tekrarlarından sonra güvenilir açık girişle `open`/`ongoing` olan bugün, plan hesabında açık kalır. Kayıtsız geçmiş günün plan süresi beklenen toplamda korunur.
-- [Haftalık toplam](week.md) bilinen ilk giriş–son çıkış sürelerini korur. Belirsiz günün günlük hedef farkı gösterilmez; haftalık farkın sunumu [DESIGN](../../DESIGN.md#haftalık-toplam-ve-grafik) belgesindedir.
-- [Gün akışı](../../src/components/attendance/day-flow.tsx) `DayReport.state` üzerinden belirsizlik uyarısını; [giriş–çıkış raporu](../../src/components/attendance/report-table.tsx) kısa durum etiketini ve açılan ayrıntıda geçiş nedenlerini gösterir.
-- [Pofi](pofi.md) karakter davranışını kendi sahibinde seçer; aynı geçiş belirsizliği girdisini kullanır.
+- Tam haftalık raporda bilinen günlerin devri ve açığı hesaplanır; `blocked` yalnızca kısmi hafta raporunda (`partial`) `true` olur. Bugünün durumu `uncertain` olduğunda bugünkü çıkış hedefi üretilmez; kayıtsız geçmiş günün plan süresi beklenen toplamda korunur.
+- [Haftalık toplam](week.md) bilinen ilk giriş–son çıkış sürelerini korur ve haftalık farkı her zaman gösterir.
+- [Gün akışı](../../src/components/attendance/day-flow.tsx) `shortRecordIssueLabel` üzerinden somut kısa uyarıyı; [giriş–çıkış raporu](../../src/components/attendance/report-table.tsx) kısa durum etiketini ve açılan ayrıntıda geçiş nedenlerini gösterir. Pofi Mini, bugünün kendisi `uncertain` olduğunda gün durumu satırında `shortRecordIssueLabel` bilgisini gösterir.
+- [Pofi](pofi.md) karakter davranışını kendi sahibinde seçer; okunamayan veya süresi hesaplanamayan günde `error` durumuna geçer.
 
 ## Testler
 

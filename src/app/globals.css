@@ -15,6 +15,8 @@
   --surface: light-dark(#f7f8fa, #17151d);
   --surface-subtle: light-dark(#f1f3f7, #2b2636);
   --surface-hover: light-dark(#f1f3f7, #2b2636);
+  --segment-active: light-dark(#fcfcfd, #38324a);
+  --segment-active-border: light-dark(rgb(16 24 40 / 6%), rgb(212 201 255 / 16%));
   --line: light-dark(#e2e6ee, #3c3749);
   --control: light-dark(#8690a0, #777184);
   --track: light-dark(#e2e6ee, #3b3548);

@@ -84,12 +84,19 @@ test("16 saat sınırında kapanmayan açık görünür kalır", () => {
   expect(result.days[2].source.catchUp).toEqual({ goalSeconds: 16 * 3600, deficitSeconds: 9 * 3600, remainingSeconds: 3600, closed: false, estimate: null, extra: null });
 });
 
-test("eski veya eksik raporda ya da belirsiz geçmiş kayıtta kesin açık üretilmez", () => {
+test("eski veya kısmi raporda açık üretilmez; çıkışsız geçmiş gün bilinen açığı engellemez", () => {
   const report = catchUpFixture();
-  const unreliable = { ...report, passages: report.passages.filter((_, index) => index !== 3) };
+  const missingTuesdayExit = { ...report, passages: report.passages.filter((_, index) => index !== 3) };
   expect(presentReport(report, DEFAULT_WORK_PLAN, wednesday, true).days[2].source.catchUp).toBeNull();
   expect(presentReport({ ...report, to: "2026-10-16" }, DEFAULT_WORK_PLAN, wednesday, false).days[2].source.catchUp).toBeNull();
-  expect(presentReport(unreliable, DEFAULT_WORK_PLAN, wednesday, false).days[2].source.catchUp).toBeNull();
+  expect(presentReport(missingTuesdayExit, DEFAULT_WORK_PLAN, wednesday, false).days[2].source.catchUp).toEqual({
+    goalSeconds: 31500,
+    deficitSeconds: 2700,
+    remainingSeconds: 0,
+    closed: false,
+    estimate: null,
+    extra: null,
+  });
 });
 
 test("ilk giriş beklenirken geçmiş günlerin bilinen açığı korunur", () => {
@@ -318,9 +325,17 @@ test("prepared reports refresh with plan, source, freshness and Istanbul date ch
     false,
   )(midnight);
   expect(nextDay.days[4].liveSeconds).toBeNull();
-  expect(nextDay.days[4].state).toBe("uncertain");
+  expect(nextDay.days[4].state).toBe("recorded");
   expect(nextDay.days[4].recordedSeconds).toBe(14400);
-  expect(nextDay.days[4].source.pofi.state).toBe("error");
+  expect(nextDay.days[4].source.pofi.state).not.toBe("error");
+  const unclosed = {
+    ...report,
+    passages: [
+      ...report.passages.filter(event => event.date !== "2026-10-16"),
+      { date: "2026-10-16", time: "08:00:00", direction: "in" as const },
+    ],
+  };
+  expect(prepareReport(unclosed, DEFAULT_WORK_PLAN, "2026-10-17", false)(midnight).days[4].source.pofi.state).toBe("error");
 });
 test("a tick before the last entry becomes live once the clock catches up", () => {
   const read = prepareReport(fixture(), DEFAULT_WORK_PLAN, "2026-10-16", false);

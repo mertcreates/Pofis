@@ -3,7 +3,7 @@ import { Fragment, useId, useRef, useState } from "react";
 import { ChevronDown, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { ui } from "@/lib/ui-text.js";
 import {
-  completeWeekPlan, editRequiredMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayMinutes, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
+  completeWeekPlan, editRequiredMinutes, halfLeaveWorkMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayLeaveMode, setDayMinutes, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type DayLeaveMode, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
 import { weekLabel, durationText, formatClock } from "@/domain/time";
 import { parsePlanClock, parsePlanDuration, planDisplayMinutes, stepPlanDuration } from "@/domain/rules/plan-duration";
@@ -42,7 +42,7 @@ function DurationInput({ value, label, disabled, onCommit }: { value: number; la
 }
 
 export function PlanEditor({
-  plan, defaultPlan, independentWeek, days, special, ready, week, today, initialDate, error, leaveDays = [], zeroOpenDays = [], userLockedDays = [], times = {}, targetSeconds = weeklyTarget(plan), onSave, onSaveDefault, onReset, onSetLockedDays, onSetTime, onClose,
+  plan, defaultPlan, independentWeek, days, special, ready, week, today, initialDate, error, leaveDays = [], halfLeaveDays = [], zeroOpenDays = [], userLockedDays = [], times = {}, targetSeconds = weeklyTarget(plan), onSave, onApplySchedule, onSaveDefault, onReset, onSetLockedDays, onSetTime, onClose,
 }: {
   plan: WorkPlan;
   defaultPlan: WorkPlan;
@@ -55,11 +55,19 @@ export function PlanEditor({
   initialDate?: string;
   error: string;
   leaveDays?: readonly number[];
+  halfLeaveDays?: readonly number[];
   zeroOpenDays?: readonly number[];
   userLockedDays?: readonly number[];
   times?: WeekTimes;
   targetSeconds?: number;
-  onSave: (plan: WorkPlan, targetSeconds?: number, leaveDays?: readonly number[]) => boolean | Promise<boolean>;
+  onSave: (plan: WorkPlan, targetSeconds?: number, leaveDays?: readonly number[], halfLeaveDays?: readonly number[]) => boolean | Promise<boolean>;
+  onApplySchedule?: (next: {
+    plan: WorkPlan;
+    targetSeconds: number;
+    leaveDays: readonly number[];
+    halfLeaveDays: readonly number[];
+    times: WeekTimes;
+  }) => boolean | Promise<boolean>;
   onSaveDefault: (plan: WorkPlan) => boolean | Promise<boolean>;
   onReset: () => boolean | Promise<boolean>;
   onSetLockedDays?: (days: readonly number[], plan: WorkPlan) => boolean | Promise<boolean>;
@@ -90,25 +98,31 @@ export function PlanEditor({
   const value = planDisplayMinutes(selectedSeconds, "required");
   const closed = scope === "week" ? !resolved.workingDays[selectedDay] : activePlan[selectedDay] === 0;
   const onLeave = scope === "week" && leaveDays.includes(selectedDay);
+  const halfLeave = scope === "week" && !onLeave && halfLeaveDays.includes(selectedDay);
   const userLocked = scope === "week" && userLockedDays.includes(selectedDay);
   const reopenMinutes = defaultPlan[selectedDay] || DEFAULT_WORK_PLAN[selectedDay];
   const plannedTotal = scope === "week" ? targetSeconds : weeklyTarget(activePlan);
   const total = scope === "week" ? resolved.projectedWeeklySeconds : plannedTotal;
-  const defaultTotal = scope === "week" ? referenceWeekTarget(defaultPlan, leaveDays) : weeklyTarget(defaultPlan);
+  const defaultTotal = scope === "week" ? referenceWeekTarget(defaultPlan, leaveDays, halfLeaveDays) : weeklyTarget(defaultPlan);
   const differenceSeconds = total - defaultTotal;
   const targetDifferent = scope === "week" && plannedTotal !== defaultTotal;
   const different = scope === "week" && differenceSeconds !== 0;
   const needsCompletion = scope === "week" && (targetDifferent || different);
   const selectedDifferent = scope === "week" && plan[selectedDay] !== defaultPlan[selectedDay];
-  const equalPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "equal", leaveDays) : null;
-  const lastPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "last", leaveDays) : null;
+  const equalPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "equal", leaveDays, halfLeaveDays) : null;
+  const lastPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "last", leaveDays, halfLeaveDays) : null;
   const canApplyToOtherDays = activePlan.some((minutes, day) => day !== selectedDay &&
     (scope === "week" ? resolved.eligible[day] : minutes > 0) &&
     (scope === "week" ? resolved.displaySeconds[day] / 60 : minutes) !== value);
-  const resetTotal = referenceWeekTarget(defaultPlan, leaveDays.filter(day => resolved.locked[day]));
-  const canReset = Object.keys(times).some(day => !resolved.locked[Number(day)]) || userLockedDays.length > 0 || targetSeconds !== resetTotal || leaveDays.some(day => !resolved.locked[day]) || plan.some((minutes, day) =>
+  const resetTotal = referenceWeekTarget(
+    defaultPlan,
+    leaveDays.filter(day => resolved.locked[day]),
+    halfLeaveDays.filter(day => resolved.locked[day]),
+  );
+  const canReset = Object.keys(times).some(day => !resolved.locked[Number(day)]) || userLockedDays.length > 0 || targetSeconds !== resetTotal || leaveDays.some(day => !resolved.locked[day]) || halfLeaveDays.some(day => !resolved.locked[day]) || plan.some((minutes, day) =>
     !resolved.locked[day] && (minutes !== defaultPlan[day] || zeroOpenDays.includes(day)));
-  const weekTitle = `${week === weekStart(today) ? ui.currentWeek : copy.selectedWeek} · ${weekLabel(week, true, today)}`;
+  const weekPrefix = week === weekStart(today) ? ui.currentWeek : copy.selectedWeek;
+  const weekRange = weekLabel(week, true, today);
 
   function saveManual(updates: readonly { day: number; minutes: number }[]) {
     if (scope === "default") {
@@ -118,8 +132,26 @@ export function PlanEditor({
     const changed = updates.filter(update => Math.round(update.minutes * 60) !== resolved.displaySeconds[update.day] ||
       (update.minutes === 0 && resolved.workingDays[update.day]));
     if (!changed.length) return;
-    const next = editRequiredMinutes(plan, resolved, changed, defaultPlan, leaveDays);
-    onSave(next.plan, next.targetSeconds, next.leaveDays);
+    const next = editRequiredMinutes(plan, resolved, changed, defaultPlan, leaveDays, halfLeaveDays);
+    onSave(next.plan, next.targetSeconds, next.leaveDays, next.halfLeaveDays);
+  }
+
+  function applyLeaveMode(mode: DayLeaveMode) {
+    if (scope !== "week" || locked || userLocked) return;
+    const currentMode: DayLeaveMode = onLeave ? "full" : halfLeave ? "half" : "work";
+    if (mode === currentMode) return;
+    const next = setDayLeaveMode(
+      plan,
+      targetSeconds,
+      selectedDay,
+      mode,
+      defaultPlan,
+      leaveDays,
+      halfLeaveDays,
+      resolved.locked,
+      userLockedDays,
+    );
+    onSave(next.plan, next.targetSeconds, next.leaveDays, next.halfLeaveDays);
   }
 
   function applyToOpenDays() {
@@ -143,7 +175,10 @@ export function PlanEditor({
             {copy.defaultPlan}
           </button>
           <button type="button" aria-pressed={tab === "week"} onClick={() => { setPlannerDay(null); setTab("week"); }}>
-            <span>{weekTitle}</span>
+            <span className="work-plan-tab-label">
+              <span>{weekPrefix}</span>{" "}
+              <span className="work-plan-tab-range">· {weekRange}</span>
+            </span>
             {special && <span className="work-plan-dot" role="img" aria-label={copy.customWeek} />}
           </button>
           <button type="button" aria-pressed={tab === "planning"} onClick={() => { setPlannerDay(null); setTab("planning"); }}>{copy.schedule.title}</button>
@@ -157,7 +192,7 @@ export function PlanEditor({
               <label><input className="visually-hidden" type="radio" name={`${id}-planning-context`} value="independent" checked={planningContext === "independent"} onChange={() => setPlanningContext("independent")} /><span>{copy.schedule.independent}</span></label>
             </fieldset>
           </div>
-          <div hidden={planningContext !== "selected"}><WeekSchedulePreview week={week} today={today} days={days} resolved={resolved} plan={plan} defaultPlan={defaultPlan} zeroOpenDays={zeroOpenDays} userLockedDays={userLockedDays} times={times} leaveDays={leaveDays} ready={ready} selectedDay={selectedDay} onSelectDay={setSelectedDay} /></div>
+          <div hidden={planningContext !== "selected"}><WeekSchedulePreview week={week} today={today} days={days} resolved={resolved} plan={plan} defaultPlan={defaultPlan} zeroOpenDays={zeroOpenDays} userLockedDays={userLockedDays} times={times} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} ready={ready} selectedDay={selectedDay} onSelectDay={setSelectedDay} onApplyToWeek={onApplySchedule} /></div>
           <div hidden={planningContext !== "independent"}><IndependentWeekSchedule plan={defaultPlan} week={week} ready={!!independentWeek || ready} saved={independentWeek?.value} onChange={independentWeek?.onChange} /></div>
         </> : <>
         {scope === "week" && resolved.unallocatedSeconds !== 0 && !preservedSurplus && <InlineNotice tone="warning">
@@ -175,6 +210,7 @@ export function PlanEditor({
             const recorded = scope === "week" ? resolved.completed[day] : null;
             const dayLocked = scope === "week" && resolved.locked[day];
             const leave = scope === "week" && leaveDays.includes(day);
+            const dayHalfLeave = scope === "week" && !leave && halfLeaveDays.includes(day);
             const open = scope === "week" ? resolved.workingDays[day] : minutes > 0;
             const carried = scope === "week" && resolved.displaySeconds[day] !== minutes * 60;
             const displayedSeconds = recorded ?? (carried ? resolved.displaySeconds[day] : minutes * 60);
@@ -183,7 +219,7 @@ export function PlanEditor({
             return (
             <button key={day} type="button" className="work-plan-day"
               data-open={open || dayLocked} data-locked={dayLocked || userLockedDays.includes(day)} aria-pressed={selectedDay === day}
-              aria-label={`${ui.weekdays[day].long}, ${dayLocked && recorded === null ? copy.unknownDuration : recorded !== null || open ? durationText(displayedSeconds) : (leave ? copy.onLeave : copy.closed).toLocaleLowerCase("tr-TR")}${dayLocked ? `, ${copy.locked}` : userLockedDays.includes(day) ? `, ${copy.userLocked}` : ""}`}
+              aria-label={`${ui.weekdays[day].long}, ${dayLocked && recorded === null ? copy.unknownDuration : recorded !== null || open ? durationText(displayedSeconds) : (leave ? copy.onLeave : copy.closed).toLocaleLowerCase("tr-TR")}${dayHalfLeave ? `, ${copy.halfLeave}` : ""}${dayLocked ? `, ${copy.locked}` : userLockedDays.includes(day) ? `, ${copy.userLocked}` : ""}`}
               onClick={() => { setPlannerDay(null); setSelectedDay(day); }}>
               <span className="work-plan-day-label"><strong>{ui.weekdays[day].short}</strong>
                 {(dayLocked || (scope === "week" && userLockedDays.includes(day))) && <LockKeyhole size={10} aria-hidden="true" />}</span>
@@ -192,6 +228,7 @@ export function PlanEditor({
                   <Fragment key={index}>{index > 0 && " "}<span className="work-plan-duration-part">{part}</span></Fragment>
                 ))
                 : leave ? copy.onLeave : "–"}</span>
+              {dayHalfLeave && <span className="work-plan-half-tag">{copy.halfLeaveShort}</span>}
             </button>
           ); })}
         </div>
@@ -226,18 +263,50 @@ export function PlanEditor({
             <div className="work-plan-day-title">
               <strong id={`${id}-day`}>{ui.weekdays[selectedDay].long}</strong>
               <div className="work-plan-day-options">
-                <PlanDayAction disabled={userLocked}
-                  pressed={scope === "week" ? onLeave : undefined}
-                  label={scope === "week" ? copy.leaveActionLabel(ui.weekdays[selectedDay].long, closed, onLeave)
-                    : copy.dayActionLabel(ui.weekdays[selectedDay].long, closed)}
-                  onClick={() => saveManual([{ day: selectedDay, minutes: closed ? reopenMinutes : 0 }])}>
-                  {onLeave ? copy.onLeave : closed ? copy.openDay : scope === "week" ? copy.leaveDay : copy.closeDay}
-                </PlanDayAction>
-                {scope === "week" && !onLeave && onSetLockedDays && <button type="button" className="work-plan-lock"
-                  aria-pressed={userLocked} aria-label={userLocked ? copy.unlock : copy.lockDuration}
-                  title={userLocked ? copy.unlock : copy.lockDuration} onClick={toggleDayLock}>
-                  {userLocked ? <LockKeyhole size={14} aria-hidden="true" /> : <LockKeyholeOpen size={14} aria-hidden="true" />}
-                </button>}
+                {scope === "week" && defaultPlan[selectedDay] > 0 ? (
+                  <div className="work-plan-day-modes" role="group" aria-label={copy.dayModeLabel}>
+                    <button
+                      type="button"
+                      className="work-plan-day-action"
+                      disabled={userLocked}
+                      aria-pressed={!onLeave && !halfLeave}
+                      aria-label={copy.workDayActionLabel(ui.weekdays[selectedDay].long)}
+                      onClick={() => applyLeaveMode("work")}
+                    >
+                      {copy.workDay}
+                    </button>
+                    <button
+                      type="button"
+                      className="work-plan-day-action"
+                      data-leave="true"
+                      disabled={userLocked}
+                      aria-pressed={halfLeave}
+                      aria-label={copy.halfLeaveActionLabel(ui.weekdays[selectedDay].long)}
+                      onClick={() => applyLeaveMode("half")}
+                    >
+                      {copy.halfLeaveShort}
+                    </button>
+                    <button
+                      type="button"
+                      className="work-plan-day-action"
+                      data-leave="true"
+                      disabled={userLocked}
+                      aria-pressed={onLeave}
+                      aria-label={copy.leaveActionLabel(ui.weekdays[selectedDay].long, false, false)}
+                      onClick={() => applyLeaveMode("full")}
+                    >
+                      {copy.onLeave}
+                    </button>
+                  </div>
+                ) : (
+                  <PlanDayAction disabled={userLocked}
+                    pressed={scope === "week" ? onLeave : undefined}
+                    label={scope === "week" ? copy.leaveActionLabel(ui.weekdays[selectedDay].long, closed, onLeave)
+                      : copy.dayActionLabel(ui.weekdays[selectedDay].long, closed)}
+                    onClick={() => saveManual([{ day: selectedDay, minutes: closed ? reopenMinutes : 0 }])}>
+                    {onLeave ? copy.onLeave : closed ? copy.openDay : scope === "week" ? copy.leaveDay : copy.closeDay}
+                  </PlanDayAction>
+                )}
                 {scope === "week" && !closed && onSetTime && <button ref={plannerButtonRef} type="button"
                   className="work-plan-clock-toggle" aria-expanded={plannerOpen} aria-controls={`${id}-clock`}
                   disabled={userLocked} onClick={() => setPlannerDay(plannerOpen ? null : plannerKey)}>
@@ -246,20 +315,27 @@ export function PlanEditor({
               </div>
             </div>
             <div className="work-plan-duration-control">
-              {closed ? (!onLeave && <span className="work-plan-closed-status">{copy.closed}</span>) : userLocked ? (
-                <span className="work-plan-locked-time" aria-label={`${copy.lockedDay}, ${hours(value)}`}>
-                  <LockKeyhole size={14} aria-hidden="true" />{hours(value)}
-                </span>
-              ) : (
-                <div className="work-plan-stepper" role="group" aria-label={`${ui.weekdays[selectedDay].long} ${copy.duration}`}>
-                  <button type="button" aria-label={copy.decrease} disabled={userLocked || value === 0}
-                    onClick={() => saveManual([{ day: selectedDay, minutes: stepPlanDuration(value, -1) }])}>−</button>
-                  <DurationInput key={`${scope}-${selectedDay}-${selectedSeconds}`} value={value} disabled={userLocked}
-                    label={`${ui.weekdays[selectedDay].long} ${copy.duration}`} onCommit={minutes => saveManual([{ day: selectedDay, minutes }])} />
-                  <button type="button" aria-label={copy.increase} disabled={userLocked || value === PLAN_LIMITS.maxDailyMinutes}
-                    onClick={() => saveManual([{ day: selectedDay, minutes: stepPlanDuration(value, 1) }])}>+</button>
-                </div>
-              )}
+              <div className="work-plan-duration-row">
+                {scope === "week" && !onLeave && onSetLockedDays && <button type="button" className="work-plan-lock"
+                  aria-pressed={userLocked} aria-label={userLocked ? copy.unlock : copy.lockDuration}
+                  title={userLocked ? copy.unlock : copy.lockDuration} onClick={toggleDayLock}>
+                  {userLocked ? <LockKeyhole size={14} aria-hidden="true" /> : <LockKeyholeOpen size={14} aria-hidden="true" />}
+                </button>}
+                {closed ? (!onLeave && <span className="work-plan-closed-status">{copy.closed}</span>) : userLocked ? (
+                  <span className="work-plan-locked-time" aria-label={`${copy.lockedDay}, ${hours(value)}`}>
+                    {hours(value)}
+                  </span>
+                ) : (
+                  <div className="work-plan-stepper" role="group" aria-label={`${ui.weekdays[selectedDay].long} ${copy.duration}`}>
+                    <button type="button" aria-label={copy.decrease} disabled={userLocked || value === 0}
+                      onClick={() => saveManual([{ day: selectedDay, minutes: stepPlanDuration(value, -1) }])}>−</button>
+                    <DurationInput key={`${scope}-${selectedDay}-${selectedSeconds}`} value={value} disabled={userLocked}
+                      label={`${ui.weekdays[selectedDay].long} ${copy.duration}`} onCommit={minutes => saveManual([{ day: selectedDay, minutes }])} />
+                    <button type="button" aria-label={copy.increase} disabled={userLocked || value === PLAN_LIMITS.maxDailyMinutes}
+                      onClick={() => saveManual([{ day: selectedDay, minutes: stepPlanDuration(value, 1) }])}>+</button>
+                  </div>
+                )}
+              </div>
             </div>
             {!closed && canApplyToOtherDays && <button type="button" className="work-plan-apply"
               aria-label={copy.applyDurationToOpen(hours(value))} onClick={applyToOpenDays}>{copy.applyToOpen}</button>}
@@ -284,7 +360,7 @@ export function PlanEditor({
               {canReset && <button type="button" className="work-plan-reset" disabled={!ready} onClick={async () => { if (await onReset()) setPlannerDay(null); }}>{copy.reset}</button>}
               {needsCompletion && <PlanCompletion targetSeconds={defaultTotal} surplus={differenceSeconds >= 0}
                 disabled={!ready} canEqual={!!equalPlan} canLast={!!lastPlan} descriptionId={`${id}-capacity`}
-                onComplete={mode => { const next = mode === "equal" ? equalPlan : lastPlan; if (next) onSave(next, defaultTotal, leaveDays); }} />}
+                onComplete={mode => { const next = mode === "equal" ? equalPlan : lastPlan; if (next) onSave(next, defaultTotal, leaveDays, halfLeaveDays); }} />}
             </div>
           </div>
         )}

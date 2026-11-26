@@ -7,7 +7,7 @@ import { ui } from "@/lib/ui-text.js";
 import type { DayReport } from "@/domain/attendance";
 import { durationText, formatClock, formatDate, formatDateLabel } from "@/domain/time";
 import { Duration, DurationTrack } from "../primitives";
-import { stateLabel } from "./labels";
+import { shortRecordIssueLabel, stateLabel } from "./labels";
 import "./day-flow.css";
 
 function FlowTime({ at, date }: { at: number; date: string }) {
@@ -32,7 +32,7 @@ export function DayFlow({ day, target, onOpenRecords }: { day: DayReport; target
   const isUncertain = day.state === "uncertain";
   const showRecordWarning = isUncertain && (!hasDuration || hasBlockingRecordIssue);
   const status = isUncertain
-    ? showRecordWarning ? ui.incompleteRecord : null
+    ? showRecordWarning ? shortRecordIssueLabel(day) : null
     : !hasDuration || (!live && day.state !== "outside")
       ? stateLabel(day, false)
       : null;

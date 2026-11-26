@@ -37,7 +37,7 @@ export function createNotificationStore(directory: string): NotificationStore {
             !value.deliveries || typeof value.deliveries !== "object" || Array.isArray(value.deliveries)) throw new Error();
         const preferences = readNotificationPreferences(value.preferences);
         for (const [key, entry] of Object.entries(value.deliveries)) {
-          if (!/^\d{4}-\d{2}-\d{2}:(approaching|reached):(native|telegram)$/.test(key) || !entry ||
+          if (!/^\d{4}-\d{2}-\d{2}:(approaching|reached|catch-up-reached):(native|telegram)$/.test(key) || !entry ||
               !["pending", "accepted", "failed", "unknown"].includes(entry.state) ||
               !Number.isInteger(entry.attempts) || entry.attempts < 1 || !Number.isFinite(entry.retryAt)) throw new Error();
           // A crash after reserving a send cannot establish whether the provider accepted it.

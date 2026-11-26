@@ -17,14 +17,30 @@
 }
 .pofi-mini-header { -webkit-app-region: drag; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .pofi-mini-brand { justify-content: start; gap: 10px; }
-.pofi-mini-pin { -webkit-app-region: no-drag; }
+.pofi-mini-actions { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 4px; }
 .pofi-mini-brand img { width: 34px; height: 34px; object-fit: contain; }
 .pofi-mini-brand span { display: grid; gap: 2px; }
 .pofi-mini-brand strong { font-size: 15px; line-height: 1.1; }
 .pofi-mini-brand small { font-size: 12px; line-height: 1.3; color: var(--muted); }
-.pofi-mini-pin { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--secondary); padding: 0; cursor: pointer; }
-.pofi-mini-pin:hover { background: var(--accent-soft); }
-.pofi-mini-pin.is-pinned { color: var(--accent-text); }
+.pofi-mini-action { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--secondary); padding: 0; cursor: pointer; }
+.pofi-mini-action:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
+.pofi-mini-action:focus:not(:focus-visible):not(:disabled) { background: transparent; color: var(--secondary); }
+.pofi-mini-action:disabled { opacity: 0.45; cursor: default; }
+.pofi-mini-pin.is-pinned,
+.pofi-mini-pin.is-pinned:focus:not(:focus-visible):not(:disabled) { color: var(--accent-text); }
+.pofi-mini-action .is-spinning { animation: pofiMiniSpin 700ms linear infinite; }
+@keyframes pofiMiniSpin { to { transform: rotate(360deg); } }
+.pofi-mini-catchup { display: grid; gap: 6px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pofi-mini-catchup-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pofi-mini-catchup-row dt { color: var(--muted); }
+.pofi-mini-catchup-row dd { margin: 0; text-align: right; }
+.pofi-mini-catchup-label dd strong { font-size: 13px; font-weight: 600; color: var(--ink); }
+.pofi-mini-catchup-goal dt { color: var(--secondary); }
+.pofi-mini-catchup-goal dd strong { font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.pofi-mini-catchup-goal dd small { font-size: 12px; font-weight: 400; color: var(--secondary); }
+@media (prefers-reduced-motion: reduce) {
+  .pofi-mini-action .is-spinning { animation: none; }
+}
 .pofi-mini-today { display: grid; gap: 7px; }
 .pofi-mini-summary { display: grid; gap: 12px; padding: 12px 0; }
 .pofi-mini-summary h1 { display: flex; align-items: start; gap: 8px; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }

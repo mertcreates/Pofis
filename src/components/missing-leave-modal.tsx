@@ -17,6 +17,7 @@ export function MissingLeaveModal({
   defaultPlan,
   targetSeconds,
   leaveDays,
+  halfLeaveDays = [],
   locked,
   userLockedDays,
   saving,
@@ -30,6 +31,7 @@ export function MissingLeaveModal({
   defaultPlan: WorkPlan;
   targetSeconds: number;
   leaveDays: readonly number[];
+  halfLeaveDays?: readonly number[];
   locked: readonly boolean[];
   userLockedDays: readonly number[];
   saving: boolean;
@@ -50,7 +52,7 @@ export function MissingLeaveModal({
   const effectiveSelected = selectedDates.filter(date => dates.includes(date));
   const selectedWeekdays = effectiveSelected.map(weekday);
   const preview = selectedWeekdays.length > 0
-    ? markLeaveDays(plan, targetSeconds, selectedWeekdays, defaultPlan, leaveDays, locked, userLockedDays)
+    ? markLeaveDays(plan, targetSeconds, selectedWeekdays, defaultPlan, leaveDays, locked, userLockedDays, halfLeaveDays)
     : null;
   const nextTargetSeconds = preview?.targetSeconds ?? targetSeconds;
   const targetChanged = nextTargetSeconds !== targetSeconds;

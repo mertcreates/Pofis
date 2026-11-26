@@ -87,7 +87,7 @@ test("mevcut günlük dağılım aynen gösterilir ve ayrı dağıtım seçimi s
   expect(html(".work-plan-day-title").text()).toBe("Çarşamba");
 });
 
-test.each(["missing", "partial"] as const)("%s kaynakta kesin sonuç gösterilmez ve düzenleme kapanır", kind => {
+test.each(["missing", "partial"] as const)("%s kaynakta Planlama yalnızca eksik hafta raporunda kapanır", kind => {
   const days: PlanDay[] = Array.from({ length: kind === "partial" ? 6 : 7 }, (_, index) => ({
     date: `2026-11-${String(9 + index).padStart(2, "0")}`,
     state: index === 0 ? "missing" : "future",
@@ -96,7 +96,82 @@ test.each(["missing", "partial"] as const)("%s kaynakta kesin sonuç gösterilme
   const resolved = resolveWeekPlan(days, DEFAULT_WORK_PLAN, "2026-11-11", days.length !== 7);
   const html = load(renderToStaticMarkup(<WeekSchedulePreview week="2026-11-09" today="2026-11-11"
     days={days} resolved={resolved} plan={DEFAULT_WORK_PLAN} defaultPlan={DEFAULT_WORK_PLAN} times={{}} leaveDays={[]} ready selectedDay={2} onSelectDay={() => {}} />));
-  expect(html("fieldset[disabled]")).toHaveLength(1);
+  expect(html("fieldset[disabled]")).toHaveLength(kind === "partial" ? 1 : 0);
   expect(html('[role="status"]')).toHaveLength(0);
-  expect(html(".inline-notice").text()).toContain("Kesin hesap için haftanın kayıtları tamamlanmalı");
+  if (kind === "partial") {
+    expect(html(".inline-notice").text()).toContain("Planlama için haftanın tam raporu gerekli");
+  } else {
+    expect(html(".inline-notice")).toHaveLength(0);
+  }
+});
+
+test("Bu haftaya uygula düğmesi değişiklik yokken kapalıdır, taslak farkında ve yarım izin hedefinde doğru görünür", () => {
+  const days: PlanDay[] = Array.from({ length: 7 }, (_, index) => ({
+    date: `2026-11-${String(9 + index).padStart(2, "0")}`,
+    state: "future",
+    recordedSeconds: null,
+  }));
+  const halfPlan = [480, 240, 480, 480, 480, 0, 0] as const;
+  const resolved = resolveWeekPlan(days, halfPlan, "2026-11-09", false, 36 * 3600);
+  const unchanged = load(renderToStaticMarkup(
+    <WeekSchedulePreview
+      week="2026-11-09"
+      today="2026-11-09"
+      days={days}
+      resolved={resolved}
+      plan={halfPlan}
+      defaultPlan={DEFAULT_WORK_PLAN}
+      times={{}}
+      leaveDays={[]}
+      halfLeaveDays={[1]}
+      ready
+      selectedDay={1}
+      onSelectDay={() => {}}
+      onApplyToWeek={() => true}
+    />,
+  ));
+  expect(unchanged(".work-plan-summary").text()).toContain("36 sa");
+  expect(unchanged(".work-plan-days button").eq(1).find(".work-plan-half-tag").text()).toBe("Yarım izin");
+  expect(unchanged(".work-plan-apply-schedule").text()).toBe("Bu haftaya uygula");
+  expect(unchanged(".work-plan-apply-schedule").attr("disabled")).toBeDefined();
+
+  const dirty = load(renderToStaticMarkup(
+    <WeekSchedulePreview
+      week="2026-11-09"
+      today="2026-11-09"
+      days={days}
+      resolved={resolved}
+      plan={halfPlan}
+      defaultPlan={DEFAULT_WORK_PLAN}
+      times={{}}
+      leaveDays={[]}
+      halfLeaveDays={[1]}
+      scenarioDraft={{ drafts: { 0: { anchor: "entry", entry: "09:00" } }, completion: null, leaveChanges: {} }}
+      ready
+      selectedDay={0}
+      onSelectDay={() => {}}
+      onApplyToWeek={() => true}
+    />,
+  ));
+  expect(dirty(".work-plan-apply-schedule").attr("disabled")).toBeUndefined();
+
+  const withCompletion = load(renderToStaticMarkup(
+    <WeekSchedulePreview
+      week="2026-11-09"
+      today="2026-11-09"
+      days={days}
+      resolved={resolved}
+      plan={halfPlan}
+      defaultPlan={DEFAULT_WORK_PLAN}
+      times={{}}
+      leaveDays={[]}
+      halfLeaveDays={[1]}
+      scenarioDraft={{ drafts: { 0: { anchor: "exit", entry: "09:00", exit: "16:00" } }, completion: null, leaveChanges: {} }}
+      ready
+      selectedDay={0}
+      onSelectDay={() => {}}
+      onApplyToWeek={() => true}
+    />,
+  ));
+  expect(withCompletion(".work-plan-complete").hasClass("work-plan-complete--secondary")).toBe(true);
 });

@@ -11,6 +11,7 @@ export function DashboardMetrics({
   targetSeconds: target,
   week,
   leaveDays,
+  halfLeaveDays = [],
   onSelectDay,
   onOpenRecords,
 }: {
@@ -20,6 +21,7 @@ export function DashboardMetrics({
   targetSeconds: number;
   week: string;
   leaveDays: readonly number[];
+  halfLeaveDays?: readonly number[];
   onSelectDay: (date: string) => void;
   onOpenRecords: () => void;
 }) {
@@ -31,7 +33,7 @@ export function DashboardMetrics({
       {isCurrent && day && (
         <DayFlow day={day} target={exitGoal} onOpenRecords={onOpenRecords} />
       )}
-      <WeeklyTotal days={days} target={target} summary={summary} isCurrent={isCurrent} leaveDays={leaveDays} today={today} onSelectDay={onSelectDay} />
+      <WeeklyTotal days={days} target={target} summary={summary} isCurrent={isCurrent} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} today={today} onSelectDay={onSelectDay} />
       {!isCurrent && <WeekChart days={days} today={today} start={week} current={false} />}
     </div>
   );

@@ -313,13 +313,13 @@ test("Cuma kapalıysa hedef 32 saat, dengeleme Perşembe; sonraki kayıtlar Per�
   expect(result.displaySeconds).toEqual([30600, 29700, 28800, 26100, 0, 0, 0]);
 });
 
-test.each(["missing", "uncertain"] as const)("geçmiş %s gün bilinen süre sınırına göre hesaplanır", state => {
+test.each(["missing", "uncertain"] as const)("tam raporda geçmiş %s gün bilinen süre sınırına göre hesaplanır ve bloklamaz", state => {
   const source = days([8.5, 0, 8, 8, null, null, null]);
   source[1].state = state;
   source[1].recordedSeconds = state === "missing" ? null : 7200;
   const result = resolveWeekPlan(source, DEFAULT_WORK_PLAN, "2026-10-16");
   expect(result.exitGoal).toBe(state === "missing" ? 27000 : 48600);
-  expect(result.blocked).toBe(true);
+  expect(result.blocked).toBe(false);
 });
 
 test("geçerli eksi süre son güne eklenir; sıfır süreli tamamlanmış kayıt da geçerlidir", () => {

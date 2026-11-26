@@ -265,7 +265,7 @@ async function run() {
       ["completed", "Mesai tamamlandı", "8 sa"],
       ["weekend", "Hafta sonu", "Bugün planlı mesai yok"],
       ["no-entry", "Henüz giriş yok", "Bugünkü mesai"],
-      ["uncertain", "Belirsiz geçişler", "Bugünkü mesai"],
+      ["uncertain", "Eksik giriş kaydı", "Bugünkü mesai"],
     ]) {
       phase = label;
       await choose(id);

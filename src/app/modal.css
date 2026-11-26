@@ -112,6 +112,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
   padding: 16px 16px max(24px, env(safe-area-inset-bottom));
 }
 @media (min-width: 700px) {

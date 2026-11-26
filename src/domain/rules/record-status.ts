@@ -29,6 +29,7 @@ export function dailyRecordStatus({
     uncertain: boolean;
     openEntry: number | null;
     hasReliableOpenEntry: boolean;
+    issues?: readonly { kind: string }[];
   };
   today: string;
   workingDay: boolean;
@@ -36,9 +37,12 @@ export function dailyRecordStatus({
 }): DayState {
   if (day.date > today) return "future";
   const record = dailyRecordState(day);
+  const invalid = Boolean(passage.issues?.some(issue => issue.kind === "invalid-record"));
+  if (invalid) return "uncertain";
   if (record !== "uncertain" && day.date === today && passage.hasReliableOpenEntry)
     return live ? "ongoing" : "open";
-  if (record === "uncertain" || passage.uncertain) return "uncertain";
+  if (record === "recorded") return day.date === today ? "outside" : "recorded";
+  if (record === "uncertain") return "uncertain";
   if (record === "empty") {
     if (passage.events.length > 0) return "uncertain";
     if (!workingDay) return "non-working";

@@ -134,7 +134,7 @@ test("seçili gün, eksik kayıt ve son çalışma günü aynı plan sahibinden 
     at("16:00:00").getTime(),
   );
   const missing = presentReport({ ...report, passages: passages as Report["passages"] }, plan, at("15:00:00").getTime(), false);
-  expect(missing.blocked).toBe(true);
+  expect(missing.blocked).toBe(false);
   expect(missing.days[4].source.exitGoalSeconds).toBe(28800);
 });
 

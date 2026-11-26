@@ -9,10 +9,9 @@
 .weekly-ruler-day.is-today .weekly-ruler-day-label { color: var(--ink); font-weight: 600; }
 .weekly-ruler-day.is-future .weekly-ruler-tick { background: var(--surface-subtle); }
 .weekly-ruler-day-label { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.weekly-ruler-day-label svg { flex-shrink: 0; color: var(--warning); }
-.weekly-ruler-day.has-record-issue .weekly-ruler-tick { border: 1px solid var(--warning); }
 .weekly-ruler-day:focus-visible { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .weekly-ruler-tick { position: relative; display: block; flex-shrink: 0; height: 22px; margin-bottom: 8px; border-radius: 4px; background: linear-gradient(to right, var(--duration-recorded) 0 var(--ruler-recorded), var(--duration-estimated) var(--ruler-recorded) var(--ruler-filled), var(--track) var(--ruler-filled) 100%); }
+.weekly-ruler-tick.is-half-leave { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--control)); }
 .weekly-ruler-leave { display: flex; align-items: center; justify-content: center; background: var(--surface-subtle); color: var(--secondary); }
 .weekly-ruler-leave-duration { display: block; margin-top: 4px; color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; text-wrap: balance; }
 .weekly-total-footer { margin-top: auto; padding-top: 16px; font-size: 12px; }

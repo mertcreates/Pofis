@@ -15,7 +15,10 @@
 
 ## Koşullar ve zamanlama
 
-Her bildirim türü için masaüstü ve Telegram ayrı ayrı açılır. Varsayılanların tamamı kapalıdır. Hatırlatma ön süresi 1–120 dakika, başlangıç değeri 10 dakikadır. Deneme gönderimi kullanıcının ilgili düğmeye basmasıyla yapılır.
+Her bildirim türü (**Hedefe yaklaşırken**, **Hedef çıkış saatinde**, **Açığı kapatma saatinde**) için masaüstü ve Telegram ayrı ayrı açılır. Varsayılanların tamamı kapalıdır; eski v1 hesap kayıtlarında bulunmayan `catchUpReached` alanı da kapalı okunur. Hatırlatma ön süresi 1–120 dakika, başlangıç değeri 10 dakikadır. Deneme gönderimi kullanıcının ilgili düğmeye basmasıyla yapılır.
+
+- **Açığı kapatma bildirimi (`catchUpReached`):** önceki günlerden kalan pozitif açık aynı İstanbul takvim günü içinde 16 saatlik günlük plana sığıyor (`remainingSeconds === 0`), çıkış henüz kaydedilmemiş ve `catchUpAt > at` ise üretilir. Açığı kapatma hedefi için ayrı yaklaşma (`approaching`) bildirimi üretilmez. Aynı kanalda hem çıkış hedefi hem açığı kapatma bildirimi açıkken `catchUpAt - at < 60 sn` veya saat dakikaları aynı (`isCatchUpNearTarget`) olursa iki olay `YYYY-MM-DD:reached` anahtarında **Hedef çıkış ve açık tamamlandı** tek birleşik bildirimi olarak gönderilir. Çıkış hedefi bildirimi kapalıyken açığı kapatma her koşulda kendi bildirimiyle (`YYYY-MM-DD:catch-up-reached`) gider.
+- Canlı tahmin eşiğe ulaşsa bile (`estimate === "closed"`) henüz PDKS çıkış kaydı gelmediyse `catchUpAt` hedefi korunur; gerçek çıkış kaydı veya gün değişimi tetiklenmemiş bildirimi durdurur.
 
 Ön süre sınırları ve başlangıç değeri `NOTIFICATION_POLICY` sahibindedir. Doğrulayıcı, formun min/max değerleri ve hata metinleri bu değerleri kullanır; hazır seçenekler bu aralığa göre süzülür. Bildirim saatinin gösterimi ortak [takvimin](calendar.md) saat dilimini kullanır.
 

@@ -34,7 +34,7 @@ export function IndependentWeekSchedule({ plan, week, ready, saved, onChange }: 
     ready={ready} selectedDay={selectedDay} onSelectDay={setSelectedDay} />;
 }
 
-export function WeekSchedulePreview({ week, today, days, resolved: savedResolved, plan, defaultPlan, zeroOpenDays = [], userLockedDays = [], times, leaveDays: savedLeaves, ready, selectedDay, onSelectDay, scenarioDraft, onScenarioChange, onScenarioReset }: {
+export function WeekSchedulePreview({ week, today, days, resolved: savedResolved, plan, defaultPlan, zeroOpenDays = [], userLockedDays = [], times, leaveDays: savedLeaves, halfLeaveDays = [], ready, selectedDay, onSelectDay, scenarioDraft, onScenarioChange, onScenarioReset, onApplyToWeek }: {
   week: string;
   today: string;
   days: readonly (PlanDay & { firstEntry?: number | null; lastExit?: number | null })[];
@@ -45,28 +45,39 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
   userLockedDays?: readonly number[];
   times: WeekTimes;
   leaveDays: readonly number[];
+  halfLeaveDays?: readonly number[];
   ready: boolean;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   scenarioDraft?: ScheduleDraft;
   onScenarioChange?: (value: ScheduleDraft) => void;
   onScenarioReset?: () => void;
+  onApplyToWeek?: (next: {
+    plan: WorkPlan;
+    targetSeconds: number;
+    leaveDays: readonly number[];
+    halfLeaveDays: readonly number[];
+    times: WeekTimes;
+  }) => boolean | Promise<boolean>;
 }) {
   const id = useId();
   const dayPickerRef = useRef<HTMLDivElement>(null);
   const entryRef = useRef<HTMLInputElement>(null);
   const exitRef = useRef<HTMLInputElement>(null);
   const [localDraft, setLocalDraft] = useState(emptyDraft);
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(false);
   const schedule = scenarioDraft ?? localDraft;
   const { drafts, completion, leaveChanges } = schedule;
   function updateSchedule(update: (current: ScheduleDraft) => ScheduleDraft) {
+    setApplied(false);
     if (onScenarioChange) onScenarioChange(update(schedule));
     else setLocalDraft(update);
   }
   const [confirmed, setConfirmed] = useState<Record<number, Partial<Record<"entry" | "exit", boolean>>>>({});
   const dates = weekDates(week);
   const complete = days.filter(day => dates.includes(day.date)).length === 7;
-  const reliable = complete && !savedResolved.blocked;
+  const reliable = complete;
   const initialPlan = readWeekPlan(plan.map((minutes, day) => savedResolved.locked[day] ? minutes : savedResolved.displaySeconds[day] / 60))!;
   const basePlan = completion?.plan ?? initialPlan;
   const baseLeaves = completion?.leaveDays ?? savedLeaves;
@@ -79,8 +90,9 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
     return leave === baseLeaves.includes(day) || savedResolved.locked[day] || userLockedDays.includes(day) ? []
       : [{ day, minutes: leave ? 0 : defaultPlan[day] || DEFAULT_WORK_PLAN[day] }];
   });
-  const scenario = updates.length ? editRequiredMinutes(basePlan, baseResolved, updates, defaultPlan, baseLeaves) : null;
+  const scenario = updates.length ? editRequiredMinutes(basePlan, baseResolved, updates, defaultPlan, baseLeaves, halfLeaveDays) : null;
   const leaveDays = scenario?.leaveDays ?? baseLeaves;
+  const activeHalfLeaves = scenario?.halfLeaveDays ?? halfLeaveDays.filter(day => !leaveDays.includes(day));
   const resolved = scenario ? resolveWeekPlan(weekDays, scenario.plan, today || week,
     !complete, scenario.targetSeconds, baseZeroOpenDays.filter(day => !leaveDays.includes(day)), WORK_PLAN_POLICY.autoReduceSurplus, userLockedDays, "manual") : baseResolved;
   const fixed: Partial<Record<number, number>> = {};
@@ -127,13 +139,70 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
     const previousDay = !explicitPair && anchor === "exit" && exitMinute !== null && exitMinute * 60 - seconds < 0;
     return { shownEntry, shownExit, nextDay, previousDay };
   });
-  const referenceTarget = referenceWeekTarget(defaultPlan, leaveDays);
+  const referenceTarget = referenceWeekTarget(defaultPlan, leaveDays, activeHalfLeaves);
   const needsCompletion = result.total !== referenceTarget || resolved.weeklySeconds !== referenceTarget;
   const completionResolved = { ...resolved, displaySeconds: result.seconds, projectedWeeklySeconds: result.total,
     eligible: resolved.eligible.map((eligible, day) => eligible && fixed[day] === undefined) };
   const valid = reliable && invalid.length === 0 && pending.length === 0;
-  const equalPlan = valid && needsCompletion ? completeWeekPlan(scenario?.plan ?? basePlan, defaultPlan, completionResolved, "equal", leaveDays) : null;
-  const lastPlan = valid && needsCompletion ? completeWeekPlan(scenario?.plan ?? basePlan, defaultPlan, completionResolved, "last", leaveDays) : null;
+  const equalPlan = valid && needsCompletion ? completeWeekPlan(scenario?.plan ?? basePlan, defaultPlan, completionResolved, "equal", leaveDays, activeHalfLeaves) : null;
+  const lastPlan = valid && needsCompletion ? completeWeekPlan(scenario?.plan ?? basePlan, defaultPlan, completionResolved, "last", leaveDays, activeHalfLeaves) : null;
+  const nextTimes: Partial<Record<number, NonNullable<WeekTimes[number]>>> = {};
+  for (const row of rows) {
+    const { day, entry, exit, actual } = row;
+    if (savedResolved.locked[day] || userLockedDays.includes(day)) {
+      if (times[day]) nextTimes[day] = times[day];
+      continue;
+    }
+    if (leaveDays.includes(day) || !resolved.workingDays[day]) continue;
+    const draft = drafts[day];
+    if (!draft) {
+      if (times[day]) nextTimes[day] = times[day];
+      continue;
+    }
+    if (actual !== null) {
+      const exitMinute = parsePlanClock(exit);
+      if (draft.exit !== undefined) {
+        if (exitMinute !== null) nextTimes[day] = { anchor: "exit", minute: exitMinute };
+      } else if (times[day]) {
+        nextTimes[day] = times[day];
+      }
+      continue;
+    }
+    const anchorClock = draft.anchor === "entry" ? entry : exit;
+    const minute = parsePlanClock(anchorClock);
+    if (draft[draft.anchor] === undefined) continue;
+    if (minute !== null) nextTimes[day] = { anchor: draft.anchor, minute };
+  }
+  const hasScheduleChanges = rows.some(({ day }) => {
+    if (savedResolved.locked[day] || userLockedDays.includes(day)) return false;
+    if (result.seconds[day] !== savedResolved.displaySeconds[day]) return true;
+    if (leaveDays.includes(day) !== savedLeaves.includes(day)) return true;
+    if (activeHalfLeaves.includes(day) !== halfLeaveDays.includes(day)) return true;
+    const prevTime = times[day], nextTime = nextTimes[day];
+    return (prevTime?.anchor !== nextTime?.anchor) || (prevTime?.minute !== nextTime?.minute);
+  });
+  async function applyToWeek() {
+    if (!onApplyToWeek || !valid || !hasScheduleChanges || applying) return;
+    const materialized = readWeekPlan(plan.map((minutes, day) => savedResolved.locked[day] ? minutes : result.seconds[day] / 60));
+    if (!materialized) return;
+    setApplying(true);
+    try {
+      const ok = await onApplyToWeek({
+        plan: materialized,
+        targetSeconds: result.total,
+        leaveDays,
+        halfLeaveDays: activeHalfLeaves,
+        times: nextTimes,
+      });
+      if (ok) {
+        setConfirmed({});
+        if (!onScenarioChange) setLocalDraft(emptyDraft);
+        setApplied(true);
+      }
+    } finally {
+      setApplying(false);
+    }
+  }
   function completePlan(mode: "equal" | "last") {
     const next = mode === "equal" ? equalPlan : lastPlan;
     if (!next) return;
@@ -217,6 +286,7 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
         const recorded = resolved.locked[day];
         const unknown = recorded && resolved.completed[day] === null;
         const duration = pending.includes(day) || invalid.includes(day) ? ui.emptyValue : unknown ? ui.planner.unknownDuration : leaveDays.includes(day) ? ui.planner.onLeave : !resolved.workingDays[day] && !resolved.locked[day] ? ui.planner.closed : durationText(result.seconds[day], false);
+        const dayHalfLeave = !leaveDays.includes(day) && activeHalfLeaves.includes(day);
         const { shownEntry, shownExit, nextDay, previousDay } = dayClocks[day];
         const showClocks = !leaveDays.includes(day) && (shownEntry || shownExit) &&
           (recorded || (reliable && resolved.workingDays[day] && !pending.includes(day) && !invalid.includes(day)));
@@ -226,11 +296,12 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
         ].filter(Boolean).join(", ") : "";
         return <button key={date} type="button" className="work-plan-day" aria-pressed={selectedDay === day}
           data-open={resolved.workingDays[day] || resolved.locked[day]} data-locked={resolved.locked[day] || userLockedDays.includes(day)}
-          aria-label={`${ui.weekdays[day].long}, ${duration}${date === today ? `, ${ui.today}` : ""}`}
+          aria-label={`${ui.weekdays[day].long}, ${duration}${dayHalfLeave ? `, ${ui.planner.halfLeave}` : ""}${date === today ? `, ${ui.today}` : ""}`}
           aria-describedby={showClocks ? `${id}-day-clocks-${day}` : undefined}
           onClick={() => onSelectDay(day)}>
           <span className="work-plan-day-label"><strong>{ui.weekdays[day].short}</strong></span>
           <span className="work-plan-day-time">{duration.split(/ (?=\d)/).map((part, index) => <Fragment key={index}>{index > 0 && " "}<span className="work-plan-duration-part">{part}</span></Fragment>)}</span>
+          {dayHalfLeave && <span className="work-plan-half-tag">{ui.planner.halfLeaveShort}</span>}
           {showClocks && <>
             <span className="week-schedule-day-clocks" aria-hidden="true">
               <span>{shownEntry || ui.emptyValue}</span>
@@ -282,12 +353,18 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
           </>)}
       </fieldset>;
     })}
-    <div className="work-plan-actions"><div>
-      <button type="button" className="work-plan-reset" onClick={() => { setConfirmed({}); if (onScenarioReset) onScenarioReset(); else updateSchedule(emptyDraft); }}>{copy.reset}</button>
+    <div className="work-plan-actions">
+      {applied && !hasScheduleChanges && <span className="work-plan-applied-status" role="status">{copy.appliedToWeek}</span>}
+      <div>
+      <button type="button" className="work-plan-reset" onClick={() => { setConfirmed({}); setApplied(false); if (onScenarioReset) onScenarioReset(); else updateSchedule(emptyDraft); }}>{copy.reset}</button>
       {needsCompletion && valid && <PlanCompletion targetSeconds={referenceTarget} surplus={result.total >= referenceTarget}
         disabled={!ready} canEqual={!!equalPlan} canLast={!!lastPlan} descriptionId={`${id}-completion-capacity`}
+        variant={onApplyToWeek ? "secondary" : "primary"}
         onComplete={completePlan} />}
+      {onApplyToWeek && <button type="button" className="work-plan-apply-schedule"
+        disabled={!ready || applying || !valid || !hasScheduleChanges}
+        onClick={() => void applyToWeek()}>{copy.applyToWeek}</button>}
     </div></div>
-    {needsCompletion && valid && !equalPlan && !lastPlan && <p id={`${id}-completion-capacity`} className="work-plan-capacity">{ui.planner.capacity}</p>}
+    {needsCompletion && valid && !equalPlan && !lastPlan && <p id={`${id}-completion-capacity`} className="work-plan-capacity">{copy.completionCapacity}</p>}
   </section>;
 }

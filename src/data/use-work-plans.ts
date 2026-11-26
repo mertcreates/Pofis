@@ -4,8 +4,8 @@ import { savePlans, serializePlans } from "@/lib/plan-storage.js";
 import { subscribeWorkPlans, workPlanStorage, type PlanScope } from "./work-plans";
 import { createDesktopWorkPlans } from "./desktop-work-plans";
 import {
-  emptyWorkPlans, hasSpecialWeek, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveZeroOpenDays, resolveUserLockedDays, resolveWeekTimes, changeWeekTime, changeWeekLockedDays, changeWeekPlan, changeDefaultPlan,
-  changeIndependentWeek, type IndependentWeekPlan, type WorkPlan, type WorkPlans, type PlanTime,
+  emptyWorkPlans, hasSpecialWeek, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays, resolveWeekTimes, applyWeekSchedule, changeWeekTime, changeWeekLockedDays, changeWeekPlan, changeDefaultPlan,
+  changeIndependentWeek, type IndependentWeekPlan, type WorkPlan, type WorkPlans, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
 import { ui } from "@/lib/ui-text.js";
 
@@ -142,6 +142,7 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
     targetSeconds: resolveStoredTarget(plans, week),
     defaultPlan: plans.defaultPlan,
     leaveDays: resolveLeaveDays(plans, week),
+    halfLeaveDays: resolveHalfLeaveDays(plans, week),
     zeroOpenDays: resolveZeroOpenDays(plans, week),
     userLockedDays: resolveUserLockedDays(plans, week),
     times: resolveWeekTimes(plans, week),
@@ -150,7 +151,16 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
     saving,
     error,
     retryRead: mode === "desktop" && binding ? retryRead : undefined,
-    save: (plan: WorkPlan, completed: readonly (number | null)[], targetSeconds?: number, leaveDays?: readonly number[]) => persist(current => changeWeekPlan(current, week, plan, completed, targetSeconds, leaveDays)),
+    save: (plan: WorkPlan, completed: readonly (number | null)[], targetSeconds?: number, leaveDays?: readonly number[], halfLeaveDays?: readonly number[]) =>
+      persist(current => changeWeekPlan(current, week, plan, completed, targetSeconds, leaveDays, halfLeaveDays)),
+    applySchedule: (next: {
+      plan: WorkPlan;
+      completed: readonly (number | null)[];
+      targetSeconds: number;
+      leaveDays: readonly number[];
+      halfLeaveDays: readonly number[];
+      times: WeekTimes;
+    }) => persist(current => applyWeekSchedule(current, week, next)),
     saveDefault: (plan: WorkPlan, completed: readonly (number | null)[] = []) => persist(current => changeDefaultPlan(current, plan, week, completed)),
     reset: (completed: readonly (number | null)[] = []) => persist(current => changeWeekPlan(current, week, null, completed)),
     setLockedDays: (days: readonly number[], plan: WorkPlan) => persist(current => changeWeekLockedDays(current, week, days, plan)),

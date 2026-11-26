@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { ui } from "@/lib/ui-text.js";
 
-export type DemoView = "attendance" | "errors" | "notices";
+export type DemoView = "attendance" | "mini" | "errors" | "notices";
 export type ErrorPreviewState = {
   scenario: keyof typeof ui.demo.errors.scenarioLabels;
   login: boolean;
@@ -26,7 +26,7 @@ export function DemoControls({ view, onViewChange, onReset, children }: {
         <div className="demo-controls-heading">
           <div className="demo-controls-start">
             <div className="demo-view-switch" role="group" aria-label={text.viewsLabel}>
-              {(["attendance", "errors", "notices"] as const).map(value => (
+              {(["attendance", "mini", "errors", "notices"] as const).map(value => (
                 <button key={value} type="button" aria-pressed={view === value}
                   onClick={() => onViewChange(value)}>{text.views[value]}</button>
               ))}

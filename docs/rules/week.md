@@ -10,7 +10,7 @@ Arayüz: `summarizeWeek`.
 
 ## Sözleşme
 
-Toplam bugüne kadar olan günleri kapsar. Günlük kayıtlı sürelere [süre sahibinin](duration.md) ürettiği ek tahmin bir kez eklenir. [Günlük durum](record-status.md) `missing` veya `uncertain` ise hafta eksiktir; `recordIssues` uyarıları tek başına bu kararı değiştirmez. Giriş ya da çıkışı bulunan gün kayıtlı gün sayılır.
+Toplam bugüne kadar olan günleri kapsar. Günlük kayıtlı sürelere [süre sahibinin](duration.md) ürettiği ek tahmin bir kez eklenir. [Günlük durum](record-status.md), bugüne kadar süresi hesaplanamayan (`uncertain`) gün içerdiğinde `incomplete: true` üretir. Giriş ya da çıkışı bulunan gün kayıtlı gün sayılır.
 
 ```text
 Görünen gerçekleşen toplam = kayıtlı süreler toplamı + canlı ek tahmin
@@ -24,7 +24,7 @@ Haftalık fark bütün haftanın hedefini kullanır. Açık grubu, geçmiş gün
 
 ## Bağımlılıklar
 
-- [Günlük kayıt durumu](record-status.md): boş geçmiş planlı gün `missing`, belirsiz gün `uncertain` sonucuyla haftalık bütünlüğü etkiler.
+- [Günlük kayıt durumu](record-status.md): süresi hesaplanamayan `uncertain` gün `incomplete` bayrağını belirler.
 
 - [Anlık tahmin ve süre bölümleri](duration.md)
 - [Turnikeden günlük özet ve kayıtlı süre](recorded-time.md)

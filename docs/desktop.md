@@ -137,7 +137,7 @@ Pofis simgesine sağ tık → **Senaryo modu** üzerinden durum seç. macOS uygu
 | İzinli gün | Çarşamba izin planı, hareket yok |
 | Hafta sonu | Cumartesi, hareket yok |
 | Henüz giriş yok | Çarşamba 09:30, hareket yok |
-| Belirsiz geçişler | Çarşamba iki eşleşmeyen çıkış |
+| Eksik giriş kaydı | Çarşamba iki eşleşmeyen çıkış |
 
 Günler uygulamanın açıldığı İstanbul haftasından seçilir. Ortak sanal saat gerçek geçen saniyelerle ilerler ve gün sonunda durur; işletim sistemi saati değişmez. Ana pencere, Mini ve menü çubuğu mevcut rapor, plan ve bildirim hesaplarını aynı girdilerle kullanır. **Bağlantı kesildi**, rapor isteğine hata verir. Ana ekran son raporu güncel değil olarak korur; Mini hata durumunu gösterir. İşareti kaldırmak ortak masaüstü runtime'ı üzerinden yenilemeyi başlatır. **Oturum sona erdi**, örnek oturumu bitirir; işareti kaldırmak bağlantıyı yeniden kurar. **Yavaş yanıt (2,5 sn)**, yüklenme ve yenileme durumlarını denemek içindir. Koşullar senaryo seçiminde sıfırlanır.
 
@@ -371,7 +371,7 @@ Hazırlık sürerken tıklamalar tek yüklemeyi paylaşır ve son görünürlük
 
 Açık panel, ana pencerenin tema değişikliklerini ve sistem temasını [tema sahibi](../src/data/use-appearance.ts) üzerinden izler.
 
-Panelin günlük yerleşimi mesai durumuna göre değişir; görsel sözleşme [DESIGN](../DESIGN.md#pofi-mini) belgesindedir. Planlı mesai olmayan günde boş hedef alanları kaldırılır; varsa gerçekleşen çalışma korunur. Günlük hedef tamamlanma özeti yalnız güncel ve belirsiz olmayan veride gösterilir. Haftalık toplam ve ana pencereyi açma eylemi her günlük durumda korunur.
+Panelin günlük yerleşimi mesai durumuna göre değişir; görsel sözleşme [DESIGN](../DESIGN.md#pofi-mini) belgesindedir. Planlı mesai olmayan günde boş hedef alanları kaldırılır; varsa gerçekleşen çalışma korunur. Günlük hedef tamamlanma özeti yalnız güncel ve süresi hesaplanabilen veride gösterilir; bugüne sığan önceki gün açığı kapanmadıysa hedef tamamlansa da **Açığı bugün kapatma** satırı görünür kalır. Üst başlıktaki **Raporu yenile** eylemi masaüstü runtime yenilemesini tetikler; sabitleme düğmesinin solunda yer alır. Haftalık toplam, ilerleme çubuğu, tamamlanma durumu ve ana pencereyi açma eylemi her günlük durumda korunur.
 
 - Pencere çerçevesiz ve 356 px genişliğindedir. Renderer içeriğin yüksekliğini `ResizeObserver` ile yalnız değiştiğinde bildirir; ana süreç geçerli sayısal yüksekliği 160–600 px ve ekranın çalışma alanıyla sınırlar. Uzun içerik gerektiğinde kayar. Yükseklik değişirken menü çubuğu/tepsiye göre konum korunur; elle taşınmış panel mevcut konumundan, ekran dışına taşmadan büyür. Yeniden açılış menü çubuğu/tepsi konumunu kullanır. Başlık alanı sürüklenebilir, sabitleme düğmesi bu sürükleme alanının dışındadır. Pencere normalde odağı kaybettiğinde gizlenir. Sabitlenirse odağı kaybettiğinde açık kalır. Sabitleme yalnız mevcut oturum için geçerlidir.
 - Paneldeki **Pofis’i aç** eylemi Mini'yi gizleyip ana pencereyi gösterir.
