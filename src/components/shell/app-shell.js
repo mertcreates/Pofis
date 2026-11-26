@@ -1,7 +1,7 @@
 import AppHeader from "./app-header.js";
 import AppFooter from "./app-footer.js";
 import { InlineNotice } from "../inline-notice";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DesktopUpdateModal, useDesktopUpdate } from "./desktop-update";
 import { NotificationSettings } from "../notifications/settings";
 import { ChangelogHistory } from "../changelog/history";
@@ -18,6 +18,7 @@ import { ChangelogHistory } from "../changelog/history";
  *   mealsOpen?: boolean,
  *   showMeals?: boolean,
  *   onSection?: (section: 'overview' | 'settings' | 'meals') => void,
+ *   onContentActiveChange?: (active: boolean) => void,
  * }} props
  */
 export default function AppShell({
@@ -31,6 +32,7 @@ export default function AppShell({
   mealsOpen = false,
   showMeals = false,
   onSection,
+  onContentActiveChange,
 }) {
   const update = useDesktopUpdate();
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -39,6 +41,10 @@ export default function AppShell({
   const [changelogOpening, setChangelogOpening] = useState(0);
   const notificationsOpen = connected && activeSection === "notifications";
   const changelogOpen = activeSection === "changelog";
+  const contentActive = !notificationsOpen && !changelogOpen && !updateOpen;
+  useEffect(() => {
+    onContentActiveChange?.(contentActive);
+  }, [contentActive, onContentActiveChange]);
   function openChangelog(version) {
     setChangelogVersion(version);
     setActiveSection("changelog");

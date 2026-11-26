@@ -1,0 +1,156 @@
+@media (min-width: 700px) {
+  .missing-leave-modal {
+    max-width: 420px;
+  }
+}
+
+.missing-leave-content {
+  display: grid;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.missing-leave-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.missing-leave-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: max(44px, var(--control-height));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  cursor: pointer;
+  font-weight: 400;
+}
+
+.missing-leave-option:hover:not(:has(input:disabled)) {
+  border-color: var(--accent);
+}
+
+.missing-leave-option:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.missing-leave-option:has(input:focus-visible) {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.missing-leave-option:has(input:focus-visible) .missing-leave-day-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.missing-leave-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.missing-leave-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+}
+
+.missing-leave-day-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.missing-leave-option:has(input:checked) .missing-leave-day-name {
+  color: var(--accent-text);
+}
+
+.missing-leave-day-date {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.missing-leave-option:has(input:checked) .missing-leave-day-date {
+  color: var(--accent-text);
+}
+
+.missing-leave-summary {
+  margin: 0;
+}
+
+.missing-leave-summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 1.5;
+}
+
+.missing-leave-summary dt {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--secondary);
+}
+
+.missing-leave-summary dd {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  text-align: right;
+}
+
+.missing-leave-target-current {
+  font-weight: 500;
+  color: var(--secondary);
+}
+
+.missing-leave-target-previous,
+.missing-leave-target-arrow {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.missing-leave-target-next {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.missing-leave-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.missing-leave-dismiss {
+  border-color: transparent;
+  background: transparent;
+  color: var(--secondary);
+}
+
+.missing-leave-dismiss:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.missing-leave-dismiss:focus-visible:not(:disabled) {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}

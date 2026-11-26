@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useReducer, useState, type ReactNode } from "react";
 import { DashboardView } from "@/components/dashboard/view";
+import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import type { demoData } from "./report";
@@ -18,10 +19,12 @@ import "./error-preview.css";
 const DemoErrorPreview = dynamic(() => import("./error-preview").then(module => module.DemoErrorPreview));
 
 const attendancePresets = {
-  shortfall: { date: "2026-10-15", minutes: 0 },
-  warning: { date: "2026-10-07", minutes: 0 },
-  empty: { date: "2026-10-09", minutes: 0 },
-  ongoing: { date: "2026-10-15", minutes: 120 },
+  shortfall: { date: "2026-10-15", minutes: 0, omittedDates: [] as readonly string[] },
+  warning: { date: "2026-10-07", minutes: 0, omittedDates: [] as readonly string[] },
+  empty: { date: "2026-10-09", minutes: 0, omittedDates: [] as readonly string[] },
+  ongoing: { date: "2026-10-15", minutes: 120, omittedDates: [] as readonly string[] },
+  missingSingle: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-14"] as readonly string[] },
+  missingMultiple: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-12", "2026-10-14"] as readonly string[] },
 };
 
 export function DemoDashboard({
@@ -31,6 +34,8 @@ export function DemoDashboard({
 }: ReturnType<typeof demoData>) {
   const [date, setDate] = useState(() => dateKey(capturedAt));
   const [extraMinutes, setExtraMinutes] = useState(0);
+  const [omittedDates, setOmittedDates] = useState<readonly string[]>([]);
+  const [promptReset, setPromptReset] = useState(0);
   const [historical, setHistorical] = useState(false);
   const [view, setView] = useState<DemoView>("attendance");
   const [errorPreview, setErrorPreview] = useState<ErrorPreviewState>(initialErrorPreview);
@@ -48,6 +53,7 @@ export function DemoDashboard({
         ? matchingDay
         : available[available.length - 1];
       if (nextDate !== date) setExtraMinutes(0);
+      setOmittedDates([]);
       setDate(nextDate);
     },
     [reports, capturedAt, date],
@@ -59,8 +65,16 @@ export function DemoDashboard({
     if (!captured)
       throw new Error(ui.demoMessages.weekUnavailable);
     if (historical) return { report: captured, now: capturedAt, maxExtraMinutes: 0 };
-    return previewDemoDay(captured, date, capturedAt, extraMinutes);
-  }, [reports, week, date, capturedAt, extraMinutes, revision, historical]);
+    const preview = previewDemoDay(captured, date, capturedAt, extraMinutes);
+    if (omittedDates.length === 0) return preview;
+    return {
+      ...preview,
+      report: {
+        ...preview.report,
+        passages: preview.report.passages.filter(event => !omittedDates.includes(event.date)),
+      },
+    };
+  }, [reports, week, date, capturedAt, extraMinutes, omittedDates, revision, historical]);
   const now = useDemoClock(report.now, !historical && extraMinutes > 0);
   function selectDate(next: string) {
     const nextWeek = weekStart(next);
@@ -70,19 +84,25 @@ export function DemoDashboard({
     )
       return;
     if (next !== date) setExtraMinutes(0);
+    setOmittedDates([]);
     setDate(next);
   }
 
   function resetPreview() {
     setDate(dateKey(capturedAt));
     setExtraMinutes(0);
+    setOmittedDates([]);
+    clearPromptedMissingDates("demo");
+    setPromptReset(value => value + 1);
     setHistorical(false);
     setErrorPreview(initialErrorPreview);
     setNoticePreview(initialNoticePreview);
     setView("attendance");
   }
   const selectedPreset = historical ? "historical" : Object.entries(attendancePresets).find(
-    ([, preset]) => preset.date === date && preset.minutes === extraMinutes,
+    ([, preset]) => preset.date === date && preset.minutes === extraMinutes &&
+      preset.omittedDates.length === omittedDates.length &&
+      preset.omittedDates.every((item, index) => item === omittedDates[index]),
   )?.[0] ?? "custom";
   const controls = (children: ReactNode) => (
     <DemoControls view={view} onViewChange={setView} onReset={resetPreview}>{children}</DemoControls>
@@ -106,6 +126,7 @@ export function DemoDashboard({
         notifications,
       }}
       workPlans={workPlans}
+      promptReset={promptReset}
     >
       {view === "notices" ? <>
         {controls(<DemoNoticeControls state={noticePreview} onChange={setNoticePreview} />)}
@@ -120,11 +141,17 @@ export function DemoDashboard({
               if (past) {
                 setDate(addDays(weekStart(dateKey(capturedAt)), -7));
                 setExtraMinutes(0);
+                setOmittedDates([]);
                 return;
               }
               const preset = attendancePresets[event.currentTarget.value as keyof typeof attendancePresets];
               setDate(preset.date);
               setExtraMinutes(preset.minutes);
+              setOmittedDates(preset.omittedDates);
+              if (preset.omittedDates.length > 0) {
+                clearPromptedMissingDates("demo");
+                setPromptReset(value => value + 1);
+              }
             }}>
               <option value="custom" disabled>{ui.demo.controls.custom}</option>
               <option value="historical">{ui.demo.controls.historical}</option>

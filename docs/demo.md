@@ -15,7 +15,7 @@ Mesaim, Hata ekranları ve Durum mesajları sekmeleri arasında seçimler korunu
 | Gün | Pazartesi–Cuma seçicisi günü sanal “bugün” yapar. Günün akışı, rapordaki “Bugün”, Pofi durumu ve [odadaki faaliyetler](pofi-notes.md#pofinin-mesaisi) aynı günü kullanır. |
 | Geçmiş hafta | “Hazır senaryo → Geçmiş hafta” önceki haftanın tüm kayıtlarını sabit önizleme saatiyle açar. Gün ve ek süre kontrolleri gizlenir. Hafta seçiciyle diğer geçmiş haftalara geçilebilir; başlangıç haftasına geçmek veya gün senaryosu seçmek gün önizlemesine döner. |
 
-Gün senaryoları: Hedefin altında → 15 Ekim; Tekrarlanan geçiş → 7 Ekim; Kayıt olmayan gün → 9 Ekim; Devam eden mesai → 15 Ekim'e 120 dakika sanal ek süre. Hedef farkı kayıtlı demo planına göre hesaplanır. Elle seçim bir senaryoyla eşleşmezse “Özel seçim” görünür.
+Gün senaryoları: Hedefin altında → 15 Ekim; Tekrarlanan geçiş → 7 Ekim; Kayıt olmayan gün → 9 Ekim; Devam eden mesai → 15 Ekim'e 120 dakika sanal ek süre; Kayıtsız önceki gün (tek) → 15 Ekim'de 14 Ekim kayıtları gizlenir; Kayıtsız önceki günler (çoklu) → 15 Ekim'de 12 ve 14 Ekim kayıtları gizlenir. Hedef farkı kayıtlı demo planına göre hesaplanır. Elle seçim bir senaryoyla eşleşmezse “Özel seçim” görünür.
 
 “Demoyu sıfırla” başlangıç gününü sıfır ek süreyle açar; hata önizlemesini bağlantı, durum mesajı önizlemesini çıkış hatasına döndürür. Kayıtlı planlar ve görünüm tercihi korunur. Sayfa yenilenince geçici seçimler sıfırlanır.
 

@@ -4,97 +4,97 @@ export const sceneScenarios = [
   {
     id: "napkin", kind: "scene", when: "menu",
     variants: [
-      "Peçeteyi açarken iki tane olduğunu fark ettim. Birini karşıya bıraktım.",
-      "Peçeteyi üçgen yaptım. Tabağın yanına küçük bir çadır kuruldu.",
-      "Peçeteyi küçük bir kare yaptım. Köşesi yine açılınca kaşığı üstüne koydum.",
+      "Peçeteyi özenle üçgen katladım, elimi çeker çekmez ucu havaya kalkınca tabağın altına kıstırdım.",
+      "Paketten bir peçete çekecektim, ikisi birbirine tutunmuş ayrılmayınca ikincisini karşı sandalyenin önüne koydum.",
+      "Peçeteyi tepsinin kenarına bıraktım, dönene kadar dizime inmiş.",
     ],
   },
   {
     id: "chair", kind: "scene", when: "menu",
     variants: [
-      "Sandalyeyi çektim, biraz ses çıktı. İkinci denemede daha yavaş çektim.",
-      "Masaya oturdum, tabak uzakta kaldı. Sandalyeyle birlikte biraz yaklaştık.",
-      "Sandalyemi masaya yaklaştırdım. Personel kartım tabağın üstüne sarkınca onu da yana çektim.",
+      "Sandalyeyi çekerken ayaklar zeminde öttü, ikinci denemede neredeyse nefesimi tutup yerleştirdim.",
+      "Oturunca masanın bir pati boyu uzakta kaldığını gördüm, sandalyeyle ufak bir sıçrama yaptım.",
+      "Boş sandalyeye oturur oturmaz personel kartım masanın kenarına takıldı, beni benden önce sofraya bağladı.",
     ],
   },
   {
     id: "cutlery", kind: "scene", when: "menu",
     variants: [
-      "Kaşığın içine bakınca yüzüm ters göründü. Kaşığı çevirdim, bu kez burnum büyüdü.",
-      "Kaşıkla çatalı yan yana düzelttim. Tepsiyi kaldırınca ikisi de eski yerine kaydı.",
-      "Çatal peçetenin dışına taşıyordu. Peçeteyi açınca çatal sığdı ama peçete tepsiden taştı.",
+      "Kaşığın içine bakınca yüzüm ters döndü, sapını çevirdiğimde de bu kez burnum kocaman göründü.",
+      "Çatalla kaşığı tepside nizami dizdim ama iki adım atmadan çapraz durmaya karar verdiler.",
+      "Çatalı tepsinin kenarına denk getirmişim, bırakır bırakmaz ucu havaya kalktı.",
     ],
   },
   {
     id: "make-room", kind: "scene", when: "menu",
     variants: [
-      "Masadaki notları topladım. Tabağın yeri ortaya çıktı.",
-      "Kaldığım sayfaya kalemimi koyup defteri kapattım. Tabağımı boşalan yere yerleştirdim.",
-      "Masamdaki bitkinin yaprağı tabağın üstüne gelmiş. Saksıyı biraz yana çektim, yaprağa da yer kaldı.",
+      "Masanın ortasındaki not kâğıtlarını kalem kutusunun arkasına saklayınca sofraya yer açıldı.",
+      "Masamdaki bitkinin bir yaprağı tam tabağın ineceği yere uzanmış, saksıyı hafifçe döndürünce ikimiz de sığdık.",
+      "Kaldığım sayfaya kalemi sıkıştırıp defteri kaldırınca altında unuttuğum silgi de ortaya çıktı.",
     ],
   },
   {
     id: "whole-menu", kind: "scene", when: "source",
     variants: [
-      "Menüyü okurken sıra bana gelmiş. Elimdeki kâğıdı bırakıp tepsiyi aldım.",
-      "Menüyü önüme açınca arkadaşım da okumak istedi. Kâğıdın köşelerini birlikte tuttuk.",
-      "Menüyü önüme koydum. Tabağa yer kalmayınca kâğıdı biraz yana çektim.",
+      "Listenin başından sonuna tek nefeste inerken sıra bana gelmiş, kâğıdı katlamaya kalmadan tepsiyi aldım.",
+      "Bütün yemekler tek listede alt alta dizilince satırları karıştırmamak için parmağımla iz sürdüm.",
+      "İlk satırdan başlamıştım ama gözüm ortalarda bir yere takılınca mecburen başa döndüm.",
     ],
   },
   {
     id: "menu-paper", kind: "scene", when: "source",
     variants: [
-      "Menüyü parmağımla takip ederek okudum. Arkadaşım bir satırı gösterince onun kaldığı yerden devam etmişim.",
-      "Arkadaşım gözlüğünü ararken menüyü sesli okudum. Gözlüğünü bulunca da dinlemeye devam etti.",
-      "Menüyü katlayınca son satır içeride kaldı. Açık dursun diye kenarına bardağımı koydum.",
+      "Arkadaşım gözlüğünü ararken listedeki bütün satırları sesli okudum, gözlüğünü bulunca da dinlemeyi bırakmadı.",
+      "Kâğıdı katlayınca son satır içerde kalmış, açık dursun diye köşesine boş bardağımı ağırlık yaptım.",
+      "İki kişi aynı anda okumaya çalışınca satırlar şaştı, sonunda ikimiz de parmağımızı kendi satırımıza koyduk.",
     ],
   },
   {
     id: "consider-choices", kind: "scene", when: "alternatives",
     variants: [
-      "Ana yemekleri iki kez okudum. İkinci okuyuşta başka birinde durdum.",
-      "Birini işaretlemek için kalemi aldım. Önce hepsini okumaya karar verdim.",
-      "Yemekleri düşünürken peçeteyi katlamışım. Peçete hazır, ben birazdan.",
+      "Ana yemeklere iki tur göz gezdirdim ama ikinci turda aklım bambaşka bir seçenekte durdu.",
+      "Birini seçip kalemi elime almıştım ki altındaki satır gözüme çarptı, kararı bir dakika erteledim.",
+      "Seçenekleri tartarken peçeteyi yelpaze gibi katlamışım, elimdeki hazır ama karar hâlâ beklemede.",
     ],
   },
   {
     id: "leave-time", kind: "scene", when: "alternatives",
     variants: [
-      "Ana yemekleri sesli okuyunca yanımdaki de düşünmeye başladı. İkimiz de menüyü bırakmadık.",
-      "Seçeneklere bakmak için tabağı kenara koydum. Biraz erken almışım.",
-      "Bir yemek seçip menüyü kapattım. Arkadaşım öbürünü okuyunca tekrar açtım.",
+      "Karar veremeden tabağı erken almışım, ana yemekler netleşene kadar boş tabakla bekledim.",
+      "Seçimimi yapıp sayfayı kapatmıştım, yanımdaki öteki ana yemeği sesli okuyunca yeniden açtım.",
+      "Sıradakilere yol açılsın diye bir adım çekildim, o arada ana yemekler gözümde yeniden sıralandı.",
     ],
   },
   {
     id: "single-main", kind: "scene", when: "single-main",
     variants: [
-      "Ana yemeği okuyup menüyü bıraktım. Arkadaşım adını sorunca tam söyleyebilmek için geri aldım.",
-      "Ana yemeği okuyup menüyü arkadaşıma uzattım. O da arkasına uzatınca kâğıt masayı dolaştı.",
-      "Ana yemek aklımda. Patilerimi yıkamaya giderken adını içimden tekrarladım.",
+      "Tek ana yemek olunca kararsızlık yaşamadım, adını içimden tekrarlayıp sırama geçtim.",
+      "Ana yemek tekmiş, düşünme faslı bir saniyede bitti.",
+      "Ana yemeği okur okumaz işimin bittiğini sandım, arkadaşım adını sorunca satıra bir daha baktım.",
     ],
   },
   {
     id: "shared-side", kind: "scene", when: "shared-side",
     variants: [
-      "Ana yemeği seçmeden yanına alacağımı seçmişim. Tabağın ortasını şimdilik boş bıraktım.",
-      "Yanında ne olduğunu önce okudum. Arkadaşım ana yemeği sorunca menünün başına birlikte döndük.",
-      "İki ayrı ana yemek seçtik, yanlarına aynı yemek geldi. Arkadaşımın tabağı bir yanıyla benimkine benziyordu.",
+      "Ana yemeklerde kararsız kalıp önce yan yemeği seçtim, tabağın ortasını şimdilik boş bıraktım.",
+      "Karşımdakiyle ayrı ana yemekler aldık ama yanlarındaki aynı çıkınca tabaklarımız yarı yarıya benzeşti.",
+      "Hangi ana yemeği seçsem yanındaki değişmiyor, tabağın bir köşesi şimdiden belli.",
     ],
   },
   {
     id: "soup-first", kind: "scene", when: "soup",
     variants: [
-      "Önce çorba için kaşığı hazırladım. Çatalın biraz beklemesi gerekecek.",
-      "Çorba kâsesini önüme aldım. Tabağı biraz ileri itince ikisine de yer oldu.",
-      "Çorbayı görünce kaşığı aradım. Tepsinin öbür ucuna kadar gitmiş.",
+      "Çorbayı görünce kaşığı hazırladım, çatal bugün biraz bekleyecek.",
+      "Çorba kâsesiyle ana tabağı aynı tepsiye sığdırmak ufak bir bulmaca gibiydi, sonunda kâseye köşe buldum.",
+      "Çorba için kaşık aranırken tepsinin ucuna kaçmış, peçetenin altından sapı görününce yakaladım.",
     ],
   },
   {
     id: "company", kind: "scene", when: "menu",
     variants: [
-      "Masada bir sandalye daha var. Önüne de peçete bıraktım.",
-      "Tabağımı biraz yana aldım. Yanıma biri oturursa yer hazır.",
-      "Bir peçeteyi katlayıp karşıya koydum. Arkadaşım şeklini bozmadan tabağının yanına taşıdı.",
+      "Masadaki boş sandalyenin önüne fazladan bir peçete bıraktım, gelen olursa yeri hazır.",
+      "Karşıma oturan arkadaşım sandalyesini düzeltirken ben de peçetemi iki pati ileri kaydırıp yer açtım.",
+      "Kalabalık masada dirsekler çarpışmasın diye tepsiyi kendime çekip biraz toparlandım.",
     ],
   },
 ] as const satisfies readonly MealScenario[];

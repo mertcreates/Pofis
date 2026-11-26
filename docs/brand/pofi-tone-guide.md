@@ -96,6 +96,10 @@ Pofi'nin davranışları kendi dünyasında anlaşılır bir nedeni izler. Bitki
 - Her notta nesneyi, olayı ve tepkiyi birlikte işle; kapanışı sahnenin içindeki hareket veya fark edişle tamamla.
 - Eylemleri çeşitlendir: yardım etme, öğrenme, tamamlama, merak ve gözlem.
 - Noktalama ve emojiyi sahnenin sakin ritmine göre kullan.
+- **Ritim ve doğrama yasağı:** Her kaydı iki kısa özne–yüklem parçasına (`“X oldu. Y yaptım.”`) doğrama. Tek nefeste akan cümleleri, virgülle bağlanan hareketleri ve arada kuru, tek cümlelik gözlemleri dengeli kullan.
+- **Bağlaç ve noktalama ekonomisi:** Zaman veya neden-sonuç sırası akıştan zaten anlaşılıyorsa *Sonra*, *Çünkü*, *Bu yüzden* tabelaları dizme; noktalı virgülü (`;`) alışkanlığa çevirme.
+- **Kalıp ve komşu yankı avı:** Aynı açılış kalıplarını (`“Sabah…”`, `“Menüde … gördüm”`), aynı yan karakteri (`“arkadaşım”`) ve aynı fiziksel dolgu hareketlerini (`“biraz yana çektim”`, `“defterimi kapattım”`, `“işime döndüm”`) havuz boyunca yineleme.
+- **Yaşayan Türkçe ve temiz tipografi:** Çeviri kokan kalıplardan ve kitabi sözcük yığınından kaçın; metni sesli okuyup pürüzsüzleştir. Türkçe metin içinde yalnızca gerçek tipografik tırnak (`“...”`) ve kesme işareti (`’`) kullan; düz `"` veya `'` bırakma.
 
 Rehberdeki örnekler anlatım kararlarını gösterir. Yeni metni kendi nesnesi ve olayıyla kur: bilgisayar notu kuru mizahı, bitkinin adını sormak merakı, bitkiyle pencereye bakmak davranışla kurulan sıcaklığı örnekler.
 
@@ -133,13 +137,26 @@ Metni girişten kapanışa tek bir an olarak oku. Nesnenin nerede olduğunu, Pof
 
 - Her gelişmenin bıraktığı durum, her kapanışın başlangıcına uygun olsun. “Yine”, “bu kez”, “geri” gibi sözcükler önceki parçada gerçekten yaşanan bir olaya dayansın.
 - Bir nesneyle yapılan hareketi gözde canlandır: defteri kapatmadan önce kalemi arasına koy; ödünç kalem geri verildiyse sonraki hareketin hangi kalemle yapıldığını açık tut.
-- Kapanış sahnedeki ayrıntıyı sürdürsün. Bir eşyanın yerini değiştirmek veya işe dönmek, anlatılan olayla ilişkisi olduğunda yeterlidir.
+- Kapanış sahnedeki ayrıntıyı sürdürsün. Boş bir veda (`“İşime döndüm.”`, `“Defterimi kapattım.”`, `“Katıma gelince indim.”`) yerine kuru bir fark ediş, küçük bir yan etki veya sakin bir kabullenişle bitsin.
+- **4×4×4 kombinasyon disiplini:** Normal not temalarındaki `i1–i4` girişleri farklı heves, saat veya ruh hâliyle aynı somut sahneyi kursun; `d1–d4` tutanak yazmak yerine nesneyi bozmadan ufak bir sürtünme ya da Pofi mantığı doğursun; `e1–e4` kapanışları dört giriş ve dört gelişmenin tamamıyla çelişmeden okunabilsin.
 - Cümle uzunluğunu anlatırken verilecek doğal duraklara göre seç; birbiriyle ilişkili hareketleri birlikte anlat.
 - Küçük bir gözlem veya sıradan bir sonuç da notu tamamlayabilir. Mizahı Pofi'nin sahnedeki tepkisiyle hissettir.
 
 Örneğin kraker paketini açan, krakeri ikiye bölerken kırıntı döken Pofi, sonraki krakeri paketin üstünde yiyebilir. Kapanış önceki olaya cevap verir. Aynı kapanış, kırıntıların döküldüğü diğer gelişmelerle de birlikte okunur.
 
 Yemek yorumları bütün metin olarak değerlendirilir. Aynı senaryonun varyantları farklı küçük anlar taşısın. Havuz boyunca not alma, çizim yapma, kaşık hazırlama ve arkadaşına menüyü gösterme gibi hareketlerin sıklığını da kontrol et. Yemekle ilgili somut bilgiyi menüdeki ad ve rol koşullarıyla sınırla; Pofi'nin kurgusal sofra anını kendi davranışıyla kur.
+
+#### Kalibrasyon örnekleri
+
+- **Not defteri (`4×4×4`):**
+  - *Kaçın:* “Sabah bilgisayarın başına geçtim. / Bir kelimede aynı harfi iki kez yazmışım. Fazlasını sildim. / İşimi bitirince pencereyi kapattım.”
+  - *Böyle kur:* “Ekranda ne zamandır gözüme takılan bir yazıyı sonunda açtım. / Aynı harfe iki kere basmışım; sileyim derken kelimenin yarısı uçtu, neyse ki cümle onsuz da gayet idare etti. / Son halini bir kez daha okuyunca fena görünmedi, bazen eksilince daha çok toparlanıyor.”
+- **Pofi’nin mesaisi:**
+  - *Kaçın:* “Perdenin ucu burnuma değdi. Biraz yana oturdum.”
+  - *Böyle kur:* “Perdenin ucu burnuma değip durdu, en sonunda kenarını kalemliğin arkasına sıkıştırdım.”
+- **Yemek yorumu:**
+  - *Kaçın:* “Fasulye ve pilav menüde ayrı satırlarda. Tabağımda komşu olacaklar.”
+  - *Böyle kur:* “Kuru fasulyeyle pilavı menüde ayrı satırlara yazmışlar ama kimseyi kandıramazlar.”
 
 ## Gizli oda ve easter egg dili
 
@@ -195,9 +212,9 @@ Komutları, dosya yollarını, sürümleri ve tanılama için gerekli teknik ayr
 
 Metni şu ölçütlerle incele:
 
-1. Doğal Türkçe mi; gereksiz kelime veya açıklama çıkarılabilir mi?
+1. Doğal Türkçe mi; sesli okunduğunda kulağı tırmalayan mekanik kesme, yankı veya gereksiz bağlaç var mı?
 2. Sistem gözlenen bilgiyi, Pofi kendi deneyimini mi anlatıyor?
 3. Tepki sahnedeki olaydan doğuyor mu; sıcaklık veya mizah hangi somut davranışta hissediliyor?
-4. Karaktere uygun mu ve havuzdaki diğer notlardan ayrı bir an taşıyor mu?
+4. Karaktere uygun mu ve havuzdaki diğer notlardan ayrı bir an taşıyor mu? (4×4×4 temalarda bütün olası birleşimler çelişkisiz okunmalı.)
 
 **En önemli ilke: Pofis'in özeni küçük, yerinde ve doğal ayrıntılarda hissedilir.**

@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { usePdks } from "@/data/use-pdks";
 import type { useWorkPlans } from "@/data/use-work-plans";
+import { markPromptedMissingDates, readPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { prepareReport, type Report } from "@/domain/report";
-import { dateKey, weekStart } from "@/domain/rules/calendar";
-import { planProtectionMarkers } from "@/domain/rules/work-plan";
+import { addDays, dateKey, weekStart } from "@/domain/rules/calendar";
+import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers } from "@/domain/rules/work-plan";
 import { Connection } from "../connection";
 import AppShell from "../shell/app-shell.js";
 import LoadingState from "../loading-state.js";
@@ -16,6 +17,7 @@ import { ReportContent } from "./report-content";
 import PofiCall from "../pofi-call.js";
 import { ui } from "@/lib/ui-text.js";
 import { PlanEditor } from "../plan-editor";
+import { MissingLeaveModal } from "../missing-leave-modal";
 import { PofiRoom } from "../pofi-room-content";
 import { MealMenuModal } from "../meals/menu-modal";
 import { useDesktopNotifications } from "@/data/use-desktop-notifications";
@@ -31,13 +33,18 @@ type Source =
       capturedDate: string;
       notifications: NotificationSettingsSource;
     };
-type DashboardDialog = { kind: "plan"; initialDate?: string } | { kind: "room" | "meals" } | null;
+type DashboardDialog =
+  | { kind: "plan"; initialDate?: string }
+  | { kind: "missing-leave"; dates: string[] }
+  | { kind: "room" | "meals" }
+  | null;
 export function DashboardView({
   now,
   week,
   onWeekChange,
   data,
   workPlans,
+  promptReset = 0,
   children,
 }: {
   now: number;
@@ -45,12 +52,17 @@ export function DashboardView({
   onWeekChange: (week: string) => void;
   data: Source;
   workPlans: ReturnType<typeof useWorkPlans>;
+  promptReset?: number;
   children?: ReactNode;
 }) {
   const appearance = useAppearance();
   const [dialog, setDialog] = useState<DashboardDialog>(
     null,
   );
+  const [contentActive, setContentActive] = useState(true);
+  const sessionPrompted = useRef(new Map<string, Set<string>>());
+  const lastPromptReset = useRef(promptReset);
+  const promptScope = data.kind === "demo" ? "demo" : "live";
   const today = dateKey(now);
   const currentWeek = weekStart(today);
   const navigationDate = data.kind === "demo" ? data.capturedDate : today;
@@ -73,6 +85,34 @@ export function DashboardView({
     return prepared ? prepared(now) : null;
   }, [prepared, now]);
   const days = presentation?.days ?? [];
+  const missingPastDates = useMemo(
+    () => missingPastWorkdays(days, week, today, workPlans.leaveDays, workPlans.userLockedDays),
+    [days, week, today, workPlans.leaveDays, workPlans.userLockedDays],
+  );
+
+  function readSeenMissingDates(targetWeek: string): Set<string> {
+    const key = `${promptScope}:${targetWeek}`;
+    const inMemory = sessionPrompted.current.get(key);
+    const persisted = readPromptedMissingDates(targetWeek, promptScope);
+    return new Set([...(inMemory ?? []), ...persisted]);
+  }
+
+  function rememberSeenMissingDates(targetWeek: string, dates: readonly string[]) {
+    if (!dates.length) return;
+    const key = `${promptScope}:${targetWeek}`;
+    const next = new Set(sessionPrompted.current.get(key) ?? []);
+    for (const date of dates) next.add(date);
+    sessionPrompted.current.set(key, next);
+    markPromptedMissingDates(targetWeek, dates, promptScope);
+  }
+
+  useEffect(() => {
+    if (lastPromptReset.current === promptReset) return;
+    lastPromptReset.current = promptReset;
+    sessionPrompted.current.clear();
+    setDialog(current => current?.kind === "missing-leave" ? null : current);
+  }, [promptReset]);
+
   useEffect(() => {
     if (pdks?.busy === "connect" || pdks?.busy === "disconnect") setDialog(null);
     if (!connected) {
@@ -80,6 +120,58 @@ export function DashboardView({
       onWeekChange(weekStart(today));
     }
   }, [connected, pdks?.busy, today, onWeekChange]);
+
+  useEffect(() => {
+    if (
+      connected !== true ||
+      !isCurrent ||
+      !contentActive ||
+      dialog !== null ||
+      busy ||
+      stale ||
+      !source ||
+      source.from !== week ||
+      !prepared ||
+      !workPlans.ready ||
+      workPlans.saving ||
+      workPlans.error ||
+      missingPastDates.length === 0
+    ) {
+      return;
+    }
+    const seen = readSeenMissingDates(week);
+    const unseen = missingPastDates.filter(date => !seen.has(date));
+    if (unseen.length > 0) setDialog({ kind: "missing-leave", dates: unseen });
+  }, [
+    connected,
+    isCurrent,
+    contentActive,
+    dialog,
+    busy,
+    stale,
+    source,
+    week,
+    prepared,
+    workPlans.ready,
+    workPlans.saving,
+    workPlans.error,
+    missingPastDates,
+    promptScope,
+  ]);
+
+  useEffect(() => {
+    if (dialog?.kind !== "missing-leave") return;
+    if (!isCurrent) {
+      setDialog(null);
+      return;
+    }
+    const remaining = dialog.dates.filter(date => missingPastDates.includes(date));
+    if (remaining.length === 0) setDialog(null);
+    else if (remaining.length !== dialog.dates.length) {
+      setDialog({ kind: "missing-leave", dates: remaining });
+    }
+  }, [dialog, isCurrent, missingPastDates]);
+
   const previousToday = useRef(today);
   useEffect(() => {
     if (!liveClock) return;
@@ -110,6 +202,7 @@ export function DashboardView({
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}
         showMeals={data.kind === "pdks"}
+        onContentActiveChange={setContentActive}
         onSection={(section: string) => {
           if (section === "meals") {
             setDialog({ kind: "meals" });
@@ -123,7 +216,7 @@ export function DashboardView({
         }}
         onDisconnect={pdks ? () => void pdks.disconnect() : undefined}
       >
-        {workPlans.error && (dialog?.kind !== "plan" || !workPlans.ready) && (
+        {workPlans.error && ((dialog?.kind !== "plan" && dialog?.kind !== "missing-leave") || !workPlans.ready) && (
           <InlineNotice tone="warning">
             {workPlans.error}
             {!workPlans.ready && workPlans.retryRead && <button type="button" className="text-button"
@@ -218,10 +311,70 @@ export function DashboardView({
             special={workPlans.special}
             ready={!workPlans.saving && source?.from === week}
             error={workPlans.error}
-            onSave={(plan, targetSeconds, leaveDays) => workPlans.save(plan, planProtectionMarkers(days, week, today), targetSeconds, leaveDays)}
+            onSave={async (plan, targetSeconds, leaveDays) => {
+              const nextLeaves = leaveDays ?? workPlans.leaveDays;
+              const removedPastLeaves = workPlans.leaveDays
+                .filter(day => !nextLeaves.includes(day))
+                .map(day => addDays(week, day))
+                .filter(date => date < today);
+              const saved = await workPlans.save(plan, planProtectionMarkers(days, week, today), targetSeconds, leaveDays);
+              if (saved && removedPastLeaves.length) rememberSeenMissingDates(week, removedPastLeaves);
+              return saved;
+            }}
             onSaveDefault={plan => workPlans.saveDefault(plan, planProtectionMarkers(days, week, today))}
-            onReset={() => workPlans.reset(planProtectionMarkers(days, week, today))}
+            onReset={async () => {
+              const locked = lockedDays(days, week, today);
+              const clearedPastLeaves = workPlans.leaveDays
+                .filter(day => !locked[day])
+                .map(day => addDays(week, day))
+                .filter(date => date < today);
+              const resetOk = await workPlans.reset(planProtectionMarkers(days, week, today));
+              if (resetOk && clearedPastLeaves.length) rememberSeenMissingDates(week, clearedPastLeaves);
+              return resetOk;
+            }}
             onClose={() => setDialog(null)}
+          />
+        )}
+        {connected && workPlans.ready && dialog?.kind === "missing-leave" && (
+          <MissingLeaveModal
+            key={`${week}:${dialog.dates.join(",")}`}
+            dates={dialog.dates}
+            today={today}
+            plan={workPlans.plan}
+            defaultPlan={workPlans.defaultPlan}
+            targetSeconds={workPlans.targetSeconds}
+            leaveDays={workPlans.leaveDays}
+            locked={lockedDays(days, week, today)}
+            userLockedDays={workPlans.userLockedDays}
+            saving={workPlans.saving}
+            error={workPlans.error}
+            onConfirm={async selectedWeekdays => {
+              const shownDates = dialog.dates;
+              const next = markLeaveDays(
+                workPlans.plan,
+                workPlans.targetSeconds,
+                selectedWeekdays,
+                workPlans.defaultPlan,
+                workPlans.leaveDays,
+                lockedDays(days, week, today),
+                workPlans.userLockedDays,
+              );
+              const saved = await workPlans.save(
+                next.plan,
+                planProtectionMarkers(days, week, today),
+                next.targetSeconds,
+                next.leaveDays,
+              );
+              if (saved) {
+                rememberSeenMissingDates(week, shownDates);
+                setDialog(null);
+              }
+              return saved;
+            }}
+            onDismiss={() => {
+              rememberSeenMissingDates(week, dialog.dates);
+              setDialog(null);
+            }}
           />
         )}
         {connected && dialog?.kind === "room" && (

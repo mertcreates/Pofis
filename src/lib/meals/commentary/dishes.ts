@@ -4,371 +4,371 @@ export const dishScenarios = [
   {
     id: "lahmacun", kind: "dish", requires: [{ food: "lahmacun", role: "main" }],
     variants: [
-      "Lahmacun için peçete alırken arkadaşım da istedi. Bir tane de onun önüne bıraktım.",
-      "Lahmacun yazan satırda durdum. Menüyü arkadaşıma uzatırken parmağım hâlâ oradaydı.",
-      "Lahmacun varmış deyip ellerimi yıkamaya kalktım. Yanımdaki de benimle kalktı.",
+      "Lahmacun yazısını gören ellerim çatal bıçak kutusuna hiç uğramadan doğrudan peçetelere gitti.",
+      "Üçüncü peçeteyi de cebime sıkıştırdım. Lahmacun varsa iki tanesiyle masadan kalkanı görmedim.",
+      "Arkadaşım “Lahmacun mu var?” diye sorarken ben çoktan lavabonun yolunu tutmuştum.",
     ],
   },
   {
     id: "bafra", kind: "dish", requires: [{ food: "bafra", role: "main" }],
     variants: [
-      "Bafra pidesini görünce masada biraz yer açtım.",
-      "Bafra pidesindeki Bafra'yı haritada buldum. Pideyi beklerken sokak adlarına da baktım.",
-      "Bafra pidesini arkadaşıma sordum. Bafra'yı anlatmaya başladı, ben pideyi merak etmiştim.",
+      "Haritada Bafra’yı bulayım derken öğle saatini kaçırıyordum. Sokak adlarına kadar inmişim.",
+      "Bafra pidesi için tabağın tam ortasını boşalttım, adında şehir olan yemeklere masada öncelik veriyorum.",
+      "Bafra pidesini okuyunca içimden hafif bir Karadeniz rüzgârı geçti, oysa hiç Bafra’ya gitmedim.",
     ],
   },
   {
     id: "pide", kind: "dish", requires: [{ food: "pide", role: "main" }],
     variants: [
-      "Pideyi elimle mi yesem diye düşündüm. Gelince bakarım deyip çatalı şimdilik bıraktım.",
-      "Pide diye not almıştım. Yanımdaki hangisi diye sorunca menüyü yeniden açtım.",
-      "Menüde pide varmış. Ellerimi yıkayıp geliyorum.",
+      "Hangi pide çeşidi olduğunu ezberleyene kadar yemekhanedeki sıram çoktan geldi.",
+      "Pideyi elime alınca kaşıkla çatal kenarda işsiz kaldı, ikisini de peçetenin üstünde dinlendirdim.",
+      "Pide için masaya fazladan bir peçete bıraktım, lazım olmazsa da katlayıp küçük bir gemi yaparım.",
     ],
   },
   {
     id: "etli-ekmek", kind: "dish", requires: [{ food: "etliEkmek", role: "main" }],
     variants: [
-      "Etli ekmeği nasıl yediklerini sordum. Arkadaşım eliyle gösterince çatalı bıraktım.",
-      "Etli ekmeği seçince menüyü arkaya uzattım. Başka bakacak biri yokmuş, masaya bıraktım.",
+      "Etli ekmeğin adını iki ayrı sözcük gibi okuyunca kulağa son derece dürüst bir isim gibi geldi.",
+      "Tepsiye etli ekmeği koydum ama çatal mı bıçak mı yoksa sadece peçete mi lazım, masada bakacağım.",
     ],
   },
   {
     id: "musakka", kind: "dish", requires: [{ food: "musakka", role: "main" }],
     variants: [
-      "Patlıcan musakkayı seçtim. Öbür yemekleri de okuyayım dedim ama yine aynı satıra döndüm.",
-      "Musakkayı görünce yemeğe kalktım. Elimdeki kalemi bırakmak için masama geri döndüm.",
+      "Patlıcan musakkayı heceleyerek söyledim, yine de görevli benden önce tabağı uzatmıştı.",
+      "Diğer yemekleri de adettendir diye okudum ama parmağım musakkanın hizasında kaldı.",
     ],
   },
   {
     id: "imam-bayildi", kind: "dish", requires: [{ food: "imamBayildi", role: "vegetarian" }],
     variants: [
-      "İmam bayıldı yazan yerde durdum. Adını kimin koyduğunu merak ettim.",
-      "İmam bayıldının adını nereden aldığını sordum. Hikâyeyi dinlerken yanımdaki de sandalyesini yaklaştırdı.",
+      "İmam bayıldı adını duyunca bir durdum. Yemek listesinde değil de eski bir hikâyede gibiyim.",
+      "Sırada “İmam bayıldı” derken sesim biraz yükselmiş, öndeki dönüp gülümsedi.",
     ],
   },
   {
     id: "kofte", kind: "dish", requires: [{ food: "kofte", role: "main" }],
     variants: [
-      "Menüde köfte var dedim. Arkadaşım hangisi diye sorunca atladığım sözcükleri de okudum.",
-      "Köfteyi seçtim, arkadaşım da aynısını istedi. Sıramız gelince ikimiz birden söyledik.",
+      "“Köfte var” deyip sıraya girmiştim ama yanındaki sözcüğü okumamışım, ekrana geri döndüm.",
+      "Köftenin tam adını sıraya varana kadar aklımda tutamadım, son anda listeden bir daha baktım.",
     ],
   },
   {
     id: "beans", kind: "dish", requires: [{ food: "beans" }],
     variants: [
-      "Kuru fasulye varmış diye arkama döndüm. Arkadaşım da aynı şeyi söylemek için bana dönmüş.",
-      "Kuru fasulye diyecektim. Karnım benden önce ses çıkardı.",
-      "Kuru fasulyeye çatal mı, kaşık mı alsam diye düşündüm. İkisini de aldım, masada karar veririm.",
+      "Kuru fasulye satırı karşıma çıkınca midemden ince bir onay sesi geldi, ben hiç ses etmedim.",
+      "Kuru fasulyeyi kaşıkla yemek daha garanti ama yanına yine de ne olur ne olmaz çatal bıraktım.",
+      "Sırada kuru fasulye istedim. Arkamdaki “Ben de aynısını alacağım” deyince hiç şaşırmadım.",
     ],
   },
   {
     id: "fresh-beans", kind: "dish", requires: [{ food: "freshBeans" }],
     variants: [
-      "Taze fasulyenin saksıda yetişip yetişmediğini merak ettim. Masamdaki bitkinin yanına bir saksı daha sığar mı diye baktım.",
-      "Taze fasulyeyi çatala alırken bir ucu dışarıda kaldı. Tabağı biraz yaklaştırdım.",
+      "Taze fasulye tabağındakileri boy sırasına dizmek gibi tuhaf bir istek geldi içimden.",
+      "Taze fasulyenin saksıda yetişip yetişmediğini düşündüm, tarım bilgim masadaki kaktüsle sınırlı.",
     ],
   },
   {
     id: "chickpeas", kind: "dish", requires: [{ food: "chickpeas" }],
     variants: [
-      "Nohudu görünce kaşığı da aldım. Yuvarlak şeyler bazen çataldan kaçıyor.",
-      "Nohudun bitkisine baktım. Küçük bir kabuğun içinden çıkıyormuş, ben hep tabaktaki hâlini biliyordum.",
+      "Nohudu görünce çatalı hiç düşünmeden bıraktım, tek tek peşinden koşacak vaktim yok.",
+      "Nohut tabağını masaya bırakırken en ufak sarsıntıda kaçacaklarmış gibi iki elimle korudum.",
     ],
   },
   {
     id: "barbunya", kind: "dish", requires: [{ food: "barbunya" }],
     variants: [
-      "Barbunya yazdığım kâğıdı arkadaşım alışveriş listesi sandı. Kalemini çıkarınca menüyü gösterdim.",
-      "Barbunyanın bitkisini merak edip resmine baktım. Tanelerini tanıdım, yapraklarını ilk kez görüyordum.",
+      "Defterime barbunya yazdığımı gören arkadaşım “Akşam pazar mı var?” diye sordu.",
+      "Barbunya kelimesi aklıma nedense önce denizi getirdi, sonra tencereye geri döndüm.",
     ],
   },
   {
     id: "peas", kind: "dish", requires: [{ food: "peas", role: "vegetarian" }],
     variants: [
-      "Bezelyeyi görünce kaşığı düşündüm. Tek tek peşinden gitmek zor olabilir.",
-      "Tabağın kenarında bir bezelye kalmıştı. Tabağı bırakacakken onu fark edip geri oturdum.",
+      "Bezelyeleri yemeye başlamadan gözümle saymaya kalktım, on beşten sonra ipin ucu kaçtı.",
+      "Tabaktaki son bezelyeyi kaşığıma alabilmek için üç tur döndüm, az kalsın galip gelecekti.",
     ],
   },
   {
     id: "turlu", kind: "dish", requires: [{ food: "turlu", role: "vegetarian" }],
     variants: [
-      "Türlünün içindekileri tek tek tanımaya çalıştım. Bir parçayı gösterip arkadaşımın da fikrini aldım.",
-      "Türlünün içinde kimler var diye sordum. Sebzeleri saymaya başladılar, ben de dinledim.",
+      "Tabakta türlü olunca küçük bir keşif turu başlıyor, her kaşıkta ne çıkacağı meçhul.",
+      "Türlünün içindeki sebzeleri sırayla tanımaya çalıştım, üçüncüde kâşifliğim sona erdi.",
     ],
   },
   {
     id: "spinach", kind: "dish", requires: [{ food: "spinach", role: "vegetarian" }],
     variants: [
-      "Arkadaşım ıspanağı yıkamanın uzun sürdüğünü anlattı. Ben yalnız pişmesini beklemek gerekir sanıyordum.",
-      "Ispanağı seçince arkadaşım evde nasıl yaptığını anlattı. Tarif bitince ikimiz de acıkmıştık.",
+      "Ispanak yazısını okuyunca aklıma yıkama faslı geldi, hazırlaması yemesinden uzun işlere sabrım yetmez.",
+      "Ispanak için kaşığı da çatalı da tepsiye koydum, hangisi işe yararsa öbürü dinlenir.",
     ],
   },
   {
     id: "rice", kind: "dish", requires: [{ food: "rice", role: "accompaniment" }],
     variants: [
-      "Pirinç pilavını görünce tabağın bir kenarını boş bıraktım.",
-      "Pilavı bitirdim sanıyordum, tabakta birkaç pirinç tanesi kalmış. Kaşığı bırakmadan onları da topladım.",
+      "Pirinç pilavı tabakta olunca tek bir taneyi bile geride bırakmamak garip bir görev gibi geliyor.",
+      "Pirinç pilavını okur okumaz tabağın bir köşesini şimdiden onun için boş bıraktım.",
     ],
   },
   {
     id: "almond-rice", kind: "dish", requires: [{ food: "almondRice", role: "accompaniment" }],
     variants: [
-      "Menüde pilavı okuyup geçmiştim. Bademli olduğunu fark edince o satıra döndüm.",
-      "Bademli pilavın tarifini sordum. Bademleri ne zaman ekleyeceğimi unutmayayım diye o kısmı iki kez dinledim.",
-      "Pilavdan aldığım kaşığın üstünde bir badem duruyordu. Düşürmeden ağzıma götürdüm.",
+      "Pilav satırını hızlıca geçiyordum. Başındaki “bademli” kelimesini fark edince frene bastım.",
+      "Bademli pilav yerken kaşığa denk gelen bademi sona ayırdım ama tabakta nerede olduğunu unuttum.",
+      "Bademli pirinç pilavının tarifini not alayım dedim, bademin ne zaman atıldığını iki kez sordum.",
     ],
   },
   {
     id: "bulgur", kind: "dish", requires: [{ food: "bulgur", role: "accompaniment" }],
     variants: [
-      "Bulgur pilavını kaşığa doldurdum. Ağzıma götürürken birazı tabağa döndü.",
-      "Bulgur pilavının tarifini yazmak için defterimi açtım. Arkadaşım birlikte yaparız deyince kapattım.",
+      "Bulgur pilavı tepside yerini alınca öğle arası biraz daha ciddi bir havaya büründü.",
+      "Bulgur pilavının tarifini sordum. “Göz kararı su” dediler, benim göz kararım pek güvenilir değil.",
     ],
   },
   {
     id: "spaghetti", kind: "dish", requires: [{ food: "spaghetti", role: "accompaniment" }],
     variants: [
-      "Spagetti yazıyor. Çatalı elimde bir tur çevirdim, hazırlık olsun.",
-      "Spagetti için peçeteyi boynuma taktım. Personel kartım altında kalınca peçeteyi biraz yana kaydırdım.",
-      "Spagettiyi çatala dolamayı havada denedim. Karşımdaki ne yaptığımı sorunca menüyü gösterdim.",
+      "Spagetti yazısını görünce çatalı elimde bir tur çevirdim, bileğim şimdiden antrenmanlı.",
+      "Spagetti için peçeteyi yakama sıkıştırdım ama personel kartım altında kalınca ikisini yer değiştirdim.",
+      "Spagettiyi çatala nasıl doladığımı havada gösterirken karşımdaki şaşkın şaşkın patilerime baktı.",
     ],
   },
   {
     id: "pasta", kind: "dish", requires: [{ food: "pasta", role: "accompaniment" }],
     variants: [
-      "Makarnanın nasıl yapıldığını sorunca iki kişi anlatmaya başladı. Ben tek bir tarif için kalem çıkarmıştım.",
-      "Makarnayı çatala aldım. Tabağa bakıp sıradakini seçerken elimdeki soğudu.",
+      "Makarnanın hangi çeşidi olduğunu görmek için yemekhane camından içeri bir göz attım.",
+      "Arkadaşım “Makarnayı kim yapıyor?” diye sordu, mutfağa doğru bakarken ben de başımı uzattım.",
     ],
   },
   {
     id: "ic-pilav", kind: "dish", requires: [{ food: "icPilav", role: "accompaniment" }],
     variants: [
-      "İç pilavın içindekileri sordum. Sandığımdan uzun sürdü, kaşığı bırakıp dinledim.",
-      "İç pilavın adını merak ettim. Arkadaşım anlatırken yemeğin adından başlayıp dolmalara geldik.",
+      "İç pilavın içindekileri saymaya başladılar ama sıra bana gelene kadar liste tamamlanmadı.",
+      "Adı “iç pilav” olunca dış pilavı da var mıdır diye düşündüm, sonra kendi kendime güldüm.",
     ],
   },
   {
     id: "manti-extra", kind: "dish", requires: [{ food: "manti", role: "extras" }],
     variants: [
-      "Mantıyı diğer seçeneklerde buldum. İyi ki okumaya devam etmişim.",
-      "Diğer seçeneklere şöyle bir bakacaktım. Mantıyı görünce biraz durdum.",
-      "Mantıyı ana yemeklerde arıyordum. Yan taraftan çıktı.",
+      "Sayfanın en altına kadar inmeseydim mantının diğer seçeneklerde beklediğini fark etmeyecektim.",
+      "Mantıyı ana yemeklerde ararken gözüm yoruldu. Meğer diğer seçenekler köşesinde sessizce duruyormuş.",
+      "Diğer seçenekler bölümünü hızlıca geçecekken “mantı” kelimesine çarpıp geri döndüm.",
     ],
   },
   {
     id: "adana-borek", kind: "dish", requires: [{ food: "adanaBorek", role: "accompaniment" }],
     variants: [
-      "Yanında ne var diye baktım. Adana böreğiyle karşılaştım.",
-      "Ana yemeğin yanında Adana böreği varmış. Tabağımda ona da yer ayırdım.",
-      "Pilav ararken Adana böreğini gördüm. Yanında yazan yere bir daha baktım.",
+      "Ana yemeğin yanını okurken Adana böreği çıktı karşıma, bir an yan yemek mi ana yemek mi şaşırdım.",
+      "Adana böreği yan seçenek olarak yazılınca ana yemeğin işi bugün biraz zorlaştı.",
+      "Adana böreğini görünce haritada güneye indim. Öğle arası masa başı kısa bir seyahat.",
     ],
   },
   {
     id: "sarma", kind: "dish", requires: [{ food: "sarma", role: "extras" }],
     variants: [
-      "Yaprak sarmayı nasıl sardıklarını gösterdiler. Ben de denedim, bir ucunu kapatınca öbürü açıldı.",
-      "Yaprak sarmayı küçük tabağa aldım. Birini çapraz koyunca öbürlerine de yer açıldı.",
+      "Yaprak sarmayı nasıl sardıklarını tarif ettiler, hayalimde bile ilk yaprağı yamuk kapattım.",
+      "Yaprak sarmayı küçük tabağa yerleştirirken açısını üç kez düzelttim, sonunda gözüme düzgün göründü.",
     ],
   },
   {
     id: "artichoke", kind: "dish", requires: [{ food: "artichoke", role: "extras" }],
     variants: [
-      "Enginarın çiçeğini merak edip resmine baktım. Menüyü kapatıp bir süre çiçeği inceledim.",
-      "Enginarı seçtim. Arkadaşım ben de deyince ona da küçük bir tabak aldım.",
+      "Enginarın aslında bir çiçek tomurcuğu olduğunu öğrendiğimden beri tabağa ayrı bir gözle bakıyorum.",
+      "Diğer seçeneklerde enginarı görünce küçük bir tabak aldım. Masada sessiz ve vakur bir köşe.",
     ],
   },
   {
     id: "mercimek-soup", kind: "dish", requires: [{ food: "mercimekSoup", role: "soup" }],
     variants: [
-      "Mercimek çorbasını alırken peçete de uzattılar. Ellerim doluydu, arkadaşım alıp tepsime koydu.",
-      "Menüyü mercimek çorbasından okumaya başladım. Yemeğe de oradan başlayacağım.",
+      "Mercimek çorbası için kaşığı elime alıp menüyü okumaya devam ettim, öbür elim pek serbest değil.",
+      "Mercimek çorbasını tepsiye koyarken elimdeki peçete kâsenin kenarına takıldı, son anda kurtardım.",
     ],
   },
   {
     id: "tomato-soup", kind: "dish", requires: [{ food: "tomatoSoup", role: "soup" }],
     variants: [
-      "Domates çorbasını taşırken kâsenin kenarına bir damla bulaştı. Peçeteyle silip temiz tarafından tuttum.",
-      "Domates çorbası için kaşığı aldım. Arkadaşım boş kâseleri dizerken ben de peçeteleri dağıttım.",
+      "Domates çorbası kâsesini taşırken tepsiyi bir milim bile eğmemek için nefesimi tuttum.",
+      "Sırada domates çorbasını isterken kaşıkları karıştırdım, büyük kepçeye az kalsın el atıyordum.",
     ],
   },
   {
     id: "tarhana", kind: "dish", requires: [{ food: "tarhana", role: "soup" }],
     variants: [
-      "Tarhana varmış. Kaşığı elime aldım, menüyü öbür patimle tutuyorum.",
-      "Tarhananın nasıl yapıldığını sordum. Anlatmaya başlayınca kaşığı bırakıp dinledim.",
+      "Tarhana çorbasını okuyunca evdeki kurutma hikâyeleri geldi aklıma, kaşığı da yanıma aldım.",
+      "Tarhana varmış. Kâseyi bir patimle tutarken öbür patimle hâlâ alt satırlara bakıyorum.",
     ],
   },
   {
     id: "ezogelin", kind: "dish", requires: [{ food: "ezogelin", role: "soup" }],
     variants: [
-      "Ezogelin çorbasını söylemek için nefes aldım. Yanımdaki benden önce söyleyince başımı salladım.",
-      "Ezogelinin adı nereden geliyor diye sordum. Çorba gelene kadar onu konuştuk.",
+      "Ezogelin çorbasını söylerken son heceyi yutacak gibi oldum, neyse ki görevli anladı.",
+      "Sırada “ezogelin” diyeceğim sırada yanımdaki benden önce söyledi, ben de başımla onayladım.",
     ],
   },
   {
     id: "yayla", kind: "dish", requires: [{ food: "yayla", role: "soup" }],
     variants: [
-      "Yayla çorbasını okuyunca aklıma dağlar geldi. Çorbayı beklerken defterime iki tepe çizdim.",
-      "Yayla çorbasını taşırken kaşık kâseye vurdu. Kaşığı öbür elime alınca sessizce yürüyebildim.",
+      "Yayla çorbasını okuyunca aklıma bir an dağ tepe geldi, oysa yemekhanenin üçüncü sırasındayım.",
+      "Yayla çorbasını taşırken kaşık kâseye vurdukça ritim tutmuş gibi olduk, mecburen yavaşladım.",
     ],
   },
   {
     id: "chicken-soup", kind: "dish", requires: [{ food: "chickenSoup", role: "soup" }],
     variants: [
-      "Tavuklu çorbaya eğilince personel kartım da kâseye yaklaştı. Kartı yana alıp yeniden eğildim.",
-      "Tavuklu çorbayı alırken arkadaşım masada yer ayırdı. Kâsemi koyup ona da bir sandalye çektim.",
+      "Tavuk çorbası kâsesine eğilirken personel kartım neredeyse içine giriyordu, elimle tuttum.",
+      "Tavuklu çorbayı görünce arkadaşım da “Ben de alayım” dedi, iki kâse yan yana yürüdük.",
     ],
   },
   {
     id: "sehriye-soup", kind: "dish", requires: [{ food: "sehriyeSoup", role: "soup" }],
     variants: [
-      "Şehriye çorbasını karıştırdım. Kaşığa alacağım şehriyeyi gözden kaybettim.",
-      "Şehriye çorbasından bir kaşık aldım. Kaşıktaki tek şehriyeye bakarken çorbayı içmeyi unuttum.",
+      "Şehriye çorbasını karıştırdım ama tam kaşığa alacağım şehriye son anda dönüp dibe kaçtı.",
+      "Kaşıktaki tek bir şehriyeye odaklanınca çorbayı içmeyi unutmuşum, kendime durduk yere iş çıkardım.",
     ],
   },
   {
     id: "cold-soup", kind: "dish", requires: [{ food: "coldSoup", role: "soup" }],
     variants: [
-      "Soğuk çorba varmış. Kaşığı aldım, alışkanlıkla üfleyecektim.",
-      "Soğuk çorbanın adını sordum, yine soğuk çorba dediler. Kâseye biraz daha yakından baktım.",
+      "Soğuk çorba geldiğinde alışkanlıktan tam üfleyecektim. Son anda durup etrafa baktım.",
+      "“Çorba soğuk mu?” diye sorunca menüdeki “Soğuk Çorba” yazısını gösterdiler, haklılarmış.",
     ],
   },
   {
     id: "fruit", kind: "dish", requires: [{ food: "fruit", role: "dessert" }],
     variants: [
-      "Meyvenin hangisi olduğunu sordum. Yanımdaki de bilmiyormuş, birlikte bakmaya gittik.",
-      "Meyve yazan satıra baktım, sonra boş tabağıma. Hangisi gelirse gelsin yer hazır.",
-      "Arkadaşım meyve için elma olabilir dedi. Gidip bakınca haber vermesini istedim, o da benden bekliyormuş.",
+      "Listede kısaca “Meyve” yazıyor ama yemekhaneye gidene kadar tahmin yürütmeye hiç niyetim yok.",
+      "Meyve adını görünce tabağın kenarında küçük bir yer açtım, mevsimden ne çıkarsa bahtıma.",
+      "Arkadaşım “Bugün meyve ne acaba?” dedi. İkimiz de tahmin yerine gidip bakmaya karar verdik.",
     ],
   },
   {
     id: "drink", kind: "dish", requires: [{ food: "drink", role: "dessert" }],
     variants: [
-      "İçecek yazısını okuyup bardağa baktım. Ne olduğunu öğrenmeden masada yerini ayırmışım.",
-      "İçecek yazısını biraz büyüttüm. Ne olduğu hâlâ yazmıyordu.",
+      "“İçecek” kelimesini okuyunca bardağa mı kâseye mi uzanacağımı tezgâha kadar çözemedim.",
+      "Yan yana dizili “İçecek” harflerine baktım, içeriği kapıda öğreneceğimiz belli.",
     ],
   },
   {
     id: "ice-cream", kind: "dish", requires: [{ food: "iceCream", role: "dessert" }],
     variants: [
-      "Menüde dondurma olduğunu söyleyince arkadaşım gülümsedi. Ben de o satıra bakıyordum.",
-      "Dondurma yazan satırı arkadaşıma gösterdim. O da bana elindeki küçük kaşığı gösterdi.",
-      "Dondurma için külah çiziyordum. Arkadaşım kâsede de gelebilir deyince yanına bir kâse ekledim.",
+      "Tatlı satırında dondurma yazıyordu, ana yemeği okurken bile gözümün ucuyla orayı yokladım.",
+      "Dondurma var diye yemekten önce minik kaşığı kaptım, masada şimdiden bekçilik yapıyor.",
+      "Tatlıda dondurma olduğunu öğrenince elimdeki kalemi bıraktım, alt satırı bir kez daha okudum.",
     ],
   },
   {
     id: "kazandibi", kind: "dish", requires: [{ food: "kazandibi", role: "dessert" }],
     variants: [
-      "Kazandibini görünce menüyü biraz kendime çektim. Yanımdaki de tatlıya bakıyormuş, ortaya geri koydum.",
-      "Kazandibini bitirince tabağın deseni ortaya çıktı. Çiçekliymiş, kaşığı kenara çekip biraz baktım.",
+      "Kazandibi yazısını görünce menüyü elimde biraz daha tuttum, tabaktaki sırasını kafamda kurdum.",
+      "Adı “kazandibi” olan tatlının tabağın üstünde durması bana küçük bir çelişki gibi geliyor.",
     ],
   },
   {
     id: "sutlac", kind: "dish", requires: [{ food: "sutlac", role: "dessert" }],
     variants: [
-      "Sütlacı görünce arkadaşıma nasıl yaptığını sordum. Fotoğrafını da çekmiş, telefonu birlikte inceledik.",
-      "Menüde sütlaç varmış. Tatlı kısmını okumayı bitirince başa dönebildim.",
+      "Sütlaç kelimesini içimden heceledim, nedense insana telaşını unutturan sakin bir havası var.",
+      "Sütlacı tepsinin en sakin köşesine yerleştirdim, yol boyu kıpırdamadan masaya kadar geldi.",
     ],
   },
   {
     id: "magnolia", kind: "dish", requires: [{ food: "magnolia", role: "dessert" }],
     variants: [
-      "Magnolyanın adını iki kez okudum. Yanımdaki tatlıyı sorunca düşünmeden söyledim.",
-      "Magnolyayı görünce tatlı kısmında durdum. Menünün başını henüz okumamıştım.",
+      "Magnolya kelimesini içimden iki kez tekrarladım, tatlıların arasında en çiçekli isim bu olsa gerek.",
+      "Tatlıda magnolya yazdığını görünce ana yemek bölümünü tek gözle okuyup geçtim.",
     ],
   },
   {
     id: "profiterol", kind: "dish", requires: [{ food: "profiterol", role: "dessert" }],
     variants: [
-      "Menüde profiterolü görünce adını sesli söyledim. Yanımdaki de tatlı kısmına geçti.",
-      "Profiterol için kaşık alıyordum, arkadaşım da istedi. İki tane taşıyıp birini onun peçetesine bıraktım.",
+      "Profiterol kelimesini tek nefeste ve takılmadan söyledim, bugün diksiyonum yerinde.",
+      "Profiterol için iki küçük kaşık aldım, birini elimde unutup öbürünü arkadaşımın peçetesine bıraktım.",
     ],
   },
   {
     id: "sekerpare", kind: "dish", requires: [{ food: "sekerpare", role: "dessert" }],
     variants: [
-      "Şekerpareyi alıp masaya dönerken arkadaşım tatlıyı sordu. Tabağı gösterince o da kalktı.",
-      "Menüyü kapatacaktım, şekerpareyi fark ettim. Son kısmı da okudum.",
-      "Şekerpare diye sesli okudum. Yan masadan biri nerede diye sorunca menüyü ona çevirdim.",
+      "Tam menüyü kapatacakken en alttaki şekerpareyi yakaladım, iyi ki son satırı atlamamışım.",
+      "Şekerpare adını duyunca yan masadan “Nerede?” sesi geldi, kâğıdı sessizce o tarafa çevirdim.",
+      "Adı “şekerpare” olunca sanki resmi bir unvan taşıyor, masada da pek ağırbaşlı.",
     ],
   },
   {
     id: "kemalpasa", kind: "dish", requires: [{ food: "kemalpasa", role: "dessert" }],
     variants: [
-      "Kemalpaşa deyince yanımdaki hangi Kemalpaşa diye sordu. Menünün tatlı kısmını gösterdim.",
-      "Kemalpaşayı kaşığa alırken tabakta döndü. Tabağı da çevirdim, başladığımız yere geldik.",
+      "“Bugün Kemalpaşa var” deyince yanımdaki ilçe mi tatlı mı diye sordu, tatlı kısmını işaret ettim.",
+      "Kemalpaşa’yı kaşığa alırken tabakta usulca döndü, ben de tabağı çevirip ona uydum.",
     ],
   },
   {
     id: "sutlu-nuriye", kind: "dish", requires: [{ food: "sutluNuriye", role: "dessert" }],
     variants: [
-      "Sütlü nuriyeyi not ettim. Yanımdaki kimi yazdığımı sorunca menüyü gösterdim.",
-      "Sütlü nuriyenin adını içimden okuyordum. Yanımdaki neye baktığımı sorunca sesli devam ettim.",
+      "Defterime “Sütlü Nuriye” yazınca gören biri tanıdık birinin adını not ettim sandı.",
+      "Sütlü Nuriye adını içimden okuyordum, neredeyse yüksek sesle “Nuriye Hanım?” diyecektim.",
     ],
   },
   {
     id: "chicken", kind: "dish", requires: [{ food: "chicken", role: "main" }],
     variants: [
-      "Tavuk yemeğini görünce personel kartımı yana aldım. Tabağa sarkmasın.",
-      "Tavuk diye not almışım. Tam adını hatırlamak için menüyü yeniden açtım.",
+      "Bugün ana yemekte tavuk var diye masadaki yerimi erkenden seçtim, gidip gelmesi kolay olsun.",
+      "Tavuk yemeğini seçince yanına çatal bıçak aldım ama hangisiyle başlayacağıma masada karar verdim.",
     ],
   },
   {
     id: "kebab", kind: "dish", requires: [{ food: "kebab", role: "main" }],
     variants: [
-      "Kebabın adını okurken karnım ses çıkardı. Ben de menüyü masaya bıraktım.",
-      "Menüde kebap varmış. Çatalı elimde tutarak menüyü kapatmak biraz zor oldu.",
+      "Kebap yazan satıra gelince duraksadım. Menüde bu kelime geçince insan ister istemez ciddileşiyor.",
+      "Kebap için boş tabakları sıraya dizerken kendimi bir an resmi bir davetin görevlisi sandım.",
     ],
   },
   {
     id: "saute", kind: "dish", requires: [{ food: "saute", role: "main" }],
     variants: [
-      "Et yemeği için tabağı aldım. Yanımdaki de uzanınca ona da bir tabak verdim.",
-      "Et yemeğinin tarifini sordum. Arkadaşım göz kararı deyince tencereye ne kadar yakından baktığını merak ettim.",
+      "Et yemeği yazan satırda durup bir an “Sade ve net” dedim, sonra tepsiyi alıp sıraya geçtim.",
+      "“Sote mi kavurma mı?” diye incelediğim et yemeğinin adı ne olursa olsun yönüm çoktan belliydi.",
     ],
   },
   {
     id: "roast", kind: "dish", requires: [{ food: "roast", role: "main" }],
     variants: [
-      "Rostoyu alıp masaya döndüm. Arkadaşım bardakları taşıyordu, oturabilsin diye sandalyesini çektim.",
-      "Rostodan bir lokma kestim. Keserken tabağım döndü, peçetenin köşesini altına sıkıştırdım.",
+      "Rosto kelimesi kulağa pek düzenli çalındı, ben de masaya otururken peçetemi düzgün katladım.",
+      "Dana rosto tabağını masaya koyunca karşısına oturup iki saniye baktım, fazla muntazam duruyordu.",
     ],
   },
   {
     id: "tantuni", kind: "dish", requires: [{ food: "tantuni", role: "main" }],
     variants: [
-      "Tantuniyi görünce iki peçete aldım. Birini cebime koydum, öbürü masada.",
-      "Tantuniyi nasıl hazırladıklarını izledim. Bittiğini görünce kendi tabağımı da uzattım.",
+      "Tantuni için tepsiye fazladan bir peçete bıraktım, tedbirli davranmakta fayda var.",
+      "Tantuni kelimesini sesli heceledim. Kulağa mutfakta hızlı hızlı iş çıkaran bir ritim gibi çalındı.",
     ],
   },
   {
     id: "tandir", kind: "dish", requires: [{ food: "tandir", role: "main" }],
     variants: [
-      "Kuzu tandır için tabak alırken arkadaşıma da uzattım. İkimiz de aynı yemeği düşünüyormuşuz.",
-      "Tandırın nasıl yapıldığını sordum. Anlatan arkadaşımı dinlerken tabakları taşımaya yardım ettim.",
+      "Kuzu tandır yazısını görünce yemek sırasındaki adımlarım farkında olmadan biraz hızlandı.",
+      "Arkadaşım da parmağını kuzu tandır satırına koyunca bugün ikimizin de kararı iki saniyede çıktı.",
     ],
   },
   {
     id: "nuar", kind: "dish", requires: [{ food: "nuar", role: "main" }],
     variants: [
-      "Dana nuarın adını yavaşça okudum. Masada sorarken doğru söyleyeyim.",
-      "Dana nuarın tarifine baktım. İlk kez okuduğum bir kelime daha çıktı, onu da aradım.",
+      "“Dana nuar” derken dilimin dönüp dönmediğini içimden iki kez test ettim, sıraya öyle girdim.",
+      "Nuar kelimesinin nereden geldiğini merak ettim, yemek beklerken aklımda küçük bir sözlük açtım.",
     ],
   },
   {
     id: "begendi", kind: "dish", requires: [{ food: "begendi", role: "main" }],
     variants: [
-      "Hünkâr beğendinin adını görünce masada biraz dik oturdum.",
-      "Hünkâr beğendinin adını nereden aldığını sordum. Anlatan kişi bitirince menüdeki adına bir daha baktım.",
-      "Hünkâr beğendi dedim, arkadaşım afiyet olsun dedi. Daha menüyü okuyordum ama teşekkür ettim.",
+      "Hünkâr beğendiyi okurken istemsizce sırtımı dikleştirdim, adı bile masada protokol yaratıyor.",
+      "“Hünkâr beğendiyse bana da uyar” diye düşünüp menünün geri kalanını okumayı kısa kestim.",
+      "Hünkâr beğendi adını söylerken sanki birine iltifatta bulunuyormuşum gibi bir hisse kapıldım.",
     ],
   },
   {
     id: "tirit", kind: "dish", requires: [{ food: "tirit", role: "main" }],
     variants: [
-      "Tirit nasıl yapılıyor diye sordum. Tarif uzayınca kalemimi çıkarıp anlatılanları yazmaya başladım.",
-      "Tiride yakından bakmak için biraz öne eğildim. Arkadaşım tabağı bana doğru çevirdi.",
-      "Tirit yazan yeri parmağımla gösterdim. Yanımdaki de merak edip menüye eğildi.",
+      "“Tirit” kısacık bir kelime ama adı geçince masada hemen iki ayrı tarif anlatılıyor.",
+      "“Tirit” yazısına iki saniye baktım, az harfle çok şey anlatan nadir yemeklerden biri.",
+      "Tirit kelimesi kulağa eski bir masal karakteri gibi geliyor, tabağı alınca tanışacağız.",
     ],
   },
 ] as const satisfies readonly MealScenario[];

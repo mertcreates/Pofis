@@ -555,3 +555,54 @@ export function completeWeekPlan(plan: WorkPlan, defaultPlan: WorkPlan, resolved
   }
   return readWeekPlan(plan.map((minutes, day) => resolved.locked[day] ? minutes : next[day] / 60));
 }
+
+export function missingPastWorkdays(
+  days: readonly PlanDay[],
+  week: string,
+  today: string,
+  leaveDays: readonly number[] = [],
+  userLockedDays: readonly number[] = [],
+): string[] {
+  if (!isPlanWeek(week) || week !== weekStart(today)) return [];
+  const dates = new Set<string>();
+  for (const day of days) {
+    if (weekStart(day.date) !== week || day.date >= today) continue;
+    const index = weekday(day.date);
+    if (index >= WORKING_DAY_COUNT || day.state !== "missing") continue;
+    if (day.records?.length || day.recordedSeconds !== null) continue;
+    if (leaveDays.includes(index) || userLockedDays.includes(index)) continue;
+    dates.add(day.date);
+  }
+  return [...dates].sort();
+}
+
+export function markLeaveDays(
+  plan: WorkPlan,
+  targetSeconds: number,
+  daysToMark: readonly number[],
+  defaultPlan: WorkPlan = DEFAULT_WORK_PLAN,
+  leaveDays: readonly number[] = [],
+  locked: readonly boolean[] = [],
+  userLockedDays: readonly number[] = [],
+): { plan: WorkPlan; targetSeconds: number; leaveDays: number[] } {
+  for (const day of daysToMark) {
+    if (!Number.isInteger(day) || day < 0 || day >= WORKING_DAY_COUNT)
+      throw new Error(ui.validationErrors.planDay);
+    if (locked[day] || (userLockedDays.includes(day) && !leaveDays.includes(day)))
+      throw new Error(ui.validationErrors.completedDay);
+  }
+  let nextPlan = plan;
+  let nextTarget = targetSeconds;
+  const leaves = new Set(leaveDays);
+  for (const day of daysToMark) {
+    if (leaves.has(day)) continue;
+    leaves.add(day);
+    nextPlan = setDayMinutes(nextPlan, day, 0);
+    nextTarget -= defaultPlan[day] * 60;
+  }
+  return {
+    plan: nextPlan,
+    targetSeconds: Math.max(0, nextTarget),
+    leaveDays: [...leaves].sort((left, right) => left - right),
+  };
+}

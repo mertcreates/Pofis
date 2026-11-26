@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.3.0",
+    "publishedOn": "2026-11-26",
+    "features": [
+      "Bu haftanın önceki mesai günlerinde hiç giriş-çıkış kaydı yoksa açılan pencerede o günleri tek seferde “İzinli” işaretleyip haftalık hedefini güncelleyebilirsin.",
+      "Pofi’nin günlüğü, odasındaki çalışma notları, panel mesajları ve yemek yorumları daha doğal ve akıcı bir dille yenilendi."
+    ],
+    "maintenance": [
+      "Next.js güncel güvenlik sürümüne yükseltildi."
+    ]
+  },
+  {
     "version": "1.2.1",
     "publishedOn": "2026-11-13",
     "fixes": [

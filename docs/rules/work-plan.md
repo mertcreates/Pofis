@@ -13,6 +13,7 @@
 | Manuel kilitleri okuma ve kaydetme | `resolveUserLockedDays`, `changeWeekLockedDays` |
 | Haftalık saat seçimini doğrulama, okuma ve kaydetme | `readWeekTimes`, `resolveWeekTimes`, `changeWeekTime` |
 | İzin günlerini doğrulama/okuma ve izin sonrası referans hedef | `readLeaveDays`, `resolveLeaveDays`, `referenceWeekTarget` |
+| Güncel haftada kayıtsız geçmiş günleri bulma ve doğrudan izin ekleme | `missingPastWorkdays`, `markLeaveDays` |
 | Hafta/şablon kaydetme ve sıfırlama | `changeWeekPlan`, `changeDefaultPlan` |
 | Kayıtlı süreyi, kilitli ve dağıtıma uygun günleri belirleme | `completedDaySeconds`, `lockedDays`, `planProtectionMarkers`, `planAdjustmentDays` |
 | Günün açık durumunu ve sıfır süreli açık günleri okuma | `isOpenPlanDay`, `resolveZeroOpenDays` |
@@ -134,6 +135,14 @@ Sıfırla, haftanın manuel kilitlerini ve tamamlanmamış günlerin izinlerini 
 | Cuma’yı izinli yapmak | Cum 0, Per 8 sa, haftalık hedef 31 sa 30 dk; şablondaki 8 saat düşülür, fazla süre 3 sa 10 dk olur |
 
 Şablon 9 × 5 ve Pzt–Çar toplamı 26 sa 40 dk ise Cuma izni 9 saat düşürür: hedef 36 sa, Per gereken 9 sa 20 dk olur.
+
+#### Güncel haftada kayıtsız önceki günler için izin önerisi
+
+Güncel haftada (`week === weekStart(today)`), önceki çalışma günlerinden (pazartesi–cuma) en az birinde hiç PDKS hareketi yoksa (`state === "missing"`, `recordedSeconds === null` ve ham geçiş kaydı yok), o gün hâlihazırda izinli veya kullanıcı tarafından kilitlenmemişse `missingPastWorkdays` tarafından aday olarak belirlenir. Aynı gün için kullanıcıya **en fazla bir kez** [MissingLeaveModal](../../src/components/missing-leave-modal.tsx) açılır; böylece aynı hafta içinde gün aşırı izin alındığında da yalnızca henüz sorulmamış yeni kayıtsız günler için öneri sunulur.
+
+- **Açılma koşulları:** yalnızca güncel haftada, oturum açıkken, ana rapor görünümü aktifken (Bildirimler, Sürüm geçmişi veya güncelleme/başka bir modal açık değilken), taze ve yüklemesi tamamlanmış güncel hafta raporunda, okuma/yazma hatası yokken ve daha önce sorulmamış en az bir aday gün bulunduğunda otomatik açılır. Geçmiş haftalarda, eski (`stale`) raporda veya yükleme sürerken açılmaz.
+- **Tarih başına bir kez hatırlama:** sorulan tarihler `{ week, dates }` biçiminde tarayıcıda [missing-leave-prompt](../../src/data/missing-leave-prompt.ts) (`pofis:missing-leave-prompt:v1`, demoda `demo:pofis:missing-leave-prompt:v1`) anahtarında ve oturum belleğinde saklanır. Kullanıcı **İzinli değilim** / **Kapat** ile modalı kapattığında veya izin kaydını onayladığında o anda gösterilen tarihlerin tamamı işaretlenir. Kullanıcı [PlanEditor](../../src/components/plan-editor.tsx) üzerinden geçmiş bir günün iznini sonradan kaldırırsa veya sıfırlarsa o gün de görülmüş kabul edilir ve modal yeniden açılmaz.
+- **Hedef ve devir koruması:** modal üzerinden onaylanan izinler `markLeaveDays` ile uygulanır. Bu işlem yalnız seçilen gün(ler)in planını sıfırlar, her biri için `defaultPlan[day] * 60` saniyeyi haftalık hedeften düşer (alt sınır 0) ve mevcut diğer günlerin kayıtlı planını değiştirmez. Böylece kalan açık günlerdeki otomatik devir, şablon mirası ve `catchUp` (“Açığı bugün kapatma saati”) hesabı canlı olarak güncellenir.
 
 Kapasite örneği: hedef 40 sa, Pzt–Çar gerçekleşeni 6 sa, Per/Cum gereken 16’şar sa ve dağıtılamayan borç 2 sa. Perşembe 15 saate ayarlandığında hedef 39 saate iner; otomatik dağıtım Perşembeyi yeniden 16 saate çıkarır ve kalan borç 1 sa olur.
 
