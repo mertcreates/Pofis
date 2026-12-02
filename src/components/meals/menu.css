@@ -5,6 +5,9 @@
 .meal-skeleton-main { height: 1.4em; font-size: 16px; }
 .meal-skeleton-main:nth-child(2) { width: 52%; }
 .meal-skeleton-main:nth-child(3) { width: 64%; }
+.meal-main-focus-thumb-skeleton { width: 68px; height: 51px; flex: 0 0 68px; border-radius: 4px; }
+.meal-skeleton-main-title { width: min(140px, 100%); height: 1.25em; }
+.meal-skeleton-vjt-pill { width: 64px; height: 18px; border-radius: 999px; }
 .meal-menu-skeleton .meal-side-card-items .meal-skeleton-line { height: 1.45em; }
 .meal-menu-skeleton .meal-pofi-note .meal-skeleton-line { background: color-mix(in srgb, var(--accent) 12%, var(--accent-soft)); }
 .meal-skeleton-avatar { width: 40px; height: 40px; flex: 0 0 40px; border-radius: var(--radius-control); }
@@ -74,11 +77,31 @@
 .meal-main-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin: 0 0 8px; padding: 0; }
 .meal-main-heading-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .meal-main-label { color: var(--accent-text); font-size: 12px; font-weight: 500; }
-.meal-main-options { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.meal-main-option-row { display: grid; min-width: 0; justify-items: start; gap: 4px; }
-.meal-main-choice-line { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
-.meal-main-choice { min-width: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.meal-main-choice-meta { flex: 0 0 auto; color: var(--secondary); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.meal-main-focus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.meal-main-focus-grid--single { grid-template-columns: minmax(0, 1fr); }
+.meal-main-focus-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-subtle); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+.meal-main-focus-card--vjt { grid-column: 1 / -1; }
+.meal-main-focus-card--plain, .meal-main-focus-card--skeleton { cursor: default; }
+.meal-main-focus-card:not(.meal-main-focus-card--plain):not(.meal-main-focus-card--skeleton):hover,
+.meal-main-focus-card:not(.meal-main-focus-card--plain):not(.meal-main-focus-card--skeleton)[aria-pressed="true"],
+.meal-main-focus-card.is-preview-active { border-color: var(--accent); background: var(--accent-soft); }
+.meal-main-focus-card:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.meal-main-focus-thumb { display: block; width: 68px; height: 51px; flex: 0 0 68px; border-radius: 4px; object-fit: cover; background: var(--line); }
+.meal-main-focus-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.meal-main-focus-name { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.meal-vjt-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent-text); font-size: 12px; font-weight: 500; line-height: 1.35; white-space: nowrap; }
+.meal-dish-trigger { display: inline-block; max-width: 100%; padding: 2px 5px; margin: -2px -5px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
+.meal-dish-trigger:hover, .meal-dish-trigger[aria-pressed="true"], .meal-dish-trigger.is-preview-active { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.meal-dish-trigger:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.meal-dish-plain, .meal-dish-sep { color: inherit; }
+.meal-dish-tail { white-space: nowrap; }
+.meal-dish-cam-icon { display: inline-block; vertical-align: -1.5px; margin-left: 4px; color: var(--muted); transition: color 150ms ease-out; }
+.meal-dish-trigger:hover .meal-dish-cam-icon, .meal-dish-trigger[aria-pressed="true"] .meal-dish-cam-icon, .meal-dish-trigger.is-preview-active .meal-dish-cam-icon { color: var(--accent-text); }
+.meal-dish-popover { position: fixed; inset: auto; z-index: 30; width: min(204px, calc(100vw - 16px)); margin: 0; padding: 6px; overflow: visible; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); box-shadow: var(--popover-shadow); }
+.meal-dish-popover-caret { position: absolute; left: var(--caret-left, 50%); width: 9px; height: 9px; background: var(--paper); pointer-events: none; }
+.meal-dish-popover[data-side="bottom"] .meal-dish-popover-caret { top: -5px; transform: translateX(-50%) rotate(45deg); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.meal-dish-popover[data-side="top"] .meal-dish-popover-caret { bottom: -5px; transform: translateX(-50%) rotate(45deg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.meal-dish-popover-img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; object-fit: cover; background: var(--surface-subtle); }
 .meal-finishes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 12px 4px 4px; border-top: 1px solid var(--meal-divider); }
 .meal-side-card--finish { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .meal-side-card--finish .meal-side-card-heading { margin-bottom: 4px; }
@@ -144,6 +167,7 @@
 }
 
 @media (max-width: 480px) {
+  .meal-main-focus-grid { grid-template-columns: minmax(0, 1fr); }
   .meal-finishes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meal-side-card--dessert { grid-column: 1 / -1; }
   .meal-week-summary-row { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }
@@ -159,4 +183,8 @@
 @media (max-width: 340px) {
   .meal-calendar-popover { padding-inline: 4px; }
   .meal-week-day { padding-inline: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-main-focus-card, .meal-dish-trigger, .meal-dish-cam-icon { transition: none; }
 }

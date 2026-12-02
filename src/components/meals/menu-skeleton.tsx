@@ -4,8 +4,19 @@ export function MealMenuSkeleton() {
       <div className="meal-tray">
         <div className="meal-main-group">
           <div className="meal-main-header"><span className="meal-skeleton-line meal-skeleton-label" /></div>
-          <div className="meal-main-options">
-            {[0, 1, 2].map((row) => <span key={row} className="meal-skeleton-line meal-skeleton-main" />)}
+          <div className="meal-main-focus-grid">
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className={`meal-main-focus-card meal-main-focus-card--skeleton${index === 2 ? " meal-main-focus-card--vjt" : ""}`}
+              >
+                <span className="meal-skeleton-line meal-main-focus-thumb-skeleton" />
+                <div className="meal-main-focus-copy">
+                  <span className="meal-skeleton-line meal-skeleton-main-title" />
+                  {index === 2 && <span className="meal-skeleton-line meal-skeleton-vjt-pill" />}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
         <div className="meal-top-cards">

@@ -1,3 +1,5 @@
+import { normalizeMealLookupKey } from "../normalize";
+
 // Exact, reviewed aliases for commentary. Display names and dietary labels stay with presentation.ts.
 export const foods = {
   lahmacun: ["Lahmacun"],
@@ -74,8 +76,7 @@ export const foods = {
 export type FoodId = keyof typeof foods;
 
 export function normalizeFoodName(name: string): string {
-  return name.normalize("NFC").trim().replace(/\s+/gu, " ")
-    .replace(/\s*\.\s*/gu, ".").toLocaleLowerCase("tr-TR");
+  return normalizeMealLookupKey(name);
 }
 
 const aliases = new Map<string, Set<FoodId>>();

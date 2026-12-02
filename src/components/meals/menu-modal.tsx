@@ -1,14 +1,17 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { ChevronRight, Image as ImageIcon } from "lucide-react";
 import Modal from "@/components/modal.js";
+import { collectMenuDishNames, useMealImages } from "@/data/use-meal-images";
 import { useMealMenu, useMealWeek, type MealDemoLoader } from "@/data/use-meal-menu";
 import { TIME_ZONE, weekStart } from "@/domain/rules/calendar";
 import { getMealDateRange } from "@/lib/meals/dates";
-import { presentMeal, type MealSide } from "@/lib/meals/presentation";
+import type { ResolvedMealImage } from "@/lib/meals/images";
+import { presentMeal, type MealPresentation, type MealSide } from "@/lib/meals/presentation";
 import { ui } from "@/lib/ui-text.js";
 import { MealDatePicker } from "./date-picker";
+import { DishPreviewPopover } from "./dish-preview-popover";
 import { preserveMealHeight } from "./menu-height";
 import { MealMenuSkeleton } from "./menu-skeleton";
 import "./menu.css";
@@ -44,17 +47,225 @@ function hasSingleDishName(name: string) {
   return !/\(\s*SEÇ\.?\s*\)|\s+-\s*|\s*-\s+/iu.test(name);
 }
 
-function MealSideCard({ side, label = side.label, showItems = false }: { side: MealSide; label?: string; showItems?: boolean }) {
-  const items = showItems ? side.items : [side.name];
+interface PreviewTarget {
+  dish: string;
+  anchor: HTMLElement;
+  preferredSide: "top" | "bottom";
+}
+
+export interface MealTrayViewProps {
+  meal: MealPresentation;
+  getImage: (dishName: string) => ResolvedMealImage | null;
+  activeDish: string | null;
+  pinnedDish: string | null;
+  onDishClick?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => void;
+  onDishPointerEnter?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom", pointerType: string) => void;
+  onDishPointerLeave?: (pointerType: string) => void;
+  onDishFocus?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => void;
+  onDishBlur?: (event: ReactFocusEvent<HTMLElement>) => void;
+  onImageError?: (src: string) => void;
+}
+
+function DishLabelWithIcon({ name }: { name: string }) {
+  const trimmed = name.trim();
+  const splitAt = trimmed.lastIndexOf(" ");
+  const icon = <ImageIcon size={12} strokeWidth={1.75} className="meal-dish-cam-icon" aria-hidden="true" />;
+  if (splitAt <= 0) {
+    return <span className="meal-dish-tail">{trimmed}{icon}</span>;
+  }
+  const head = trimmed.slice(0, splitAt + 1);
+  const tail = trimmed.slice(splitAt + 1);
   return (
-    <section className={`meal-side-card${showItems ? " meal-side-card--finish" : ""}${side.kind === "dessert" ? " meal-side-card--dessert" : ""}`} aria-label={label}>
+    <>
+      {head}
+      <span className="meal-dish-tail">{tail}{icon}</span>
+    </>
+  );
+}
+
+function DishTrigger({
+  name,
+  preferredSide,
+  viewProps,
+}: {
+  name: string;
+  preferredSide: "top" | "bottom";
+  viewProps: Omit<MealTrayViewProps, "meal">;
+}) {
+  const image = viewProps.getImage(name);
+  if (!image) {
+    return <span className="meal-dish-plain">{name}</span>;
+  }
+  const isActive = viewProps.activeDish === name;
+  const isPinned = viewProps.pinnedDish === name;
+  return (
+    <button
+      type="button"
+      className={`meal-dish-trigger${isActive ? " is-preview-active" : ""}`}
+      data-dish-preview={name}
+      aria-pressed={isPinned}
+      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, preferredSide)}
+      onPointerEnter={(event) => viewProps.onDishPointerEnter?.(name, event.currentTarget, preferredSide, event.pointerType)}
+      onPointerLeave={(event) => viewProps.onDishPointerLeave?.(event.pointerType)}
+      onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, preferredSide)}
+      onBlur={(event) => viewProps.onDishBlur?.(event)}
+    >
+      <DishLabelWithIcon name={name} />
+    </button>
+  );
+}
+
+function MainFocusCard({
+  name,
+  isVegetarian = false,
+  viewProps,
+}: {
+  name: string;
+  isVegetarian?: boolean;
+  viewProps: Omit<MealTrayViewProps, "meal">;
+}) {
+  const image = viewProps.getImage(name);
+  const isActive = viewProps.activeDish === name;
+  const isPinned = viewProps.pinnedDish === name;
+  const copy = (
+    <span className="meal-main-focus-copy">
+      <span className="meal-main-focus-name">{name}</span>
+      {isVegetarian && <span className="meal-vjt-badge">{ui.mealLabels.vegetarian}</span>}
+    </span>
+  );
+
+  if (!image) {
+    return (
+      <div className={`meal-main-focus-card meal-main-focus-card--plain${isVegetarian ? " meal-main-focus-card--vjt" : ""}`}>
+        {copy}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`meal-main-focus-card${isVegetarian ? " meal-main-focus-card--vjt" : ""}${isActive ? " is-preview-active" : ""}`}
+      data-dish-preview={name}
+      aria-pressed={isPinned}
+      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, "bottom")}
+      onPointerEnter={(event) => viewProps.onDishPointerEnter?.(name, event.currentTarget, "bottom", event.pointerType)}
+      onPointerLeave={(event) => viewProps.onDishPointerLeave?.(event.pointerType)}
+      onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, "bottom")}
+      onBlur={(event) => viewProps.onDishBlur?.(event)}
+    >
+      <img
+        className="meal-main-focus-thumb"
+        src={image.src}
+        width={68}
+        height={51}
+        alt=""
+        decoding="async"
+        onError={() => viewProps.onImageError?.(image.src)}
+      />
+      {copy}
+    </button>
+  );
+}
+
+function MealSideCard({
+  side,
+  label = side.label,
+  showItems = false,
+  preferredSide,
+  viewProps,
+}: {
+  side: MealSide;
+  label?: string;
+  showItems?: boolean;
+  preferredSide: "top" | "bottom";
+  viewProps: Omit<MealTrayViewProps, "meal">;
+}) {
+  return (
+    <section
+      className={`meal-side-card${showItems ? " meal-side-card--finish" : ""}${side.kind === "dessert" ? " meal-side-card--dessert" : ""}`}
+      aria-label={label}
+    >
       <div className="meal-side-card-heading">
         <span className="meal-side-label">{label}</span>
         {!showItems && side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
       </div>
       <ul className={showItems ? "meal-side-card-items" : "meal-side-card-featured"}>
-        {items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+        {showItems ? (
+          side.items.map((item, index) => (
+            <li key={`${item}-${index}`}>
+              <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
+            </li>
+          ))
+        ) : (
+          <li>
+            {side.items.map((item, index) => (
+              <Fragment key={`${item}-${index}`}>
+                {index > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
+                <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
+              </Fragment>
+            ))}
+          </li>
+        )}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Pure presentation of a day's meal tray using the A1 hero-mains + inline side-trigger hierarchy.
+ */
+export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
+  if (meal.kind === "source") {
+    return (
+      <section className="meal-source-menu" aria-label={ui.mealLabels.list}>
+        {meal.dishes.map((dish, index) => (
+          <div className="meal-source-row" key={index}>
+            {hasSingleDishName(dish.name)
+              ? <DishTrigger name={dish.name} preferredSide="bottom" viewProps={viewProps} />
+              : <span>{dish.name}</span>}
+            {dish.calorie !== null && hasSingleDishName(dish.name) && (
+              <span className="meal-calorie">{dish.calorie} {ui.units.calorie}</span>
+            )}
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  const soup = meal.sides.find((side) => side.kind === "soup");
+  const accompaniment = meal.sides.find((side) => side.kind === "accompaniment");
+  const finishKinds = ["extras", "salad", "dessert"] as const;
+  const finishSides = finishKinds.flatMap((kind) => meal.sides.filter((side) => side.kind === kind));
+  const singleMainGrid = meal.mains.length <= 1;
+
+  return (
+    <section className="meal-tray" aria-label={ui.mealLabels.menu}>
+      <section className="meal-main-group" aria-label={ui.mealLabels.mains}>
+        <div className="meal-main-header">
+          <div className="meal-main-heading-copy">
+            <span className="meal-main-label">{ui.mealLabels.main}</span>
+          </div>
+          {meal.mainCalorie !== null && <span className="meal-calorie">{meal.mainCalorie} {ui.units.calorie}</span>}
+        </div>
+        <div className={`meal-main-focus-grid${singleMainGrid ? " meal-main-focus-grid--single" : ""}`}>
+          {meal.mains.map((name, index) => (
+            <MainFocusCard key={`${name}-${index}`} name={name} viewProps={viewProps} />
+          ))}
+          {meal.vegetarian && (
+            <MainFocusCard name={meal.vegetarian.name} isVegetarian viewProps={viewProps} />
+          )}
+        </div>
+      </section>
+      <div className={`meal-top-cards${soup && accompaniment ? "" : " meal-top-cards--single"}`}>
+        {soup && <MealSideCard side={soup} preferredSide="bottom" viewProps={viewProps} />}
+        {accompaniment && <MealSideCard side={accompaniment} label={ui.mealLabels.alongside} preferredSide="bottom" viewProps={viewProps} />}
+      </div>
+      <div className="meal-finishes">
+        {finishSides.map((side) => (
+          <MealSideCard side={side} showItems preferredSide="top" viewProps={viewProps} key={side.kind} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -73,21 +284,150 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
   const { state: weekState, retry: retryWeek } = useMealWeek(selectedWeek, viewMode === "weekly", onSessionExpired, loader?.loadWeek);
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+
+  const [pinnedPreview, setPinnedPreview] = useState<PreviewTarget | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<PreviewTarget | null>(null);
+  const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerInPopoverRef = useRef(false);
+  const pinnedRef = useRef<PreviewTarget | null>(null);
+  pinnedRef.current = pinnedPreview;
+
   useLayoutEffect(() => {
     if (viewportRef.current && contentRef.current) {
       return preserveMealHeight(viewportRef.current, contentRef.current);
     }
   }, [viewMode]);
+
+  const clearHoverTimers = useCallback(() => {
+    if (hoverOpenTimerRef.current !== null) {
+      clearTimeout(hoverOpenTimerRef.current);
+      hoverOpenTimerRef.current = null;
+    }
+    if (hoverCloseTimerRef.current !== null) {
+      clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const closePreview = useCallback(() => {
+    clearHoverTimers();
+    pointerInPopoverRef.current = false;
+    setPinnedPreview(null);
+    setHoverPreview(null);
+  }, [clearHoverTimers]);
+
+  useEffect(() => () => clearHoverTimers(), [clearHoverTimers]);
+
+  useEffect(() => {
+    closePreview();
+  }, [selectedDate, viewMode, closePreview]);
+
   const meal = state.kind === "loaded" && state.menu ? presentMeal(state.menu) : null;
   const pofiCommentary = state.kind === "loaded" ? state.commentary : null;
-  const soup = meal?.kind === "structured" ? meal.sides.find((side) => side.kind === "soup") : undefined;
-  const accompaniment = meal?.kind === "structured" ? meal.sides.find((side) => side.kind === "accompaniment") : undefined;
-  const finishKinds = ["extras", "salad", "dessert"] as const;
-  const finishSides = meal?.kind === "structured"
-    ? finishKinds.flatMap((kind) => meal.sides.filter((side) => side.kind === kind))
-    : [];
+  const dishNames = collectMenuDishNames(meal);
+  const { getImage, markBroken } = useMealImages(dishNames, { allowWebFallback: !loader });
+
+  const candidatePreview = pinnedPreview ?? hoverPreview;
+  const activePreviewImage = candidatePreview ? getImage(candidatePreview.dish) : null;
+  const activePreview = candidatePreview && activePreviewImage && candidatePreview.anchor.isConnected
+    ? { ...candidatePreview, image: activePreviewImage }
+    : null;
+
+  useEffect(() => {
+    if (!activePreview) return;
+    const anchor = activePreview.anchor;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closePreview();
+      if (anchor.isConnected) anchor.focus({ preventScroll: true });
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".meal-dish-popover") || target.closest("[data-dish-preview]")) return;
+      closePreview();
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, [activePreview, closePreview]);
+
+  const handleDishClick = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => {
+    clearHoverTimers();
+    pointerInPopoverRef.current = false;
+    setHoverPreview(null);
+    setPinnedPreview((current) =>
+      current?.dish === dish && current.anchor === anchor
+        ? null
+        : { dish, anchor, preferredSide },
+    );
+  }, [clearHoverTimers]);
+
+  const handleDishPointerEnter = useCallback((
+    dish: string,
+    anchor: HTMLElement,
+    preferredSide: "top" | "bottom",
+    pointerType: string,
+  ) => {
+    if (pointerType !== "mouse") return;
+    const currentPin = pinnedRef.current;
+    if (currentPin && (currentPin.dish !== dish || currentPin.anchor !== anchor)) return;
+    clearHoverTimers();
+    hoverOpenTimerRef.current = setTimeout(() => {
+      setHoverPreview({ dish, anchor, preferredSide });
+    }, 160);
+  }, [clearHoverTimers]);
+
+  const handleDishPointerLeave = useCallback((pointerType: string) => {
+    if (pointerType !== "mouse") return;
+    clearHoverTimers();
+    hoverCloseTimerRef.current = setTimeout(() => {
+      if (!pointerInPopoverRef.current) setHoverPreview(null);
+    }, 140);
+  }, [clearHoverTimers]);
+
+  const handleDishFocus = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => {
+    try {
+      if (!anchor.matches(":focus-visible")) return;
+    } catch {
+      return;
+    }
+    clearHoverTimers();
+    setHoverPreview({ dish, anchor, preferredSide });
+  }, [clearHoverTimers]);
+
+  const handleDishBlur = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    const related = event.relatedTarget;
+    if (related instanceof Element && related.closest(".meal-dish-popover")) return;
+    if (!pinnedRef.current) setHoverPreview(null);
+  }, []);
+
+  const handlePopoverPointerEnter = useCallback(() => {
+    pointerInPopoverRef.current = true;
+    clearHoverTimers();
+  }, [clearHoverTimers]);
+
+  const handlePopoverPointerLeave = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    pointerInPopoverRef.current = false;
+    if (event.pointerType !== "mouse" || pinnedRef.current) return;
+    clearHoverTimers();
+    hoverCloseTimerRef.current = setTimeout(() => {
+      if (!pointerInPopoverRef.current) setHoverPreview(null);
+    }, 140);
+  }, [clearHoverTimers]);
+
   const busy = viewMode === "weekly" ? weekState.kind === "loading" : state.kind === "loading";
   const allWeekDaysEmpty = weekState.kind === "loaded" && weekState.days.every(day => !day.menu && !day.unavailable);
+
   return (
     <Modal title={ui.meals.title} description={
       <MealDatePicker
@@ -184,61 +524,53 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
             </div>
           ) : (
             <>
-          <div className="meal-menu-column">
-            {state.kind === "loading" ? (
-              <MealMenuSkeleton />
-            ) : state.kind === "error" ? (
-              <div className="meal-request-error" role="alert">
-                <p>{ui.meals.unavailable}</p>
-                <button type="button" className="text-button" onClick={retry}>{ui.meals.retry}</button>
-              </div>
-            ) : meal?.kind === "structured" ? (
-              <section className="meal-tray" aria-label={ui.mealLabels.menu}>
-                <section className="meal-main-group" aria-label={ui.mealLabels.mains}>
-                  <div className="meal-main-header">
-                    <div className="meal-main-heading-copy">
-                      <span className="meal-main-label">{ui.mealLabels.main}</span>
-                    </div>
-                    {meal.mainCalorie !== null && <span className="meal-calorie">{meal.mainCalorie} {ui.units.calorie}</span>}
+              <div className="meal-menu-column">
+                {state.kind === "loading" ? (
+                  <MealMenuSkeleton />
+                ) : state.kind === "error" ? (
+                  <div className="meal-request-error" role="alert">
+                    <p>{ui.meals.unavailable}</p>
+                    <button type="button" className="text-button" onClick={retry}>{ui.meals.retry}</button>
                   </div>
-                  <ul className="meal-main-options">
-                    {meal.mains.map((name, index) => <li className="meal-main-option-row" key={`${name}-${index}`}>
-                      <span className="meal-main-choice-line"><span className="meal-main-choice">{name}</span></span>
-                    </li>)}
-                    {meal.vegetarian && <li className="meal-main-option-row" key="vegetarian-choice">
-                      <span className="meal-main-choice-line">
-                        <span className="meal-main-choice">{meal.vegetarian.name}</span>
-                        <span className="meal-main-choice-meta">{ui.mealLabels.vegetarian}</span>
-                      </span>
-                    </li>}
-                  </ul>
-                </section>
-                <div className={`meal-top-cards${soup && accompaniment ? "" : " meal-top-cards--single"}`}>
-                  {soup && <MealSideCard side={soup} />}
-                  {accompaniment && <MealSideCard side={accompaniment} label={ui.mealLabels.alongside} />}
-                </div>
-                <div className="meal-finishes">
-                  {finishSides.map((side) => <MealSideCard side={side} showItems key={side.kind} />)}
-                </div>
-              </section>
-            ) : meal?.kind === "source" && meal.dishes.length > 0 ? (
-              <section className="meal-source-menu" aria-label={ui.mealLabels.list}>
-                {meal.dishes.map((dish, index) => <div className="meal-source-row" key={index}>
-                  <span>{dish.name}</span>{dish.calorie !== null && hasSingleDishName(dish.name) && <span className="meal-calorie">{dish.calorie} {ui.units.calorie}</span>}
-                </div>)}
-              </section>
-            ) : (
-              <p className="meal-empty" role="status">{ui.meals.empty}</p>
-            )}
-          </div>
-          {pofiCommentary && <aside className="meal-pofi-note" aria-label={ui.mealLabels.pofiNote}>
-            <img className="meal-pofi" src="/pofi/pofi-meal.webp" width={40} height={40} alt={ui.mealLabels.pofiAlt} />
-            <p>{pofiCommentary}</p>
-          </aside>}
+                ) : meal && (meal.kind === "structured" || meal.dishes.length > 0) ? (
+                  <MealTrayView
+                    meal={meal}
+                    getImage={getImage}
+                    activeDish={activePreview?.dish ?? null}
+                    pinnedDish={pinnedPreview?.dish ?? null}
+                    onDishClick={handleDishClick}
+                    onDishPointerEnter={handleDishPointerEnter}
+                    onDishPointerLeave={handleDishPointerLeave}
+                    onDishFocus={handleDishFocus}
+                    onDishBlur={handleDishBlur}
+                    onImageError={markBroken}
+                  />
+                ) : (
+                  <p className="meal-empty" role="status">{ui.meals.empty}</p>
+                )}
+              </div>
+              {pofiCommentary && (
+                <aside className="meal-pofi-note" aria-label={ui.mealLabels.pofiNote}>
+                  <img className="meal-pofi" src="/pofi/pofi-meal.webp" width={40} height={40} alt={ui.mealLabels.pofiAlt} />
+                  <p>{pofiCommentary}</p>
+                </aside>
+              )}
             </>
           )}
         </div>
       </div>
+      {activePreview && (
+        <DishPreviewPopover
+          dishName={activePreview.dish}
+          image={activePreview.image}
+          anchor={activePreview.anchor}
+          preferredSide={activePreview.preferredSide}
+          onClose={closePreview}
+          onPointerEnter={handlePopoverPointerEnter}
+          onPointerLeave={handlePopoverPointerLeave}
+          onImageError={markBroken}
+        />
+      )}
     </Modal>
   );
 }

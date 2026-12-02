@@ -1,0 +1,256 @@
+import { findLocalMealImage, type ResolvedMealImage } from "@/lib/meals/images";
+import { planWikipediaLookup } from "@/lib/meals/normalize";
+
+const USER_AGENT = "Pofis/1.4 (meal-image-fallback; +https://github.com/mert/pofis)";
+const TR_WIKI_API = "https://tr.wikipedia.org/w/api.php";
+const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+
+const HIT_TTL_MS = 24 * 60 * 60 * 1000;
+const MISS_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 500;
+const FETCH_TIMEOUT_MS = 4000;
+
+const NON_PHOTO_FILE_PATTERN = /\.(?:svg|ogg|ogv|webm|pdf)$/iu;
+const NON_FOOD_IMAGE_NAME_PATTERN =
+  /(?:^|_)(?:flag_of|map|locator|commons-logo|symbol|ambox|question_book|edit-clear|wiki|coat_of_arms|diagram|chart|logo)(?:_|\.|$)/iu;
+const LIST_OR_REGIONAL_TITLE_PATTERN = /(?:listesi|mutfağı|yemekleri|çorbalar)$/iu;
+const OVERLY_GENERIC_TITLES = new Set(["çorba", "salata", "sos", "sebze", "yemek", "tatlı"]);
+const CULINARY_CONTEXT_PATTERN =
+  /yemek|mutfak|çorba|salata|tatlı|meze|kebap|köfte|pilav|makarna|börek|pide|hamur|sebze|meyve|baklagil|(?<![\p{L}\p{N}])et(?![\p{L}\p{N}])|kuzu|dana|tavuk|balık|sütlü|şerbet|zeytinyağ|turşu|kızartma|haşlama|fırın|pişir|kahvaltı|aperatif|garnitür|(?<![\p{L}\p{N}])sos(?![\p{L}\p{N}])|içecek|bitki|baharat|tarif|gıda|yiyecek|besin|pirinç|bulgur|fasulye|nohut|mercimek|patlıcan|kabak|ıspanak|brokoli|enginar|kereviz|karnabahar|lahana|marul|havuç|roka|domates|salatalık|biber|mantar|muhallebi|helva|keşkül|sütlaç|tiramisu|pasta|dondurma|kuskus|mantı|sarma|dolma|musakka|oturtma|borani|tarator|cacık|haydari|yoğurt|humus|babagannuş|şakşuka|mücver|ezme|piyaz|kısır|trileçe|revani|profiterol|supangle|limon|şekerpare|kemalpaşa|ekmek|lavaş|tantuni|döner|lahmacun|rosto|kavurma|sote|tirit|keşkek|aşure|ciğer|semizotu|börülce|pırasa|bezelye|patates|sığır|zeytin|mısır/iu;
+const NON_FOOD_ARTICLE_PATTERN =
+  /futbolcu|oyuncu|şarkıcı|müzisyen|albüm|stüdyo albümü|film|dizi|ilçesi|belediyesi|siyasetçi|milletvekili|yazar|tarihçi|padişah|imparator|krallık|gezegen|takımyıldız|kimyasal|element|mitoloji|roman|tiyatro|rotifer/iu;
+const FREE_LICENSE_PATTERN =
+  /^(?:CC0|CC-Zero|Public domain|PD[- ]|CC BY(?:-SA)?(?:\s*\d|\b)|Attribution|GFDL)/iu;
+
+type MealFetch = (url: URL, init: RequestInit) => Promise<Response>;
+
+interface WikiPageResult {
+  title: string;
+  missing?: boolean;
+  pageprops?: Record<string, unknown>;
+  thumbnail?: { source: string };
+  pageimage?: string;
+  extract?: string;
+}
+
+interface WikiQueryResponse {
+  query?: {
+    normalized?: Array<{ from: string; to: string }>;
+    redirects?: Array<{ from: string; to: string }>;
+    pages?: WikiPageResult[];
+  };
+}
+
+interface CommonsResponse {
+  query?: {
+    normalized?: Array<{ from: string; to: string }>;
+    pages?: Array<{
+      title: string;
+      missing?: boolean;
+      imageinfo?: Array<{
+        thumburl?: string;
+        descriptionurl?: string;
+        extmetadata?: Record<string, { value?: string }>;
+      }>;
+    }>;
+  };
+}
+
+function stripHtml(value: string | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/&nbsp;/gu, " ")
+    .replace(/&amp;/gu, "&")
+    .replace(/&quot;/gu, '"')
+    .replace(/&#39;/gu, "'")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return cleaned || null;
+}
+
+function isValidWikiPage(page: WikiPageResult | undefined, itemKey: string): page is WikiPageResult {
+  if (!page || page.missing) return false;
+  if (page.pageprops && "disambiguation" in page.pageprops) return false;
+  if (!page.thumbnail?.source || !page.pageimage) return false;
+  if (NON_PHOTO_FILE_PATTERN.test(page.pageimage) || NON_FOOD_IMAGE_NAME_PATTERN.test(page.pageimage)) {
+    return false;
+  }
+  const normalizedTitle = page.title.toLocaleLowerCase("tr-TR");
+  if (OVERLY_GENERIC_TITLES.has(normalizedTitle) && !OVERLY_GENERIC_TITLES.has(itemKey)) return false;
+  if (LIST_OR_REGIONAL_TITLE_PATTERN.test(normalizedTitle)) return false;
+  const context = `${page.title} ${page.extract ?? ""}`;
+  if (NON_FOOD_ARTICLE_PATTERN.test(context) && !CULINARY_CONTEXT_PATTERN.test(context)) return false;
+  return CULINARY_CONTEXT_PATTERN.test(context);
+}
+
+function resolveRedirectedPage(data: WikiQueryResponse, titles: string[], itemKey: string): WikiPageResult | null {
+  const normalized = new Map((data.query?.normalized ?? []).map((e) => [e.from, e.to]));
+  const redirects = new Map((data.query?.redirects ?? []).map((e) => [e.from, e.to]));
+  const pages = new Map((data.query?.pages ?? []).map((p) => [p.title, p]));
+
+  for (const rawTitle of titles) {
+    let resolved = normalized.get(rawTitle) ?? rawTitle;
+    const seen = new Set<string>();
+    while (redirects.has(resolved) && !seen.has(resolved)) {
+      seen.add(resolved);
+      resolved = redirects.get(resolved)!;
+    }
+    const page = pages.get(resolved);
+    if (isValidWikiPage(page, itemKey)) return page;
+  }
+  return null;
+}
+
+/**
+ * Creates a local-first meal image resolver that checks the bundled WebP
+ * catalog first and only queries Turkish Wikipedia / Wikimedia Commons for
+ * unknown dishes, keeping an in-memory bounded TTL cache.
+ */
+export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () => number = Date.now) {
+  const cache = new Map<string, { expiresAt: number; image: ResolvedMealImage | null }>();
+  const inFlight = new Map<string, Promise<ResolvedMealImage | null>>();
+
+  function setCache(key: string, image: ResolvedMealImage | null, now: number) {
+    for (const [k, entry] of cache) {
+      if (entry.expiresAt <= now) cache.delete(k);
+    }
+    if (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(key, {
+      expiresAt: now + (image ? HIT_TTL_MS : MISS_TTL_MS),
+      image,
+    });
+  }
+
+  async function lookupOnWeb(titles: string[], itemKey: string): Promise<{
+    cacheable: boolean;
+    image: ResolvedMealImage | null;
+  }> {
+    if (titles.length === 0) return { cacheable: true, image: null };
+
+    const wikiUrl = new URL(TR_WIKI_API);
+    wikiUrl.searchParams.set("action", "query");
+    wikiUrl.searchParams.set("format", "json");
+    wikiUrl.searchParams.set("formatversion", "2");
+    wikiUrl.searchParams.set("redirects", "1");
+    wikiUrl.searchParams.set("titles", titles.slice(0, 20).join("|"));
+    wikiUrl.searchParams.set("prop", "pageimages|extracts|pageprops");
+    wikiUrl.searchParams.set("piprop", "thumbnail|name");
+    wikiUrl.searchParams.set("pithumbsize", "330");
+    wikiUrl.searchParams.set("exintro", "1");
+    wikiUrl.searchParams.set("explaintext", "1");
+    wikiUrl.searchParams.set("exsentences", "2");
+
+    let wikiResponse: Response;
+    try {
+      wikiResponse = await fetchImpl(wikiUrl, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+    } catch {
+      return { cacheable: false, image: null };
+    }
+    if (!wikiResponse.ok) return { cacheable: false, image: null };
+
+    let wikiData: WikiQueryResponse;
+    try {
+      wikiData = (await wikiResponse.json()) as WikiQueryResponse;
+    } catch {
+      return { cacheable: false, image: null };
+    }
+
+    const page = resolveRedirectedPage(wikiData, titles, itemKey);
+    if (!page || !page.pageimage) return { cacheable: true, image: null };
+
+    const fileTitle = `File:${page.pageimage}`;
+    const commonsUrl = new URL(COMMONS_API);
+    commonsUrl.searchParams.set("action", "query");
+    commonsUrl.searchParams.set("format", "json");
+    commonsUrl.searchParams.set("formatversion", "2");
+    commonsUrl.searchParams.set("titles", fileTitle);
+    commonsUrl.searchParams.set("prop", "imageinfo");
+    commonsUrl.searchParams.set("iiprop", "url|extmetadata");
+    commonsUrl.searchParams.set("iiurlwidth", "330");
+
+    let commonsResponse: Response;
+    try {
+      commonsResponse = await fetchImpl(commonsUrl, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+    } catch {
+      return { cacheable: false, image: null };
+    }
+    if (!commonsResponse.ok) return { cacheable: false, image: null };
+
+    let commonsData: CommonsResponse;
+    try {
+      commonsData = (await commonsResponse.json()) as CommonsResponse;
+    } catch {
+      return { cacheable: false, image: null };
+    }
+
+    const commonsPage = commonsData.query?.pages?.[0];
+    const info = commonsPage?.imageinfo?.[0];
+    if (!commonsPage || commonsPage.missing || !info) {
+      return { cacheable: true, image: null };
+    }
+
+    const meta = info.extmetadata ?? {};
+    const license = stripHtml(meta.LicenseShortName?.value);
+    const isFree = Boolean(
+      license &&
+        FREE_LICENSE_PATTERN.test(license) &&
+        !/non-commercial|no-derivatives|fair use/iu.test(license),
+    );
+    const src = info.thumburl ?? page.thumbnail?.source ?? null;
+    if (!isFree || !license || !src) return { cacheable: true, image: null };
+
+    return {
+      cacheable: true,
+      image: {
+        source: "web",
+        src,
+        wikiTitle: page.title,
+        license,
+        licenseUrl: meta.LicenseUrl?.value?.trim() || null,
+        artist: stripHtml(meta.Artist?.value),
+        attributionUrl:
+          info.descriptionurl ??
+          `https://tr.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /gu, "_"))}`,
+      },
+    };
+  }
+
+  return async function resolveMealImage(dishName: string): Promise<ResolvedMealImage | null> {
+    const local = findLocalMealImage(dishName);
+    if (local) return local;
+
+    const plan = planWikipediaLookup(dishName);
+    if (!plan.key || plan.skipReason === "generic") return null;
+
+    const now = clock();
+    const cached = cache.get(plan.key);
+    if (cached && cached.expiresAt > now) return cached.image;
+    if (cached) cache.delete(plan.key);
+
+    const pending = inFlight.get(plan.key);
+    if (pending) return pending;
+
+    const task = (async () => {
+      const outcome = await lookupOnWeb(plan.exactTitles, plan.key);
+      if (outcome.cacheable) {
+        setCache(plan.key, outcome.image, clock());
+      }
+      return outcome.image;
+    })().finally(() => inFlight.delete(plan.key));
+
+    inFlight.set(plan.key, task);
+    return task;
+  };
+}
+
+export const resolveMealImage = createMealImageResolver();

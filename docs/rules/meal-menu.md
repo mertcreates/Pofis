@@ -24,6 +24,7 @@ Gün geçişlerinde yükleme görünümü, menü bölümleri ve Pofi notunun yer
 | Sofra sahneleri | [scenes.ts](../../src/lib/meals/commentary/scenes.ts) |
 | Tek güncel havuz | [catalogue.ts](../../src/lib/meals/commentary/catalogue.ts) |
 | Yemek adı eşdeğerlikleri | [foods.ts](../../src/lib/meals/commentary/foods.ts) |
+| Arama normalizasyonu ve Wikipedia aday planı | [normalize.ts](../../src/lib/meals/normalize.ts) |
 | Menüye uygun senaryolar ve rol koşulları | [matching.ts](../../src/lib/meals/commentary/matching.ts) |
 | Hesap/tarih bazlı seçim ve not kimliği | [commentary.ts](../../src/lib/meals/commentary.ts) |
 
@@ -69,3 +70,12 @@ bun run typecheck
 20 Eylül–20 Ekim 2026 arasındaki [31 günlük kaynak kaydı](../../src/lib/meals/history-sample.json), Pofi metin çalışmaları ve yemek API testi için korunur.
 
 Pofi içerik çalışmaları için 20 Nisan–20 Ekim 2026 aralığındaki [altı aylık arşiv](../../data/meals/history.json), 184 gün ve 186 kayıt içerir. [Toplama durumu](../../data/meals/collection.json) kaynak, tarih aralığı ve gün bazında sonucu korur. Aynı günün farklı kayıtları birlikte saklanır. [Sıklık listesi](../../data/meals/frequencies.json) her öğenin bulunduğu farklı gün sayısına göre çoktan aza sıralıdır. Bu arşiv uygulamanın çalışma zamanı verisine dahil değildir. [Toplama](../../scripts/collect-meal-history.ts) ve [özetleme](../../scripts/summarize-meal-history.ts) betikleri araştırma verisini üretir.
+
+[Normalizasyon sahibi](../../src/lib/meals/normalize.ts) ekrandaki kaynak metni değiştirmeden yemekhane kısaltmalarını ve gözlenen yazım hatalarını ortak arama anahtarında birleştirir.
+
+## Yemek görselleri (yerel katalog ve web yedeklemesi)
+
+- **Yerel katalog (`public/meals/`):** [Yerel görsel sahibi](../../src/lib/meals/images.ts) (`findLocalMealImage`), normalize edilmiş yemek adını [görsel kataloğuyla](../../src/lib/meals/image-catalog.json) eşleştirip ağ isteği yapmadan `/meals/<assetId>.webp` yolunu döndürür. Özgür lisanslı dosyaların yazar ve lisans atıfları [atıf listesinde](../../public/meals/CREDITS.md) saklanır.
+- **Yalnız eksikler için web yedeklemesi:** [Sunucu görsel çözücüsü](../../src/server/meal-images.ts) (`resolveMealImage`) önce yerel kataloğu dener, genel kalemleri (`İçecek`, `Meyve`, `Tatlı`, `Karışık Yeşillik`) atlar ve yalnızca yerelde bulunmayan yeni/nadir yemekler için 4 sn zaman aşımıyla `tr.wikipedia.org` ile Wikimedia Commons'tan özgür lisanslı görsel arar. Sonuçları bellek içi sınırlı TTL önbelleğinde (24 saat isabet / 6 saat boş sonuç, en fazla 500 kayıt) tutar ve ağ hatası veya lisans uyumsuzluğunda sessizce `null` döner. [Görsel rotası](../../src/app/api/meals/image/route.ts) (`GET /api/meals/image?name=...`) oturum doğrulamasıyla `{ image }` döndürür.
+- **Modalda sunum (A1 · Odak + Çapalı Önizleme):** [Modal](../../src/components/meals/menu-modal.tsx), ana yemekleri ve vejetaryen seçeneği `68×51` küçük görselli odak kartları olarak gösterir; çorba, yanında ve alt seçenekler ise sakin tipografik düzeni koruyarak görseli bulunan kalemlerde son sözcükle bitişik kamera simgesi sunar. Bir öğeye üzerine gelindiğinde (`160 ms`), tıklandığında veya klavyeyle odaklanıldığında [önizleme kartı](../../src/components/meals/dish-preview-popover.tsx) diyalogun üst katmanında (`popover="manual"`) içerik yüksekliğini değiştirmeden tetikleyicinin hemen bitişiğinde açılır; `Escape` yalnızca bu kartı kapatıp odağı tetikleyiciye döndürür. Genel veya eşleşmeyen kalemler sade metin kalır. [İstemci görsel kancası](../../src/data/use-meal-images.ts) yerel kataloğu önceler, oturumsuz/demo modunda web yedeğine istek atmaz ve bozuk görselleri sessizce düşürür.
+- **Katalog üretimi:** [Görsel aracı](../../scripts/meal-images.ts) (`probe`, `download`, `sheets`, `publish`) Wikimedia Commons, `tr.wikipedia.org` ve `en.wikipedia.org` adaylarını [araştırma kataloğuna](../../data/meals/wiki-catalog.json) çıkarır, `work/meal-images/` altına indirir, iletişim tablolarıyla görsel doğrulamaya hazırlar ve tekilleştirilmiş `280×210` WebP dosyalarını `public/meals/` altına üretir.

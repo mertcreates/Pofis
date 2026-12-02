@@ -465,7 +465,8 @@ export const ui = {
     pofiAlt: "Pofi, yemek masasında",
     date: "Menü tarihi",
     weekdays: "Haftanın günleri",
-    chooseDate: "Menü tarihi seç"
+    chooseDate: "Menü tarihi seç",
+    photoPreview: name => `${name} fotoğraf önizlemesi`
   },
   connectionFields: {
     username: "Kullanıcı Adı",
