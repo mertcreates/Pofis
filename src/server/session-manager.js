@@ -55,11 +55,13 @@ export function createSessionManager({
     const state = { cancelled: false, promise: null };
     state.promise = (async () => {
       const record = await storage.read(id);
-      if (
-        state.cancelled || !record || !isAccountKey(record.self?.accountKey)
-      ) return null;
+      if (state.cancelled || !record) return null;
+      if (!isAccountKey(record.self?.accountKey)) {
+        await storage.remove(id).catch(() => {});
+        return null;
+      }
       if (record.expiresAt <= clock()) {
-        await storage.remove(id);
+        await storage.remove(id).catch(() => {});
         return null;
       }
       const client = createClient();
@@ -67,6 +69,7 @@ export function createSessionManager({
         client.jar = CookieJar.deserializeSync(record.jar);
       } catch {
         console.error(ui.serverDiagnostics.invalidPdksCookieJarReauthenticationRequired);
+        await storage.remove(id).catch(() => {});
         return null;
       }
       client.self = record.self;
@@ -222,7 +225,7 @@ export function createSessionManager({
     if (clock() >= nextDiskCleanup) {
       nextDiskCleanup = clock() + SESSION_POLICY.diskCleanupMs;
       try {
-        await storage.pruneExpired?.(clock());
+        await storage.pruneExpired?.(clock(), sessions);
       } catch (error) {
         console.error(
           ui.serverDiagnostics.pdksSessionDiskCleanupFailed,

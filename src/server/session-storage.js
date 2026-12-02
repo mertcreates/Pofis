@@ -44,33 +44,40 @@ export function createSessionStorage(directory) {
         throw error;
       }));
   }
+  async function readRawRecord(id) {
+    let text;
+    try {
+      text = await readFile(sessionFile(id), "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") return { status: "missing" };
+      throw error;
+    }
+    try {
+      const record = JSON.parse(text);
+      if (
+        record.version !== 1 ||
+        !Number.isFinite(record.expiresAt) ||
+        !record.jar ||
+        !record.self
+      )
+        throw new Error(ui.internalErrors.invalidSessionRecord);
+      return { status: "ok", record };
+    } catch {
+      return { status: "corrupt" };
+    }
+  }
   return {
     async read(id) {
       if (!directory || !validSessionId(id)) return null;
       return serialize(id, async () => {
-        let text;
-        try {
-          text = await readFile(sessionFile(id), "utf8");
-        } catch (error) {
-          if (error.code === "ENOENT") return null;
-          throw error;
-        }
-        try {
-          const record = JSON.parse(text);
-          if (
-            record.version !== 1 ||
-            !Number.isFinite(record.expiresAt) ||
-            !record.jar ||
-            !record.self
-          )
-            throw new Error(ui.internalErrors.invalidSessionRecord);
-          return record;
-        } catch {
+        const result = await readRawRecord(id);
+        if (result.status === "ok") return result.record;
+        if (result.status === "corrupt") {
           console.error(
             ui.serverDiagnostics.invalidPdksSessionRecordReauthenticationRequired,
           );
-          return null;
         }
+        return null;
       });
     },
     async save(id, record) {
@@ -91,7 +98,7 @@ export function createSessionStorage(directory) {
         }
       });
     },
-    async pruneExpired(now) {
+    async pruneExpired(now, activeIds) {
       if (!directory) return;
       let entries;
       try {
@@ -104,8 +111,27 @@ export function createSessionStorage(directory) {
         const id = file.name.replace(/\.json$/, "");
         if (!file.isFile() || file.name !== `${id}.json` || !validSessionId(id))
           continue;
-        const record = await this.read(id);
-        if (record && record.expiresAt <= now) await this.remove(id);
+        if (activeIds?.has(id)) continue;
+        try {
+          await serialize(id, async () => {
+            const result = await readRawRecord(id);
+            if (result.status === "corrupt") {
+              console.error(
+                ui.serverDiagnostics.invalidPdksSessionRecordReauthenticationRequired,
+              );
+              await rm(sessionFile(id), { force: true });
+              return;
+            }
+            if (result.status === "ok" && result.record.expiresAt <= now) {
+              await rm(sessionFile(id), { force: true });
+            }
+          });
+        } catch (error) {
+          console.warn(
+            ui.serverDiagnostics.pdksSessionDiskCleanupFailed,
+            error?.code || error?.name || "UnknownError",
+          );
+        }
       }
     },
     async remove(id) {

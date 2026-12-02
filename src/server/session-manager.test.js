@@ -416,3 +416,36 @@ test.each(["prune", "expired-delete"])("%s hatası sağlıklı oturumların keep
     errorLog.mockRestore();
   }
 });
+
+test("çözülemeyen çerez kavanozu içeren oturum dosyası yükleme anında diskten silinir", async () => {
+  const root = join(process.cwd(), "work", "tests");
+  mkdirSync(root, { recursive: true });
+  const directory = mkdtempSync(join(root, "corrupt-jar-"));
+  const errorLog = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const storage = createSessionStorage(directory);
+    const id = "a".repeat(64);
+    await storage.save(id, {
+      expiresAt: Date.now() + 60 * 60_000,
+      jar: "{bozuk-json",
+      self: { id: "self", name: "Örnek", accountKey: fixtureAccountKey("corrupt") },
+      lastRequestAt: Date.now(),
+    });
+    expect(readdirSync(directory)).toEqual([`${id}.json`]);
+
+    const manager = createSessionManager({
+      storage,
+      createClient: clientFactory(Date.now),
+    });
+    expect(await manager.sessionFor(request(id))).toBeNull();
+    expect(readdirSync(directory)).toEqual([]);
+    expect(await storage.read(id)).toBeNull();
+    expect(errorLog).toHaveBeenCalled();
+  } finally {
+    errorLog.mockRestore();
+    const child = relative(root, directory);
+    if (!child || child.startsWith("..") || resolve(root, child) !== directory)
+      throw new Error("Invalid fixture directory");
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

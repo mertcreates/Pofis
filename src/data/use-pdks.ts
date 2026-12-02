@@ -10,14 +10,27 @@ import { createPdksLifecycle, readRememberedResult, readWorkPlanSession } from "
 import { initialPdksState, pdksReducer } from "./pdks-state";
 import { setAnalyticsUserId } from "@/lib/analytics";
 import { readAnalyticsUserId } from "@/lib/analytics-identity";
+import { addDays, dateKey, weekStart } from "@/domain/rules/calendar";
 import type { NotificationReport, NotificationStatus } from "@/desktop/notification-contract";
 
-export function usePdks(week: string, { observeDesktopSession = false } = {}) {
+export function usePdks(
+  week: string,
+  {
+    observeDesktopSession = false,
+    cachePastWeeks = false,
+    currentWeek,
+  }: {
+    observeDesktopSession?: boolean;
+    cachePastWeeks?: boolean;
+    currentWeek?: string;
+  } = {},
+) {
   const [state, dispatch] = useReducer(pdksReducer, initialPdksState);
   const { connected, report } = state;
   const [lifecycle] = useState(createPdksLifecycle);
   const { cancelReport, invalidate } = lifecycle;
   const desktopActive = useRef<boolean | null>(null);
+  const nextRefreshBypassRef = useRef(false);
   const [refreshVersion, requestRefresh] = useReducer((value: number) => value + 1, 0);
   const [rememberWarning, setRememberWarning] = useState("");
 
@@ -71,10 +84,13 @@ export function usePdks(week: string, { observeDesktopSession = false } = {}) {
   const checkSession = useCallback((externalSignal?: AbortSignal) => {
     return lifecycle.checkSession(externalSignal, {
       started: () => dispatch({ type: "started", operation: "session" }),
-      checked: (sessionConnected, workPlanSession, interruptedReport) => {
+      checked: (sessionConnected, workPlanSession, interruptedReport, interruptedBypassCache) => {
         if (!sessionConnected) setAnalyticsUserId(null);
         dispatch({ type: "session-checked", connected: sessionConnected, workPlanSession });
-        if (sessionConnected && interruptedReport) requestRefresh();
+        if (sessionConnected && interruptedReport) {
+          if (interruptedBypassCache) nextRefreshBypassRef.current = true;
+          requestRefresh();
+        }
       },
       failed: error => fail(error, toRequestFailure(error, "connect").kind === "credentials" ? "connect" : "session"),
     });
@@ -139,28 +155,40 @@ export function usePdks(week: string, { observeDesktopSession = false } = {}) {
     };
   }, [checkSession, invalidate, observeDesktopSession]);
 
-  const load = useCallback(() => {
+  const load = useCallback((bypassCache = false) => {
     if (!connected) return Promise.resolve();
+    const activeCurrentWeek = cachePastWeeks ? (currentWeek ?? weekStart(dateKey(Date.now()))) : undefined;
     return lifecycle.loadReport(week, state.workPlanSession, {
       started: () => dispatch({ type: "started", operation: "report" }),
       loaded: (nextReport, result) => {
         setAnalyticsUserId(readAnalyticsUserId(result));
         dispatch({ type: "report-loaded", report: nextReport });
         if (!observeDesktopSession) void window.pofisNotifications?.refresh().catch(() => console.warn(ui.serverDiagnostics.backgroundRefreshFailed));
+        if (cachePastWeeks && !observeDesktopSession && activeCurrentWeek) {
+          void lifecycle.prefetchClosedWeek(addDays(week, -7), state.workPlanSession, activeCurrentWeek, (prefetchError) => {
+            void verifySessionAfterExpiry(prefetchError);
+          });
+        }
       },
       failed: error => fail(error, "report"),
-    });
-  }, [connected, week, lifecycle, fail, observeDesktopSession, state.workPlanSession]);
+    }, activeCurrentWeek ? { bypassCache, currentWeek: activeCurrentWeek } : bypassCache ? { bypassCache } : undefined);
+  }, [connected, week, lifecycle, fail, observeDesktopSession, state.workPlanSession, cachePastWeeks, currentWeek, verifySessionAfterExpiry]);
+
+  const refresh = useCallback(() => load(true), [load]);
 
   useEffect(() => {
-    void load();
+    const bypass = nextRefreshBypassRef.current;
+    nextRefreshBypassRef.current = false;
+    void load(bypass);
     return cancelReport;
   }, [load, cancelReport, refreshVersion]);
 
   const refreshScenario = useEffectEvent(async () => {
     // Mini follows the shared desktop runtime; only the main window drives fixture refreshes.
-    if (connected) await load();
-    else await checkSession();
+    if (connected) {
+      if (cachePastWeeks) lifecycle.clearCache();
+      await refresh();
+    } else await checkSession();
   });
   useEffect(() => {
     if (!observeDesktopSession) return window.pofisScenario?.onRefresh(refreshScenario);
@@ -244,18 +272,18 @@ export function usePdks(week: string, { observeDesktopSession = false } = {}) {
     if (!state.failure || state.failure.recovery !== "retry") return;
     switch (state.failure.operation) {
       case "session": return checkSession();
-      case "report": return load();
+      case "report": return refresh();
       case "disconnect": return disconnect();
       case "connect":
       case "runtime": return;
     }
-  }, [state.failure, checkSession, load, disconnect]);
+  }, [state.failure, checkSession, refresh, disconnect]);
 
   const returnToLogin = useCallback(() => dispatch({ type: "returned-to-login" }), []);
 
   return {
     ...state,
     report: connected && report?.from === week ? report : null,
-    connect, disconnect, refresh: load, checkSession, verifySessionAfterExpiry, retryFailure, returnToLogin, rememberWarning,
+    connect, disconnect, refresh, checkSession, verifySessionAfterExpiry, retryFailure, returnToLogin, rememberWarning,
   };
 }

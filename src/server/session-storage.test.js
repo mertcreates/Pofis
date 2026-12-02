@@ -21,12 +21,14 @@ const record = () => ({
 test.each([undefined, "", "  ", 123, "invalid", "a".repeat(63), "A".repeat(64), "g".repeat(64)])("hesap anahtarı olmayan veya bozuk oturum yeniden giriş gerektirir: %s", async (accountKey) => {
   const id = "f".repeat(64);
   const stored = { ...record(), self: { pofiKey: "old-account", planKey: "a".repeat(64), accountKey } };
+  const removed = [];
   const manager = createSessionManager({ storage: {
     read: async () => stored,
     save: async () => { throw new Error("Must not rewrite old identity"); },
-    remove: async () => {},
+    remove: async (targetId) => { removed.push(targetId); },
   } });
   expect(await manager.sessionFor(request(id))).toBeNull();
+  expect(removed).toContain(id);
   await expect(manager.requireSession(request(id))).rejects.toMatchObject({ code: "SESSION_EXPIRED", status: 401 });
   await expect(manager.heartbeat(request(id))).rejects.toMatchObject({ code: "SESSION_EXPIRED", status: 401 });
 });
@@ -55,8 +57,15 @@ test("yazma sırası ve silme atomik dosya değiştirme ile korunur; silinen otu
     await storage.save(expired, { ...record(), expiresAt: Date.now() - 1 });
     await storage.pruneExpired(Date.now());
     expect(await storage.read(expired)).toBeNull();
+    expect(await readdir(directory)).toEqual([`${id}.json`]);
     expect((await storage.read(id)).self.accountKey).toBe(aliceAccountKey);
     expect(await storage.read("../escape")).toBeNull();
+
+    // Bellek içi aktif oturumlar soğuk dosya temizlik taramasında okunmadan atlanır.
+    const activeExpiredId = "1".repeat(64);
+    await storage.save(activeExpiredId, { ...record(), expiresAt: Date.now() - 1 });
+    await storage.pruneExpired(Date.now(), new Set([activeExpiredId, id]));
+    expect((await readdir(directory)).sort()).toEqual([`${activeExpiredId}.json`, `${id}.json`].sort());
   } finally {
     if (relative(root, directory).startsWith(".."))
       throw new Error("Fixture path escaped work directory");

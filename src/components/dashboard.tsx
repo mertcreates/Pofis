@@ -9,8 +9,10 @@ import { DashboardView } from "./dashboard/view";
 
 export function Dashboard({ initialNow }: { initialNow: number }) {
   const now = useClock(initialNow, "day");
+  const today = dateKey(now);
+  const currentWeek = weekStart(today);
   const [week, setWeek] = useState(() => weekStart(dateKey(initialNow)));
-  const pdks = usePdks(week);
+  const pdks = usePdks(week, { cachePastWeeks: true, currentWeek });
   const workPlans = useWorkPlans(week, "live", {
     connected: pdks.connected, busy: pdks.busy, workPlanSession: pdks.workPlanSession,
     sessionFailed: pdks.failure?.operation === "session", checkSession: pdks.checkSession,
