@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ChevronRight, Image as ImageIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Modal from "@/components/modal.js";
 import { collectMenuDishNames, useMealImages } from "@/data/use-meal-images";
 import { useMealMenu, useMealWeek, type MealDemoLoader } from "@/data/use-meal-menu";
@@ -66,23 +66,6 @@ export interface MealTrayViewProps {
   onImageError?: (src: string) => void;
 }
 
-function DishLabelWithIcon({ name }: { name: string }) {
-  const trimmed = name.trim();
-  const splitAt = trimmed.lastIndexOf(" ");
-  const icon = <ImageIcon size={12} strokeWidth={1.75} className="meal-dish-cam-icon" aria-hidden="true" />;
-  if (splitAt <= 0) {
-    return <span className="meal-dish-tail">{trimmed}{icon}</span>;
-  }
-  const head = trimmed.slice(0, splitAt + 1);
-  const tail = trimmed.slice(splitAt + 1);
-  return (
-    <>
-      {head}
-      <span className="meal-dish-tail">{tail}{icon}</span>
-    </>
-  );
-}
-
 function DishTrigger({
   name,
   preferredSide,
@@ -110,7 +93,7 @@ function DishTrigger({
       onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, preferredSide)}
       onBlur={(event) => viewProps.onDishBlur?.(event)}
     >
-      <DishLabelWithIcon name={name} />
+      {name}
     </button>
   );
 }
@@ -157,8 +140,8 @@ function MainFocusCard({
       <img
         className="meal-main-focus-thumb"
         src={image.src}
-        width={68}
-        height={51}
+        width={56}
+        height={42}
         alt=""
         decoding="async"
         onError={() => viewProps.onImageError?.(image.src)}
@@ -168,52 +151,20 @@ function MainFocusCard({
   );
 }
 
-function MealSideCard({
-  side,
-  label = side.label,
-  showItems = false,
-  preferredSide,
-  viewProps,
-}: {
-  side: MealSide;
-  label?: string;
-  showItems?: boolean;
+const SIDE_ORDER: readonly {
+  kind: MealSide["kind"];
   preferredSide: "top" | "bottom";
-  viewProps: Omit<MealTrayViewProps, "meal">;
-}) {
-  return (
-    <section
-      className={`meal-side-card${showItems ? " meal-side-card--finish" : ""}${side.kind === "dessert" ? " meal-side-card--dessert" : ""}`}
-      aria-label={label}
-    >
-      <div className="meal-side-card-heading">
-        <span className="meal-side-label">{label}</span>
-        {!showItems && side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
-      </div>
-      <ul className={showItems ? "meal-side-card-items" : "meal-side-card-featured"}>
-        {showItems ? (
-          side.items.map((item, index) => (
-            <li key={`${item}-${index}`}>
-              <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
-            </li>
-          ))
-        ) : (
-          <li>
-            {side.items.map((item, index) => (
-              <Fragment key={`${item}-${index}`}>
-                {index > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
-                <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
-              </Fragment>
-            ))}
-          </li>
-        )}
-      </ul>
-    </section>
-  );
-}
+  useAlongsideLabel?: boolean;
+}[] = [
+  { kind: "soup", preferredSide: "bottom" },
+  { kind: "accompaniment", preferredSide: "bottom", useAlongsideLabel: true },
+  { kind: "extras", preferredSide: "top" },
+  { kind: "salad", preferredSide: "top" },
+  { kind: "dessert", preferredSide: "top" },
+];
 
 /**
- * Pure presentation of a day's meal tray using the A1 hero-mains + inline side-trigger hierarchy.
+ * Pure presentation of a day's meal tray using the simplified two-region hierarchy.
  */
 export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
   if (meal.kind === "source") {
@@ -233,10 +184,10 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
     );
   }
 
-  const soup = meal.sides.find((side) => side.kind === "soup");
-  const accompaniment = meal.sides.find((side) => side.kind === "accompaniment");
-  const finishKinds = ["extras", "salad", "dessert"] as const;
-  const finishSides = finishKinds.flatMap((kind) => meal.sides.filter((side) => side.kind === kind));
+  const orderedSides = SIDE_ORDER.flatMap((entry) => {
+    const side = meal.sides.find((item) => item.kind === entry.kind);
+    return side ? [{ ...entry, side }] : [];
+  });
   const singleMainGrid = meal.mains.length <= 1;
 
   return (
@@ -257,15 +208,28 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
           )}
         </div>
       </section>
-      <div className={`meal-top-cards${soup && accompaniment ? "" : " meal-top-cards--single"}`}>
-        {soup && <MealSideCard side={soup} preferredSide="bottom" viewProps={viewProps} />}
-        {accompaniment && <MealSideCard side={accompaniment} label={ui.mealLabels.alongside} preferredSide="bottom" viewProps={viewProps} />}
-      </div>
-      <div className="meal-finishes">
-        {finishSides.map((side) => (
-          <MealSideCard side={side} showItems preferredSide="top" viewProps={viewProps} key={side.kind} />
-        ))}
-      </div>
+      <section className="meal-sides-list" aria-label={ui.mealLabels.list}>
+        {orderedSides.map(({ side, preferredSide, useAlongsideLabel }) => {
+          const label = useAlongsideLabel ? ui.mealLabels.alongside : side.label;
+          return (
+            <div
+              className={`meal-side-row meal-side-row--${side.kind}${side.calorie === null ? " meal-side-row--no-cal" : ""}`}
+              key={side.kind}
+            >
+              <span className="meal-side-label">{label}</span>
+              <span className="meal-side-items">
+                {side.items.map((item, index) => (
+                  <Fragment key={`${item}-${index}`}>
+                    {index > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
+                    <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
+                  </Fragment>
+                ))}
+              </span>
+              {side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
+            </div>
+          );
+        })}
+      </section>
     </section>
   );
 }
@@ -429,34 +393,40 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
   const allWeekDaysEmpty = weekState.kind === "loaded" && weekState.days.every(day => !day.menu && !day.unavailable);
 
   return (
-    <Modal title={ui.meals.title} description={
-      <MealDatePicker
-        value={selectedDate}
-        today={today}
-        minDate={minDate}
-        maxDate={maxDate}
-        hideDays={viewMode === "weekly"}
-        onChange={setSelectedDate}
-        leadingControl={
-          <div className="meal-view-switch" role="group" aria-label={ui.meals.viewLabel}>
-            <button
-              type="button"
-              aria-pressed={viewMode === "daily"}
-              onClick={() => setViewMode("daily")}
-            >
-              {ui.meals.dailyView}
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === "weekly"}
-              onClick={() => setViewMode("weekly")}
-            >
-              {ui.meals.weeklyView}
-            </button>
-          </div>
-        }
-      />
-    } className="meal-menu-modal" initialFocus="title" onClose={onClose}>
+    <Modal
+      title={ui.meals.title}
+      headerAction={
+        <div className="meal-view-switch" role="group" aria-label={ui.meals.viewLabel}>
+          <button
+            type="button"
+            aria-pressed={viewMode === "daily"}
+            onClick={() => setViewMode("daily")}
+          >
+            {ui.meals.dailyView}
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "weekly"}
+            onClick={() => setViewMode("weekly")}
+          >
+            {ui.meals.weeklyView}
+          </button>
+        </div>
+      }
+      description={
+        <MealDatePicker
+          value={selectedDate}
+          today={today}
+          minDate={minDate}
+          maxDate={maxDate}
+          hideDays={viewMode === "weekly"}
+          onChange={setSelectedDate}
+        />
+      }
+      className="meal-menu-modal"
+      initialFocus="title"
+      onClose={onClose}
+    >
       <p className="visually-hidden" role="status">{busy ? ui.meals.loading : ""}</p>
       <div ref={viewportRef} className="meal-menu-content" aria-busy={busy}>
         <div ref={contentRef} className="meal-layout">
@@ -551,8 +521,8 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
               </div>
               {pofiCommentary && (
                 <aside className="meal-pofi-note" aria-label={ui.mealLabels.pofiNote}>
-                  <img className="meal-pofi" src="/pofi/pofi-meal.webp" width={40} height={40} alt={ui.mealLabels.pofiAlt} />
-                  <p>{pofiCommentary}</p>
+                  <img className="meal-pofi" src="/pofi/pofi-meal.webp" width={68} height={68} alt={ui.mealLabels.pofiAlt} decoding="async" />
+                  <div className="meal-pofi-bubble"><p>{pofiCommentary}</p></div>
                 </aside>
               )}
             </>

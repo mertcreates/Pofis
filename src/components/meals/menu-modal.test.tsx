@@ -10,6 +10,7 @@ import mealSamples from "@/lib/meals/history-sample.json";
 import { findLocalMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealMenu } from "@/lib/meals/presentation";
 import { getMealDishPopoverPosition } from "./dish-popover-position";
+import { MealDatePicker } from "./date-picker";
 import { MealTrayView } from "./menu-modal";
 
 const sampleOct19 = mealSamples.find((entry) => entry.date.startsWith("2026-10-19"))! as MealMenu;
@@ -130,7 +131,7 @@ test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, genel
   expect(thumbResolved?.src).toMatch(/^https:\/\/thumb\.wikimedia\.org\//);
 });
 
-test("MealTrayView gerçek menüde A1 odak kartlarını, bitişik kamera simgesini, kısaltmaları ve genel öğe sade metnini korur", () => {
+test("MealTrayView gerçek menüde iki bölgeli düzeni, noktalı tetikleyicileri, kısaltmaları ve genel öğe sade metnini korur", () => {
   const oct19 = presentMeal(sampleOct19);
   const html19 = load(renderToStaticMarkup(
     <MealTrayView
@@ -151,30 +152,31 @@ test("MealTrayView gerçek menüde A1 odak kartlarını, bitişik kamera simgesi
   ]);
   expect(html19(".meal-main-focus-card--vjt .meal-vjt-badge").text()).toBe("Vejetaryen");
 
+  // Yan yemekler tekdüzen listede akar; tekrarlanan kamera ikonu yoktur.
+  expect(html19(".meal-sides-list .meal-side-row")).toHaveLength(5);
+  expect(html19(".meal-dish-cam-icon")).toHaveLength(0);
+
   const activeSoup = html19('button.meal-dish-trigger[data-dish-preview="Ezogelin Çorba"]');
   expect(activeSoup).toHaveLength(1);
   expect(activeSoup.attr("aria-pressed")).toBe("true");
   expect(activeSoup.hasClass("is-preview-active")).toBe(true);
-  expect(activeSoup.find(".meal-dish-tail .meal-dish-cam-icon")).toHaveLength(1);
 
   for (const dish of ["Bulgur Pilavı", "Zeytinyağlı Yaprak Sarma", "Tiramisu", "K.Lahana Salata", "Limon"]) {
-    const trigger = html19(`button.meal-dish-trigger[data-dish-preview="${dish}"]`);
+    const trigger = html19(`.meal-sides-list button.meal-dish-trigger[data-dish-preview="${dish}"]`);
     expect(trigger).toHaveLength(1);
-    expect(trigger.find(".meal-dish-tail")).toHaveLength(1);
-    expect(trigger.find(".meal-dish-cam-icon")).toHaveLength(1);
   }
 
   // K.Lahana kısaltması bozulmamalı, İçecek sade metin kalmalı.
   expect(html19('button.meal-dish-trigger[data-dish-preview="K.Lahana Salata"]').text()).toBe("K.Lahana Salata");
   expect(html19('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(0);
-  expect(html19(".meal-side-card--dessert .meal-dish-plain").text()).toBe("İçecek");
+  expect(html19(".meal-side-row--dessert .meal-dish-plain").text()).toBe("İçecek");
 
   // 20 Ekim menüsünde Meyve ve İçecek sade metin, Cacık/Enginar/Göbek etkileşimli olmalı.
   const oct20 = presentMeal(sampleOct20);
   const html20 = load(renderToStaticMarkup(
     <MealTrayView meal={oct20} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
   ));
-  expect(html20(".meal-side-card--dessert .meal-dish-plain").map((_, el) => html20(el).text()).get()).toEqual([
+  expect(html20(".meal-side-row--dessert .meal-dish-plain").map((_, el) => html20(el).text()).get()).toEqual([
     "Meyve",
     "İçecek",
   ]);
@@ -187,4 +189,47 @@ test("MealTrayView gerçek menüde A1 odak kartlarını, bitişik kamera simgesi
   expect(plainMainsHtml(".meal-main-focus-card--plain")).toHaveLength(3);
   expect(plainMainsHtml(".meal-main-focus-card img")).toHaveLength(0);
   expect(plainMainsHtml("button[data-dish-preview]")).toHaveLength(0);
+});
+
+test("MealDatePicker birleşik takvim tetikleyicisi, koşullu Bugün düğmesi ve noktasız 7 günlük şerit sunar", () => {
+  const onTodayHtml = load(renderToStaticMarkup(
+    <MealDatePicker
+      value="2026-10-20"
+      today="2026-10-20"
+      minDate="2026-09-20"
+      maxDate="2026-11-04"
+      onChange={() => {}}
+    />,
+  ));
+
+  const trigger = onTodayHtml(".meal-week-control-group .meal-calendar-trigger");
+  expect(trigger).toHaveLength(1);
+  expect(trigger.attr("aria-expanded")).toBe("false");
+  expect(trigger.text().trim()).toBe("19–25 Eki");
+  expect(onTodayHtml(".meal-today-button")).toHaveLength(0);
+  expect(onTodayHtml(".meal-week-days .meal-week-day")).toHaveLength(7);
+  expect(onTodayHtml(".meal-weekday-dot")).toHaveLength(0);
+
+  const otherDayHtml = load(renderToStaticMarkup(
+    <MealDatePicker
+      value="2026-10-13"
+      today="2026-10-20"
+      minDate="2026-09-20"
+      maxDate="2026-11-04"
+      onChange={() => {}}
+    />,
+  ));
+  expect(otherDayHtml(".meal-today-button").text()).toBe("Bugün");
+
+  const weeklyHtml = load(renderToStaticMarkup(
+    <MealDatePicker
+      value="2026-10-20"
+      today="2026-10-20"
+      minDate="2026-09-20"
+      maxDate="2026-11-04"
+      hideDays
+      onChange={() => {}}
+    />,
+  ));
+  expect(weeklyHtml(".meal-week-days")).toHaveLength(0);
 });

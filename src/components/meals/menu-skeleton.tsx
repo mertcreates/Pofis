@@ -19,24 +19,21 @@ export function MealMenuSkeleton() {
             ))}
           </div>
         </div>
-        <div className="meal-top-cards">
-          {[0, 1].map((column) => <div key={column} className="meal-side-card">
-            <div className="meal-side-card-heading"><span className="meal-skeleton-line meal-skeleton-label" /></div>
-            <div className="meal-side-card-featured"><span className="meal-skeleton-line" /></div>
-          </div>)}
-        </div>
-        <div className="meal-finishes">
-          {[2, 3, 2].map((rows, column) => <div key={column} className={`meal-side-card meal-side-card--finish${column === 2 ? " meal-side-card--dessert" : ""}`}>
-            <div className="meal-side-card-heading"><span className="meal-skeleton-line meal-skeleton-label" /></div>
-            <div className="meal-side-card-items">
-              {Array.from({ length: rows }, (_, row) => <span key={row} className="meal-skeleton-line" />)}
+        <div className="meal-sides-list">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div key={row} className="meal-side-row meal-side-row--no-cal">
+              <span className="meal-skeleton-line meal-skeleton-label" />
+              <span className="meal-side-items meal-skeleton-line" />
             </div>
-          </div>)}
+          ))}
         </div>
       </div>
       <div className="meal-pofi-note">
         <span className="meal-skeleton-line meal-skeleton-avatar" />
-        <div className="meal-skeleton-copy"><span className="meal-skeleton-line" /><span className="meal-skeleton-line" /></div>
+        <div className="meal-pofi-bubble meal-skeleton-copy">
+          <span className="meal-skeleton-line" />
+          <span className="meal-skeleton-line" />
+        </div>
       </div>
     </div>
   );

@@ -91,6 +91,10 @@
   font-size: .875rem;
   color: var(--secondary);
 }
+.app-modal-header-action {
+  flex-shrink: 0;
+  align-self: center;
+}
 .app-modal-close {
   display: grid;
   place-items: center;

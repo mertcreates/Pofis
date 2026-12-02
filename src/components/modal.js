@@ -37,6 +37,7 @@ export function isOutsideDialogRect(rect, clientX, clientY) {
  * @param {{
  *   title: string,
  *   description?: import('react').ReactNode,
+ *   headerAction?: import('react').ReactNode,
  *   className?: string,
  *   initialFocus?: 'close' | 'title',
  *   dismissOnBackdrop?: boolean,
@@ -51,6 +52,7 @@ export default function Modal({
   onClose,
   title,
   description,
+  headerAction,
   onTitleClick,
   onBack,
   backLabel,
@@ -254,6 +256,7 @@ export default function Modal({
             ? <p id={descriptionId}>{description}</p>
             : <div className="app-modal-description">{description}</div>)}
         </div>
+        {headerAction && <div className="app-modal-header-action">{headerAction}</div>}
         <button
           ref={closeRef}
           type="button"
