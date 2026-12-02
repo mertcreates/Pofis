@@ -13,8 +13,16 @@ export default function AppHeader({
   settingsOpen = false,
   mealsOpen = false,
   showMeals = false,
+  showCampaigns = false,
+  campaignsOpen = false,
+  campaignsNewCount = 0,
+  changelogOpen = false,
   onSection,
+  onOpenCampaigns,
   updateAvailable = false,
+  canCheckUpdate = false,
+  updateCheckState = "idle",
+  onCheckUpdate,
   onOpenUpdate,
   showNotifications = false,
   notificationsOpen = false,
@@ -88,7 +96,7 @@ export default function AppHeader({
               <nav className="sidebar-nav" aria-label={ui.mainMenu}>
                 <button
                   type="button"
-                  aria-current={!notificationsOpen ? "page" : undefined}
+                  aria-current={!notificationsOpen && !campaignsOpen && !changelogOpen ? "page" : undefined}
                   onClick={() => selectSection("overview")}
                 >
                   <Icon name="layout" />
@@ -102,6 +110,28 @@ export default function AppHeader({
                 >
                   <Icon name="utensils" />
                   {ui.meals.nav}
+                </button>}
+                {showCampaigns && <button
+                  type="button"
+                  aria-current={campaignsOpen ? "page" : undefined}
+                  onClick={() => {
+                    if (menuOpen) {
+                      setMenuOpen(false);
+                      menuButton.current?.focus({ preventScroll: true });
+                    }
+                    onOpenCampaigns?.();
+                  }}
+                >
+                  <Icon name="tag" />
+                  <span>{ui.campaigns.nav}</span>
+                  {campaignsNewCount > 0 && !campaignsOpen && (
+                    <span
+                      className="sidebar-nav-badge"
+                      aria-label={ui.campaigns.newCountLabel(campaignsNewCount)}
+                    >
+                      {campaignsNewCount}
+                    </span>
+                  )}
                 </button>}
               </nav>
             )}
@@ -133,6 +163,21 @@ export default function AppHeader({
               onOpenUpdate();
             }}>
             <Icon name="refresh" />{ui.desktopUpdate.available}
+          </button>}
+          {connected && !updateAvailable && canCheckUpdate && <button type="button"
+            className="text-button desktop-update-check"
+            disabled={updateCheckState === "checking"}
+            aria-live="polite"
+            onClick={() => {
+              if (menuOpen) menuButton.current?.focus({ preventScroll: true });
+              setMenuOpen(false);
+              void onCheckUpdate?.();
+            }}>
+            <Icon name="refresh" />
+            {updateCheckState === "checking" ? ui.desktopUpdate.checking
+              : updateCheckState === "up-to-date" ? ui.desktopUpdate.upToDate
+              : updateCheckState === "error" ? ui.desktopUpdate.checkError
+              : ui.desktopUpdate.check}
           </button>}
           <ThemeSwitch
             label={connected ? ui.theme.appearance : undefined}

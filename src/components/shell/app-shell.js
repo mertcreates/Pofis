@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DesktopUpdateModal, useDesktopUpdate } from "./desktop-update";
 import { NotificationSettings } from "../notifications/settings";
 import { ChangelogHistory } from "../changelog/history";
+import { CampaignsPage } from "../campaigns/campaigns-page";
 
 /**
  * @param {{
@@ -14,6 +15,7 @@ import { ChangelogHistory } from "../changelog/history";
  *   busy?: boolean,
  *   onDisconnect?: () => void,
  *   notifications?: import('../notifications/settings').NotificationSettingsSource,
+ *   campaigns?: { onSessionExpired: (error: unknown) => Promise<void>, loader?: import('@/data/use-campaigns').CampaignDemoLoader, today?: string, accountKey?: string | null } | null,
  *   settingsOpen?: boolean,
  *   mealsOpen?: boolean,
  *   showMeals?: boolean,
@@ -28,26 +30,40 @@ export default function AppShell({
   busy = false,
   onDisconnect,
   notifications,
+  campaigns = null,
   settingsOpen = false,
   mealsOpen = false,
   showMeals = false,
   onSection,
   onContentActiveChange,
 }) {
-  const update = useDesktopUpdate();
+  const { update, canCheck, checkState, check } = useDesktopUpdate();
   const [updateOpen, setUpdateOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("content");
+  const [campaignsMounted, setCampaignsMounted] = useState(false);
+  const [campaignsNewCount, setCampaignsNewCount] = useState(0);
   const [changelogVersion, setChangelogVersion] = useState();
   const [changelogOpening, setChangelogOpening] = useState(0);
   const notificationsOpen = connected && activeSection === "notifications";
+  const campaignsOpen = connected && activeSection === "campaigns";
   const changelogOpen = activeSection === "changelog";
-  const contentActive = !notificationsOpen && !changelogOpen && !updateOpen;
+  const contentActive = !notificationsOpen && !campaignsOpen && !changelogOpen && !updateOpen;
+  useEffect(() => {
+    if (!connected) {
+      setCampaignsMounted(false);
+      setCampaignsNewCount(0);
+      setActiveSection((current) => (current === "campaigns" || current === "notifications" ? "content" : current));
+    }
+  }, [connected]);
   useEffect(() => {
     onContentActiveChange?.(contentActive);
   }, [contentActive, onContentActiveChange]);
   function openChangelog(version) {
     setChangelogVersion(version);
     setActiveSection("changelog");
+  }
+  async function handleCheckUpdate() {
+    if (await check()) setUpdateOpen(true);
   }
   return (
     <div
@@ -63,8 +79,16 @@ export default function AppShell({
         settingsOpen={settingsOpen}
         mealsOpen={mealsOpen}
         showMeals={showMeals}
+        showCampaigns={!!campaigns}
+        campaignsOpen={campaignsOpen}
+        campaignsNewCount={campaignsNewCount}
+        changelogOpen={changelogOpen}
         onSection={(section) => { setActiveSection("content"); onSection?.(section); }}
+        onOpenCampaigns={() => { setCampaignsMounted(true); setActiveSection("campaigns"); }}
         updateAvailable={!!update}
+        canCheckUpdate={canCheck && !update}
+        updateCheckState={checkState}
+        onCheckUpdate={handleCheckUpdate}
         onOpenUpdate={() => setUpdateOpen(true)}
         showNotifications={!!notifications}
         notificationsOpen={notificationsOpen}
@@ -73,12 +97,26 @@ export default function AppShell({
       <div className="app-content" data-changelog-open={changelogOpen || undefined}>
         <main>
           {appearance.error && <InlineNotice tone="warning">{appearance.error}</InlineNotice>}
-          <div hidden={notificationsOpen || changelogOpen}>{children}</div>
+          <div hidden={notificationsOpen || campaignsOpen || changelogOpen}>{children}</div>
           {connected && notifications && <NotificationSettings visible={notificationsOpen} source={notifications} />}
+          {connected && campaignsMounted && campaigns && (
+            <CampaignsPage
+              visible={campaignsOpen}
+              onSessionExpired={campaigns.onSessionExpired}
+              loader={campaigns.loader}
+              today={campaigns.today}
+              accountKey={campaigns.accountKey}
+              onNewCountChange={setCampaignsNewCount}
+            />
+          )}
           {changelogOpen && <ChangelogHistory targetVersion={changelogVersion} opening={changelogOpening}
             onBack={connected ? undefined : () => setActiveSection("content")} />}
         </main>
-        <AppFooter updateAvailable={!connected && !!update} onOpenUpdate={() => setUpdateOpen(true)}
+        <AppFooter updateAvailable={!connected && !!update}
+          canCheckUpdate={!connected && canCheck && !update}
+          updateCheckState={checkState}
+          onCheckUpdate={handleCheckUpdate}
+          onOpenUpdate={() => setUpdateOpen(true)}
           onOpenChangelog={openChangelog} />
       </div>
       {updateOpen && update && <DesktopUpdateModal update={update} onClose={() => setUpdateOpen(false)}
