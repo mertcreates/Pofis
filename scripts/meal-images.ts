@@ -36,6 +36,7 @@ interface CanonicalItem {
   slug: string;
   displayName: string;
   count: number;
+  supplemental: boolean;
   rawNames: string[];
   sourceNames: string[];
   foodIds: string[];
@@ -45,6 +46,92 @@ interface CanonicalItem {
   searchQueries: string[];
   skipReason?: "generic";
 }
+
+const SUPPLEMENTAL_DISHES: readonly string[] = [
+  "Kıbrıs Tatlısı",
+  "Köz Biber Çorba",
+  "Sucuklu Pide",
+  "Kaşarlı Pide",
+  "Karışık Pide",
+  "Ekmek Kadayıfı",
+  "Revani",
+  "Baklava",
+  "Cevizli Baklava",
+  "Fıstıklı Baklava",
+  "Tulumba",
+  "Kalburabastı",
+  "Şambali",
+  "Lokma",
+  "Künefe",
+  "Tel Kadayıf",
+  "Güllaç",
+  "Tavuk Göğsü",
+  "Kabak Tatlısı",
+  "Ayva Tatlısı",
+  "İncir Uyutması",
+  "Un Helvası",
+  "Ekler",
+  "Sufle",
+  "Cheesecake",
+  "San Sebastian",
+  "Bülbül Yuvası",
+  "Halka Tatlısı",
+  "Vezir Parmağı",
+  "Brownie",
+  "Magnolya",
+  "Puding",
+  "Kakaolu Puding",
+  "Brokoli Çorba",
+  "Kremalı Brokoli Çorba",
+  "Balkabağı Çorba",
+  "İşkembe Çorba",
+  "Kelle Paça Çorba",
+  "Yuvalama Çorba",
+  "Analı Kızlı",
+  "Lebeniye Çorba",
+  "Tutmaç Çorba",
+  "Hamsi Tava",
+  "Kapuska",
+  "Kıymalı Kapuska",
+  "Sulu Köfte",
+  "Terbiyeli Köfte",
+  "Kuru Köfte",
+  "İskender Kebap",
+  "Adana Kebap",
+  "Urfa Kebap",
+  "Beyti Kebap",
+  "Ali Nazik",
+  "Patlıcan Kebabı",
+  "Kuzu Kapama",
+  "Dalyan Köfte",
+  "Tepsi Kebabı",
+  "Tavuk Şinitzel",
+  "Tavuk Pane",
+  "Sigara Böreği",
+  "Paçanga Böreği",
+  "Börek",
+  "Ispanaklı Börek",
+  "Patatesli Börek",
+  "Peynirli Börek",
+  "Lazanya",
+  "Fırında Makarna",
+  "Kıymalı Makarna",
+  "Pırasa Yemeği",
+  "Kereviz Yemeği",
+  "Etli Kereviz",
+  "Humus",
+  "Muhammara",
+  "Fava",
+  "Borani",
+  "Mevsim Salata",
+  "Akdeniz Salata",
+  "Sezar Salata",
+  "Rus Salatası",
+  "Patates Kızartması",
+  "Patates Püresi",
+  "Ayran",
+  "Şalgam",
+];
 
 interface WikiPageResult {
   title: string;
@@ -169,9 +256,29 @@ interface WikiCatalogFile {
   items: CatalogEntry[];
 }
 
+interface PublishedAssetRecord {
+  file: string;
+  src: string;
+  bytes: number;
+  wikiTitle: string;
+  imageFile: string;
+  license: string;
+  licenseUrl: string | null;
+  artist: string | null;
+  attributionUrl: string | null;
+}
+
+interface PublishedImageCatalog {
+  generatedAt: string;
+  assets: Record<string, PublishedAssetRecord>;
+  dishes: Record<string, string>;
+}
+
 interface DownloadManifestEntry {
   slug: string;
   file: string;
+  isNewDownload?: boolean;
+  publishedWebp?: string;
   bytes: number;
   sha256: string;
   displayName: string;
@@ -202,7 +309,7 @@ const NON_FOOD_IMAGE_NAME_PATTERN =
   /(?:^|_)(?:flag_of|map|locator|commons-logo|symbol|ambox|question_book|edit-clear|wiki|coat_of_arms|diagram|chart|logo|mallet_bag|roast_pig)(?:_|\.|$)/iu;
 
 const CULINARY_CONTEXT_PATTERN =
-  /yemek|mutfak|çorba|salata|tatlı|meze|kebap|köfte|pilav|makarna|börek|pide|hamur|sebze|meyve|baklagil|(?<![\p{L}\p{N}])et(?![\p{L}\p{N}])|kuzu|dana|tavuk|balık|sütlü|şerbet|zeytinyağ|turşu|kızartma|haşlama|fırın|pişir|kahvaltı|aperatif|garnitür|(?<![\p{L}\p{N}])sos(?![\p{L}\p{N}])|içecek|bitki|baharat|tarif|türk mutfağı|osmanlı mutfağı|anadolu|yöresel|gıda|yiyecek|besin|pirinç|bulgur|fasulye|nohut|mercimek|patlıcan|kabak|ıspanak|brokoli|enginar|kereviz|karnabahar|lahana|marul|havuç|roka|domates|salatalık|biber|mantar|muhallebi|helva|keşkül|sütlaç|tiramisu|pasta|dondurma|kuskus|mantı|sarma|dolma|musakka|oturtma|borani|tarator|cacık|haydari|yoğurt|humus|babagannuş|şakşuka|mücver|ezme|piyaz|kısır|trileçe|revani|profiterol|supangle|limon|şekerpare|kemalpaşa|ekmek|lavaş|tantuni|döner|lahmacun|rosto|kavurma|sote|tirit|keşkek|aşure|ciğer|semizotu|börülce|pırasa|bezelye|patates|sığır|zeytin|mısır|soup|salad|dish|food|dessert|pudding|mousse|coleslaw|mushroom|potato|tomato|corn|orzo|custard|cuisine|baked|cooked/iu;
+  /yemek|mutfak|çorba|salata|tatlı|meze|kebap|köfte|pilav|makarna|börek|pide|hamur|sebze|meyve|baklagil|(?<![\p{L}\p{N}])et(?![\p{L}\p{N}])|kuzu|dana|tavuk|balık|sütlü|şerbet|zeytinyağ|turşu|kızartma|haşlama|fırın|pişir|kahvaltı|aperatif|garnitür|(?<![\p{L}\p{N}])sos(?![\p{L}\p{N}])|içecek|bitki|baharat|tarif|türk mutfağı|osmanlı mutfağı|anadolu|yöresel|gıda|yiyecek|besin|pirinç|bulgur|fasulye|nohut|mercimek|patlıcan|kabak|ıspanak|brokoli|enginar|kereviz|karnabahar|lahana|marul|havuç|roka|domates|salatalık|biber|mantar|muhallebi|helva|keşkül|sütlaç|tiramisu|pasta|dondurma|kuskus|mantı|sarma|dolma|musakka|oturtma|borani|tarator|cacık|haydari|yoğurt|humus|babagannuş|şakşuka|mücver|ezme|piyaz|kısır|trileçe|revani|profiterol|supangle|limon|şekerpare|kemalpaşa|ekmek|lavaş|tantuni|döner|lahmacun|rosto|kavurma|sote|tirit|keşkek|aşure|ciğer|semizotu|börülce|pırasa|bezelye|patates|sığır|zeytin|mısır|soup|salad|dish|food|dessert|pudding|mousse|coleslaw|mushroom|potato|tomato|corn|orzo|custard|cuisine|baked|cooked|pumpkin|brownie|cake|chocolate|meatloaf|pastry|cheese|sweet|syrup/iu;
 
 const NON_FOOD_ARTICLE_PATTERN =
   /futbolcu|oyuncu|şarkıcı|müzisyen|albüm|stüdyo albümü|film|dizi|ilçesi|belediyesi|siyasetçi|milletvekili|yazar|tarihçi|padişah|imparator|krallık|gezegen|takımyıldız|kimyasal|element|mitoloji|roman|tiyatro|rotifer/iu;
@@ -228,7 +335,7 @@ function parseArgs(argv: string[]) {
     if (!token?.startsWith("--")) {
       throw new Error(`Geçersiz seçenek: ${token ?? ""}`);
     }
-    if (token === "--all" || token === "--help") {
+    if (token === "--all" || token === "--help" || token === "--new") {
       booleans.add(token);
       continue;
     }
@@ -519,6 +626,7 @@ function buildCanonicalItems(freq: FrequencyFile, minCount: number): {
   const groups = new Map<string, {
     key: string;
     count: number;
+    supplemental: boolean;
     rawNames: Set<string>;
     sourceNames: Set<string>;
   }>();
@@ -528,6 +636,7 @@ function buildCanonicalItems(freq: FrequencyFile, minCount: number): {
     const existing = groups.get(key) ?? {
       key,
       count: 0,
+      supplemental: false,
       rawNames: new Set<string>(),
       sourceNames: new Set<string>(),
     };
@@ -535,6 +644,23 @@ function buildCanonicalItems(freq: FrequencyFile, minCount: number): {
     existing.rawNames.add(item.name);
     for (const s of item.sourceNames) existing.sourceNames.add(s);
     groups.set(key, existing);
+  }
+
+  for (const name of SUPPLEMENTAL_DISHES) {
+    const key = normalizeMealLookupKey(name);
+    if (!key) continue;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.rawNames.add(name);
+    } else {
+      groups.set(key, {
+        key,
+        count: 0,
+        supplemental: true,
+        rawNames: new Set([name]),
+        sourceNames: new Set(),
+      });
+    }
   }
 
   const allCanonical = [...groups.values()]
@@ -545,6 +671,7 @@ function buildCanonicalItems(freq: FrequencyFile, minCount: number): {
         slug: plan.slug,
         displayName: plan.displayName,
         count: group.count,
+        supplemental: group.supplemental,
         rawNames: [...group.rawNames],
         sourceNames: [...group.sourceNames],
         foodIds: [...identifyFood(group.key)],
@@ -559,7 +686,7 @@ function buildCanonicalItems(freq: FrequencyFile, minCount: number): {
 
   return {
     allCanonicalCount: allCanonical.length,
-    items: allCanonical.filter((item) => item.count >= minCount),
+    items: allCanonical.filter((item) => item.count >= minCount || item.supplemental),
   };
 }
 
@@ -955,6 +1082,26 @@ async function nonEmptyFileExists(filePath: string): Promise<boolean> {
   }
 }
 
+async function readPublishedCatalogByImageFile(): Promise<Map<string, {
+  assetId: string;
+  asset: PublishedAssetRecord;
+  diskPath: string;
+}>> {
+  const map = new Map<string, { assetId: string; asset: PublishedAssetRecord; diskPath: string }>();
+  try {
+    const raw = JSON.parse(await readFile(IMAGE_CATALOG_PATH, "utf8")) as PublishedImageCatalog;
+    for (const [assetId, asset] of Object.entries(raw.assets ?? {})) {
+      const diskPath = resolve(PUBLIC_MEALS_DIR, asset.file);
+      if (await nonEmptyFileExists(diskPath)) {
+        map.set(asset.imageFile, { assetId, asset, diskPath });
+      }
+    }
+  } catch {
+    // First publish run or missing catalog.
+  }
+  return map;
+}
+
 async function runDownload(limit: number | null) {
   const catalog: WikiCatalogFile = JSON.parse(await readFile(CATALOG_PATH, "utf8"));
   const allEligible = catalog.items.filter(
@@ -965,16 +1112,41 @@ async function runDownload(limit: number | null) {
   await mkdir(WORK_DIR, { recursive: true });
   const prevManifest = await readExistingManifest();
   const prevBySlug = new Map((prevManifest?.items ?? []).map((entry) => [entry.slug, entry]));
+  const publishedByImageFile = await readPublishedCatalogByImageFile();
 
   const downloadedByImage = new Map<string, string>();
   const manifestEntries: DownloadManifestEntry[] = [];
 
   let newlyDownloaded = 0;
   let reusedFromDisk = 0;
+  let reusedFromPublished = 0;
   let sharedCopies = 0;
   let replacedStale = 0;
 
   for (const item of targets) {
+    const existingPublished = publishedByImageFile.get(item.imageFile!);
+    if (existingPublished) {
+      reusedFromPublished++;
+      manifestEntries.push({
+        slug: item.slug,
+        file: existingPublished.asset.file,
+        isNewDownload: false,
+        publishedWebp: existingPublished.diskPath,
+        bytes: existingPublished.asset.bytes,
+        sha256: "",
+        displayName: item.displayName,
+        count: item.count,
+        wikiTitle: item.wikiTitle!,
+        wikiUrl: item.wikiUrl ?? item.attributionUrl ?? "",
+        imageFile: item.imageFile!,
+        licenseShortName: item.licenseShortName ?? "Bilinmeyen",
+        licenseUrl: item.licenseUrl,
+        artist: item.artist,
+        attributionUrl: item.attributionUrl,
+      });
+      continue;
+    }
+
     const ext = extensionFromMimeOrUrl(item.mime, item.thumbUrl!);
     const fileName = `${item.slug}${ext}`;
     const filePath = resolve(WORK_DIR, fileName);
@@ -986,8 +1158,10 @@ async function runDownload(limit: number | null) {
       prevEntry.file === fileName &&
       (await nonEmptyFileExists(filePath));
 
+    let isNewDownload = true;
     if (samePreviousAsset) {
       reusedFromDisk++;
+      isNewDownload = prevEntry.isNewDownload ?? false;
       if (!downloadedByImage.has(item.imageFile!)) {
         downloadedByImage.set(item.imageFile!, filePath);
       }
@@ -1014,6 +1188,7 @@ async function runDownload(limit: number | null) {
     manifestEntries.push({
       slug: item.slug,
       file: fileName,
+      isNewDownload,
       bytes: fileBytes.byteLength,
       sha256,
       displayName: item.displayName,
@@ -1102,6 +1277,7 @@ async function runDownload(limit: number | null) {
     uniqueImages: downloadedByImage.size,
     newlyDownloaded,
     reusedFromDisk,
+    reusedFromPublished,
     replacedStale,
     sharedCopies,
     totalKB: Number((uniqueFilesBytes / 1024).toFixed(1)),
@@ -1113,13 +1289,15 @@ async function runDownload(limit: number | null) {
   }, null, 2));
 }
 
-async function runSheets(onlySlugs: string[] | null) {
+async function runSheets(onlySlugs: string[] | null, newOnly = false) {
   const manifest = await readExistingManifest();
   if (!manifest) throw new Error("Önce `bun scripts/meal-images.ts download --all` çalıştırın.");
 
   const filtered = onlySlugs
     ? manifest.items.filter((item) => onlySlugs.includes(item.slug))
-    : manifest.items;
+    : newOnly
+      ? manifest.items.filter((item) => item.isNewDownload && !item.publishedWebp)
+      : manifest.items;
 
   const grouped = new Map<string, {
     imageFile: string;
@@ -1129,6 +1307,7 @@ async function runSheets(onlySlugs: string[] | null) {
   }>();
 
   for (const item of filtered) {
+    const sampleFile = item.publishedWebp ?? resolve(WORK_DIR, item.file);
     const existing = grouped.get(item.imageFile);
     if (existing) {
       if (!existing.dishes.includes(item.displayName)) {
@@ -1138,7 +1317,7 @@ async function runSheets(onlySlugs: string[] | null) {
     } else {
       grouped.set(item.imageFile, {
         imageFile: item.imageFile,
-        sampleFile: resolve(WORK_DIR, item.file),
+        sampleFile,
         dishes: [item.displayName],
         totalCount: item.count,
       });
@@ -1262,6 +1441,7 @@ async function runPublish() {
   if (!manifest) throw new Error("Önce `bun scripts/meal-images.ts download --all` çalıştırın.");
 
   const manifestBySlug = new Map(manifest.items.map((item) => [item.slug, item]));
+  const existingPublished = await readPublishedCatalogByImageFile();
   const matched = catalog.items.filter(
     (item) => item.status === "matched" && item.freeLicense && item.imageFile,
   );
@@ -1277,17 +1457,7 @@ async function runPublish() {
   await mkdir(PUBLIC_MEALS_DIR, { recursive: true });
 
   const usedAssetIds = new Set<string>();
-  const assets: Record<string, {
-    file: string;
-    src: string;
-    bytes: number;
-    wikiTitle: string;
-    imageFile: string;
-    license: string;
-    licenseUrl: string | null;
-    artist: string | null;
-    attributionUrl: string | null;
-  }> = {};
+  const assets: Record<string, PublishedAssetRecord> = {};
   const dishes: Record<string, string> = {};
   const creditsRows: Array<{
     file: string;
@@ -1302,31 +1472,49 @@ async function runPublish() {
     group.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key, "tr"));
     const primary = group[0];
     const sourceEntry = group.map((g) => manifestBySlug.get(g.slug)).find(Boolean);
-    if (!sourceEntry) {
-      throw new Error(`Yerel indirilen dosya bulunamadı: ${primary.displayName} (${imageFile})`);
+    const prevAsset = existingPublished.get(imageFile);
+
+    let assetId: string;
+    let webpName: string;
+    let destStatBytes: number;
+
+    if (prevAsset && (!sourceEntry || sourceEntry.publishedWebp || !(await nonEmptyFileExists(resolve(WORK_DIR, sourceEntry.file))))) {
+      assetId = prevAsset.assetId;
+      let suffix = 2;
+      while (usedAssetIds.has(assetId)) {
+        assetId = `${prevAsset.assetId}-${suffix++}`;
+      }
+      usedAssetIds.add(assetId);
+      webpName = prevAsset.asset.file;
+      destStatBytes = prevAsset.asset.bytes;
+    } else {
+      if (!sourceEntry) {
+        throw new Error(`Yerel indirilen dosya bulunamadı: ${primary.displayName} (${imageFile})`);
+      }
+      const sourcePath = resolve(WORK_DIR, sourceEntry.file);
+
+      assetId = primary.slug;
+      let suffix = 2;
+      while (usedAssetIds.has(assetId)) {
+        assetId = `${primary.slug}-${suffix++}`;
+      }
+      usedAssetIds.add(assetId);
+
+      webpName = `${assetId}.webp`;
+      const destPath = resolve(PUBLIC_MEALS_DIR, webpName);
+      await sharp(sourcePath)
+        .rotate()
+        .resize(280, 210, { fit: "cover", position: "attention" })
+        .webp({ quality: 78 })
+        .toFile(destPath);
+
+      destStatBytes = (await stat(destPath)).size;
     }
-    const sourcePath = resolve(WORK_DIR, sourceEntry.file);
 
-    let assetId = primary.slug;
-    let suffix = 2;
-    while (usedAssetIds.has(assetId)) {
-      assetId = `${primary.slug}-${suffix++}`;
-    }
-    usedAssetIds.add(assetId);
-
-    const webpName = `${assetId}.webp`;
-    const destPath = resolve(PUBLIC_MEALS_DIR, webpName);
-    await sharp(sourcePath)
-      .rotate()
-      .resize(280, 210, { fit: "cover", position: "attention" })
-      .webp({ quality: 78 })
-      .toFile(destPath);
-
-    const destStat = await stat(destPath);
     assets[assetId] = {
       file: webpName,
       src: `/meals/${webpName}`,
-      bytes: destStat.size,
+      bytes: destStatBytes,
       wikiTitle: primary.wikiTitle ?? primary.displayName,
       imageFile,
       license: primary.licenseShortName ?? "Bilinmeyen",
@@ -1418,10 +1606,10 @@ if (command === "probe") {
   const onlySlugs = onlyRaw
     ? onlyRaw.split(",").map((s) => s.trim()).filter(Boolean)
     : null;
-  await runSheets(onlySlugs);
+  await runSheets(onlySlugs, booleans.has("--new"));
 } else if (command === "publish") {
   await runPublish();
 } else {
-  console.log("Kullanım: bun scripts/meal-images.ts probe [--min-count 1] | download [--all | --limit 50] | sheets [--only slug1,slug2] | publish");
+  console.log("Kullanım: bun scripts/meal-images.ts probe [--min-count 1] | download [--all | --limit 50] | sheets [--only slug1,slug2 | --new] | publish");
   if (command && !booleans.has("--help")) process.exitCode = 1;
 }

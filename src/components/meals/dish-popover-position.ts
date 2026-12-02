@@ -9,12 +9,11 @@ export interface DishPopoverPlacement {
   left: number;
   top: number;
   side: "top" | "bottom";
-  caretLeft: number;
 }
 
 /**
- * Computes viewport-clamped floating preview coordinates and caret offset
- * so the dish photo opens immediately next to the clicked or hovered item.
+ * Computes viewport-clamped floating preview coordinates so the full-bleed
+ * dish photo opens immediately adjacent to the hovered or clicked item.
  */
 export function getMealDishPopoverPosition(
   anchor: DishAnchorRect,
@@ -23,7 +22,7 @@ export function getMealDishPopoverPosition(
   preferredSide: "top" | "bottom" = "bottom",
 ): DishPopoverPlacement {
   const margin = 8;
-  const gap = 8;
+  const gap = 6;
   const anchorBottom = anchor.top + anchor.height;
   const anchorCenter = anchor.left + anchor.width / 2;
   const spaceAbove = Math.max(0, anchor.top - gap - margin);
@@ -42,8 +41,5 @@ export function getMealDishPopoverPosition(
   const maxTop = Math.max(margin, viewport.height - popover.height - margin);
   const top = Math.round(Math.max(margin, Math.min(rawTop, maxTop)));
 
-  const maxCaret = Math.max(16, popover.width - 16);
-  const caretLeft = Math.round(Math.max(16, Math.min(anchorCenter - left, maxCaret)));
-
-  return { left, top, side, caretLeft };
+  return { left, top, side };
 }

@@ -41,18 +41,20 @@ interface WikiQueryResponse {
   };
 }
 
+interface CommonsPageEntry {
+  title: string;
+  missing?: boolean;
+  imageinfo?: Array<{
+    thumburl?: string;
+    descriptionurl?: string;
+    extmetadata?: Record<string, { value?: string }>;
+  }>;
+}
+
 interface CommonsResponse {
   query?: {
     normalized?: Array<{ from: string; to: string }>;
-    pages?: Array<{
-      title: string;
-      missing?: boolean;
-      imageinfo?: Array<{
-        thumburl?: string;
-        descriptionurl?: string;
-        extmetadata?: Record<string, { value?: string }>;
-      }>;
-    }>;
+    pages?: CommonsPageEntry[];
   };
 }
 
@@ -102,9 +104,81 @@ function resolveRedirectedPage(data: WikiQueryResponse, titles: string[], itemKe
   return null;
 }
 
+async function fetchCommonsPages(
+  fileTitles: string[],
+  fetchImpl: MealFetch,
+): Promise<{
+  ok: boolean;
+  normalized: Map<string, string>;
+  pages: Map<string, CommonsPageEntry>;
+}> {
+  const commonsUrl = new URL(COMMONS_API);
+  commonsUrl.searchParams.set("action", "query");
+  commonsUrl.searchParams.set("format", "json");
+  commonsUrl.searchParams.set("formatversion", "2");
+  commonsUrl.searchParams.set("titles", fileTitles.slice(0, 20).join("|"));
+  commonsUrl.searchParams.set("prop", "imageinfo");
+  commonsUrl.searchParams.set("iiprop", "url|extmetadata");
+  commonsUrl.searchParams.set("iiurlwidth", "330");
+
+  let commonsResponse: Response;
+  try {
+    commonsResponse = await fetchImpl(commonsUrl, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, normalized: new Map(), pages: new Map() };
+  }
+  if (!commonsResponse.ok) {
+    return { ok: false, normalized: new Map(), pages: new Map() };
+  }
+
+  let commonsData: CommonsResponse;
+  try {
+    commonsData = (await commonsResponse.json()) as CommonsResponse;
+  } catch {
+    return { ok: false, normalized: new Map(), pages: new Map() };
+  }
+
+  const normalized = new Map((commonsData.query?.normalized ?? []).map((e) => [e.from, e.to]));
+  const pages = new Map((commonsData.query?.pages ?? []).map((p) => [p.title, p]));
+  return { ok: true, normalized, pages };
+}
+
+function buildCommonsResolvedImage(
+  commonsPage: CommonsPageEntry | undefined,
+  wikiTitle: string,
+  fallbackThumbUrl: string | null,
+  fallbackAttributionUrl: string | null,
+): ResolvedMealImage | null {
+  const info = commonsPage?.imageinfo?.[0];
+  if (!commonsPage || commonsPage.missing || !info) return null;
+
+  const meta = info.extmetadata ?? {};
+  const license = stripHtml(meta.LicenseShortName?.value);
+  const isFree = Boolean(
+    license &&
+      FREE_LICENSE_PATTERN.test(license) &&
+      !/non-commercial|no-derivatives|fair use/iu.test(license),
+  );
+  const src = info.thumburl ?? fallbackThumbUrl;
+  if (!isFree || !license || !src) return null;
+
+  return {
+    source: "web",
+    src,
+    wikiTitle,
+    license,
+    licenseUrl: meta.LicenseUrl?.value?.trim() || null,
+    artist: stripHtml(meta.Artist?.value),
+    attributionUrl: info.descriptionurl ?? fallbackAttributionUrl,
+  };
+}
+
 /**
  * Creates a local-first meal image resolver that checks the bundled WebP
- * catalog first and only queries Turkish Wikipedia / Wikimedia Commons for
+ * catalog first and only queries Wikimedia Commons / Turkish Wikipedia for
  * unknown dishes, keeping an in-memory bounded TTL cache.
  */
 export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () => number = Date.now) {
@@ -123,6 +197,24 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
       expiresAt: now + (image ? HIT_TTL_MS : MISS_TTL_MS),
       image,
     });
+  }
+
+  async function lookupCommonsFiles(commonsFiles: string[], displayTitle: string): Promise<{
+    cacheable: boolean;
+    image: ResolvedMealImage | null;
+  }> {
+    if (commonsFiles.length === 0) return { cacheable: true, image: null };
+    const requestedTitles = commonsFiles.map((file) => `File:${file}`);
+    const fetched = await fetchCommonsPages(requestedTitles, fetchImpl);
+    if (!fetched.ok) return { cacheable: false, image: null };
+
+    for (const title of requestedTitles) {
+      const resolvedTitle = fetched.normalized.get(title) ?? title;
+      const page = fetched.pages.get(resolvedTitle) ?? fetched.pages.get(title);
+      const image = buildCommonsResolvedImage(page, displayTitle, null, null);
+      if (image) return { cacheable: true, image };
+    }
+    return { cacheable: true, image: null };
   }
 
   async function lookupOnWeb(titles: string[], itemKey: string): Promise<{
@@ -166,63 +258,19 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
     if (!page || !page.pageimage) return { cacheable: true, image: null };
 
     const fileTitle = `File:${page.pageimage}`;
-    const commonsUrl = new URL(COMMONS_API);
-    commonsUrl.searchParams.set("action", "query");
-    commonsUrl.searchParams.set("format", "json");
-    commonsUrl.searchParams.set("formatversion", "2");
-    commonsUrl.searchParams.set("titles", fileTitle);
-    commonsUrl.searchParams.set("prop", "imageinfo");
-    commonsUrl.searchParams.set("iiprop", "url|extmetadata");
-    commonsUrl.searchParams.set("iiurlwidth", "330");
+    const fetched = await fetchCommonsPages([fileTitle], fetchImpl);
+    if (!fetched.ok) return { cacheable: false, image: null };
 
-    let commonsResponse: Response;
-    try {
-      commonsResponse = await fetchImpl(commonsUrl, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-    } catch {
-      return { cacheable: false, image: null };
-    }
-    if (!commonsResponse.ok) return { cacheable: false, image: null };
-
-    let commonsData: CommonsResponse;
-    try {
-      commonsData = (await commonsResponse.json()) as CommonsResponse;
-    } catch {
-      return { cacheable: false, image: null };
-    }
-
-    const commonsPage = commonsData.query?.pages?.[0];
-    const info = commonsPage?.imageinfo?.[0];
-    if (!commonsPage || commonsPage.missing || !info) {
-      return { cacheable: true, image: null };
-    }
-
-    const meta = info.extmetadata ?? {};
-    const license = stripHtml(meta.LicenseShortName?.value);
-    const isFree = Boolean(
-      license &&
-        FREE_LICENSE_PATTERN.test(license) &&
-        !/non-commercial|no-derivatives|fair use/iu.test(license),
+    const resolvedTitle = fetched.normalized.get(fileTitle) ?? fileTitle;
+    const commonsPage = fetched.pages.get(resolvedTitle) ?? fetched.pages.get(fileTitle);
+    const fallbackUrl = `https://tr.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /gu, "_"))}`;
+    const image = buildCommonsResolvedImage(
+      commonsPage,
+      page.title,
+      page.thumbnail?.source ?? null,
+      fallbackUrl,
     );
-    const src = info.thumburl ?? page.thumbnail?.source ?? null;
-    if (!isFree || !license || !src) return { cacheable: true, image: null };
-
-    return {
-      cacheable: true,
-      image: {
-        source: "web",
-        src,
-        wikiTitle: page.title,
-        license,
-        licenseUrl: meta.LicenseUrl?.value?.trim() || null,
-        artist: stripHtml(meta.Artist?.value),
-        attributionUrl:
-          info.descriptionurl ??
-          `https://tr.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /gu, "_"))}`,
-      },
-    };
+    return { cacheable: true, image };
   }
 
   return async function resolveMealImage(dishName: string): Promise<ResolvedMealImage | null> {
@@ -241,11 +289,20 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
     if (pending) return pending;
 
     const task = (async () => {
-      const outcome = await lookupOnWeb(plan.exactTitles, plan.key);
-      if (outcome.cacheable) {
-        setCache(plan.key, outcome.image, clock());
+      if (plan.commonsFiles.length > 0) {
+        const commonsOutcome = await lookupCommonsFiles(plan.commonsFiles, plan.displayName);
+        if (!commonsOutcome.cacheable) return null;
+        if (commonsOutcome.image) {
+          setCache(plan.key, commonsOutcome.image, clock());
+          return commonsOutcome.image;
+        }
       }
-      return outcome.image;
+
+      const wikiOutcome = await lookupOnWeb(plan.exactTitles, plan.key);
+      if (wikiOutcome.cacheable) {
+        setCache(plan.key, wikiOutcome.image, clock());
+      }
+      return wikiOutcome.image;
     })().finally(() => inFlight.delete(plan.key));
 
     inFlight.set(plan.key, task);

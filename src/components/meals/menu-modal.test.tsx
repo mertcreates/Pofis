@@ -20,39 +20,36 @@ afterEach(() => clearWebMealImageCacheForTests());
 
 test("getMealDishPopoverPosition tercih yönünü, ters çevirmeyi ve 390 px kenar sınırlamasını uygular", () => {
   const desktop = { width: 728, height: 640 };
-  const pop = { width: 196, height: 184 };
+  const pop = { width: 204, height: 153 };
 
-  // Yeterli alan varken bottom tercihi altta açılır ve ok tetikleyiciyi gösterir.
+  // Yeterli alan varken bottom tercihi 6 px boşlukla altta açılır.
   const bottom = getMealDishPopoverPosition({ left: 100, top: 200, width: 120, height: 24 }, pop, desktop, "bottom");
   expect(bottom.side).toBe("bottom");
-  expect(bottom.top).toBe(232);
-  expect(bottom.left).toBe(62);
-  expect(bottom.caretLeft).toBe(98);
+  expect(bottom.top).toBe(230);
+  expect(bottom.left).toBe(58);
 
   // Alt satır (finishes) top tercihiyle üste açılır.
   const topFinish = getMealDishPopoverPosition({ left: 260, top: 440, width: 110, height: 22 }, pop, desktop, "top");
   expect(topFinish.side).toBe("top");
-  expect(topFinish.top).toBe(248);
+  expect(topFinish.top).toBe(281);
 
   // Üst kenarda alan yoksa bottom yönüne çevrilir.
   const flippedDown = getMealDishPopoverPosition({ left: 180, top: 40, width: 100, height: 24 }, pop, desktop, "top");
   expect(flippedDown.side).toBe("bottom");
-  expect(flippedDown.top).toBe(72);
+  expect(flippedDown.top).toBe(70);
 
   // Alt kenara yakınken üstte daha çok yer varsa top yönüne çevrilir.
   const flippedUp = getMealDishPopoverPosition({ left: 180, top: 560, width: 100, height: 24 }, pop, desktop, "bottom");
   expect(flippedUp.side).toBe("top");
-  expect(flippedUp.top).toBe(368);
+  expect(flippedUp.top).toBe(401);
 
-  // 390 px dar ekranda sağ ve sol taşmayı önleyip caretLeft'i sınırlar.
+  // 390 px dar ekranda sağ ve sol taşmayı önler.
   const narrowViewport = { width: 390, height: 800 };
   const clampedRight = getMealDishPopoverPosition({ left: 320, top: 200, width: 60, height: 22 }, pop, narrowViewport, "bottom");
-  expect(clampedRight.left).toBe(186);
-  expect(clampedRight.caretLeft).toBe(164);
+  expect(clampedRight.left).toBe(178);
 
   const clampedLeft = getMealDishPopoverPosition({ left: 10, top: 200, width: 16, height: 22 }, pop, narrowViewport, "bottom");
   expect(clampedLeft.left).toBe(8);
-  expect(clampedLeft.caretLeft).toBe(16);
 });
 
 test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, geneli atlar, geçici hatayı önbelleklemez", async () => {
@@ -115,6 +112,22 @@ test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, genel
   const cached = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch);
   expect(cached?.src).toBe(recovered?.src);
   expect(attempt).toBe(2);
+
+  // Wikimedia thumb.wikimedia.org URL'leri de istemcide kabul edilmeli.
+  const thumbFetch = (async () => Response.json({
+    image: {
+      source: "web",
+      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Pide_-_Ayran.jpg/330px-Pide_-_Ayran.jpg",
+      wikiTitle: "Karadeniz pidesi",
+      license: "CC BY-SA 4.0",
+      licenseUrl: null,
+      artist: null,
+      attributionUrl: null,
+    },
+  })) as unknown as typeof fetch;
+  const thumbResolved = await resolveWebMealImage("Bilinmeyen Trabzon Pidesi", thumbFetch);
+  expect(thumbResolved?.source).toBe("web");
+  expect(thumbResolved?.src).toMatch(/^https:\/\/thumb\.wikimedia\.org\//);
 });
 
 test("MealTrayView gerçek menüde A1 odak kartlarını, bitişik kamera simgesini, kısaltmaları ve genel öğe sade metnini korur", () => {

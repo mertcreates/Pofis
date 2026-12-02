@@ -7,8 +7,8 @@ import { ui } from "@/lib/ui-text.js";
 import { getMealDishPopoverPosition, type DishPopoverPlacement } from "./dish-popover-position";
 
 /**
- * Renders the floating dish photo preview directly beside its trigger using the
- * modal dialog's top layer so `preserveMealHeight` stays undisturbed.
+ * Renders the floating full-bleed dish photo preview directly beside its trigger
+ * using the modal dialog's top layer so `preserveMealHeight` stays undisturbed.
  */
 export function DishPreviewPopover({
   dishName,
@@ -74,16 +74,13 @@ export function DishPreviewPopover({
         bounds,
         {
           width: popRect.width || pop.offsetWidth || 204,
-          height: popRect.height || pop.offsetHeight || 156,
+          height: popRect.height || pop.offsetHeight || 153,
         },
         viewport,
         preferredSide,
       );
       setPlacement((current) =>
-        current?.left === next.left
-        && current.top === next.top
-        && current.side === next.side
-        && current.caretLeft === next.caretLeft
+        current?.left === next.left && current.top === next.top && current.side === next.side
           ? current
           : next,
       );
@@ -108,7 +105,6 @@ export function DishPreviewPopover({
     left: placement?.left ?? 0,
     top: placement?.top ?? 0,
     visibility: placement ? "visible" : "hidden",
-    "--caret-left": `${placement?.caretLeft ?? 96}px`,
   } as CSSProperties;
 
   return createPortal(
@@ -124,7 +120,6 @@ export function DishPreviewPopover({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <span className="meal-dish-popover-caret" aria-hidden="true" />
       <img
         className="meal-dish-popover-img"
         src={image.src}

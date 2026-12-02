@@ -23,8 +23,10 @@ function setBoundedWebCache(key: string, value: ResolvedMealImage | null) {
 
 function isAllowedImageSrc(src: unknown): src is string {
   return (
-    typeof src === "string" &&
-    (src.startsWith("/meals/") || src.startsWith("https://upload.wikimedia.org/"))
+    typeof src === "string"
+    && (src.startsWith("/meals/")
+      || src.startsWith("https://upload.wikimedia.org/")
+      || src.startsWith("https://thumb.wikimedia.org/"))
   );
 }
 

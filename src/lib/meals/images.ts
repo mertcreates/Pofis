@@ -1,5 +1,9 @@
 import rawCatalog from "./image-catalog.json";
-import { normalizeMealLookupKey } from "./normalize";
+import {
+  normalizeMealLookupKey,
+  planWikipediaLookup,
+  stripLeadingQualifierChain,
+} from "./normalize";
 
 export interface LocalMealAsset {
   file: string;
@@ -32,18 +36,9 @@ export interface ResolvedMealImage {
 
 const catalog = rawCatalog as MealImageCatalog;
 
-/**
- * Resolves a meal name synchronously against the curated local WebP catalog
- * under `public/meals/` without performing any network request.
- */
-export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
-  const key = normalizeMealLookupKey(dishName);
-  if (!key) return null;
-  const assetId = catalog.dishes[key];
-  if (!assetId) return null;
+function resolveCatalogAsset(assetId: string): ResolvedMealImage | null {
   const asset = catalog.assets[assetId];
   if (!asset) return null;
-
   return {
     source: "local",
     src: asset.src,
@@ -54,6 +49,30 @@ export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
     artist: asset.artist,
     attributionUrl: asset.attributionUrl,
   };
+}
+
+/**
+ * Resolves a meal name synchronously against the curated local WebP catalog
+ * under `public/meals/` without performing any network request.
+ */
+export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
+  const key = normalizeMealLookupKey(dishName);
+  if (!key) return null;
+  const directId = catalog.dishes[key];
+  if (directId) {
+    return resolveCatalogAsset(directId);
+  }
+  if (planWikipediaLookup(dishName).skipReason === "generic") {
+    return null;
+  }
+  for (const strippedKey of stripLeadingQualifierChain(key)) {
+    if (planWikipediaLookup(strippedKey).skipReason === "generic") continue;
+    const fallbackId = catalog.dishes[strippedKey];
+    if (fallbackId) {
+      return resolveCatalogAsset(fallbackId);
+    }
+  }
+  return null;
 }
 
 /**

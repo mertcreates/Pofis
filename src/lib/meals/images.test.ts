@@ -20,6 +20,12 @@ test("bilinen yemekler ve kısaltmalı adlar yerel WebP görseline çözülür",
     "ZYT.Enginar",
     "Domates Çorba",
     "Patates Bulancar",
+    "Kıbrıs Tatlısı",
+    "Köz Biber Çorba",
+    "Sucuklu Pide",
+    "Kremalı Domates Çorba",
+    "Hamsi Tava",
+    "Revani",
   ]) {
     const resolved = findLocalMealImage(name);
     expect(resolved).not.toBeNull();

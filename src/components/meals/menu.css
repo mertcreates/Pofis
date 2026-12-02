@@ -97,11 +97,8 @@
 .meal-dish-tail { white-space: nowrap; }
 .meal-dish-cam-icon { display: inline-block; vertical-align: -1.5px; margin-left: 4px; color: var(--muted); transition: color 150ms ease-out; }
 .meal-dish-trigger:hover .meal-dish-cam-icon, .meal-dish-trigger[aria-pressed="true"] .meal-dish-cam-icon, .meal-dish-trigger.is-preview-active .meal-dish-cam-icon { color: var(--accent-text); }
-.meal-dish-popover { position: fixed; inset: auto; z-index: 30; width: min(204px, calc(100vw - 16px)); margin: 0; padding: 6px; overflow: visible; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); box-shadow: var(--popover-shadow); }
-.meal-dish-popover-caret { position: absolute; left: var(--caret-left, 50%); width: 9px; height: 9px; background: var(--paper); pointer-events: none; }
-.meal-dish-popover[data-side="bottom"] .meal-dish-popover-caret { top: -5px; transform: translateX(-50%) rotate(45deg); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.meal-dish-popover[data-side="top"] .meal-dish-popover-caret { bottom: -5px; transform: translateX(-50%) rotate(45deg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.meal-dish-popover-img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; object-fit: cover; background: var(--surface-subtle); }
+.meal-dish-popover { position: fixed; inset: auto; z-index: 30; width: min(204px, calc(100vw - 16px)); margin: 0; padding: 0; overflow: hidden; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-subtle); box-shadow: var(--popover-shadow); }
+.meal-dish-popover-img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-subtle); }
 .meal-finishes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 12px 4px 4px; border-top: 1px solid var(--meal-divider); }
 .meal-side-card--finish { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .meal-side-card--finish .meal-side-card-heading { margin-bottom: 4px; }
