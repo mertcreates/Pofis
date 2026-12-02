@@ -12,6 +12,9 @@ export const desktopScenarios = [
   { id: "weekend", label: "Hafta sonu", time: "14:30:00" },
   { id: "no-entry", label: "Henüz giriş yok", time: "09:30:00" },
   { id: "uncertain", label: "Eksik giriş kaydı", time: "14:30:00" },
+  { id: "morning-entry", label: "Sabah girişi alındı", time: "09:05:00" },
+  { id: "catch-up", label: "Açık kapatma", time: "17:15:00" },
+  { id: "weekly-goal", label: "Haftalık hedef günü", time: "16:30:00" },
 ] as const;
 
 export type DesktopScenarioId = typeof desktopScenarios[number]["id"];
@@ -21,15 +24,17 @@ export function createScenarioFixture(id: DesktopScenarioId, realNow: number) {
   const scenario = desktopScenarios.find(value => value.id === id);
   if (!scenario) throw new Error("Bilinmeyen masaüstü senaryosu.");
   const week = weekStart(dateKey(realNow));
-  const today = addDays(week, id === "weekend" ? 5 : 2);
+  const today = addDays(week, id === "weekend" ? 5 : id === "weekly-goal" ? 4 : 2);
   const at = sourceTimestamp(today, scenario.time)!;
   const end = sourceTimestamp(today, "23:59:59")!;
   let plans = emptyWorkPlans();
   if (id === "leave") plans = changeWeekPlan(plans, week, plans.defaultPlan, [], undefined, [2]);
   const passages: Report["passages"] = [];
-  for (let day = 0; day < (id === "weekend" ? 5 : 2); day++) {
+  const priorDayCount = id === "weekend" ? 5 : id === "weekly-goal" ? 4 : 2;
+  for (let day = 0; day < priorDayCount; day++) {
     const date = addDays(week, day);
-    passages.push({ date, time: "09:00:00", direction: "in" }, { date, time: "17:00:00", direction: "out" });
+    const exitTime = id === "catch-up" && day === 0 ? "16:30:00" : "17:00:00";
+    passages.push({ date, time: "09:00:00", direction: "in" }, { date, time: exitTime, direction: "out" });
   }
   if (id === "uncertain") {
     passages.push({ date: today, time: "09:00:00", direction: "out" }, { date: today, time: "13:00:00", direction: "out" });

@@ -41,6 +41,21 @@ test("senaryolar gerçek rapor/plan/hedef hesaplarına girer; hafta sonu ve izin
       expect(day.recordIssues.length).toBeGreaterThan(0); expect(goal).toBeNull();
     } else if (id === "completed") {
       expect(day.recordedSeconds).toBe(8 * 3600); expect(day.liveSeconds).toBeNull(); expect(goal).toBeNull();
+    } else if (id === "morning-entry") {
+      expect(goal?.at).toBe(Date.parse("2026-10-21T17:00:00+03:00"));
+      expect(goal?.firstEntry).toBe(Date.parse("2026-10-21T09:00:00+03:00"));
+      expect(day.source.total).toBe(300);
+      expect(goal!.at - runtime.now()).toBe(28500000);
+    } else if (id === "catch-up") {
+      expect(goal?.at).toBe(Date.parse("2026-10-21T17:00:00+03:00"));
+      expect(goal?.catchUpAt).toBe(Date.parse("2026-10-21T17:30:00+03:00"));
+      expect(day.source.total).toBe(29700);
+    } else if (id === "weekly-goal") {
+      expect(dateKey(runtime.now())).toBe("2026-10-23");
+      expect(goal?.at).toBe(Date.parse("2026-10-23T17:00:00+03:00"));
+      expect(goal?.weeklyAt).toBe(Date.parse("2026-10-23T17:00:00+03:00"));
+      expect(goal?.weeklyTargetSeconds).toBe(144000);
+      expect(day.source.total).toBe(27000);
     } else {
       expect(goal?.at).toBe(Date.parse("2026-10-21T17:00:00+03:00"));
       expect(day.source.total).toBe(id === "near-goal" ? 28740 : id === "overtime" ? 30600 : 19800);

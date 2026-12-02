@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { DashboardView } from "@/components/dashboard/view";
-import { MiniDashboardCard } from "@/components/mini/mini-dashboard";
+import { formatMiniMealLine, MiniDashboardCard } from "@/components/mini/mini-dashboard";
 import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { clearPofiMoments } from "@/data/pofi-moments";
+import { clearOfficeRhythmCache } from "@/data/use-office-rhythm";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import type { demoData } from "./report";
 import { demoDays, previewDemoDay } from "./navigation";
+import { resetDemoCampaignState, seedDemoSeenCampaigns } from "./campaigns";
+import { findDemoMealMenu } from "./meals";
 import { useDemoClock } from "./use-demo-clock";
 import { useDemoNotifications } from "./use-notifications";
 import { DemoDayPicker } from "./day-picker";
@@ -41,9 +44,14 @@ export function DemoDashboard({
   const [historical, setHistorical] = useState(false);
   const [view, setView] = useState<DemoView>("attendance");
   const [miniPinned, setMiniPinned] = useState(false);
+  const [miniShowMeal, setMiniShowMeal] = useState(true);
   const [errorPreview, setErrorPreview] = useState<ErrorPreviewState>(initialErrorPreview);
   const [noticePreview, setNoticePreview] = useState<NoticePreviewState>(initialNoticePreview);
   const notifications = useDemoNotifications();
+
+  useEffect(() => {
+    seedDemoSeenCampaigns();
+  }, []);
   const week = weekStart(date);
   const dates = demoDays(week, capturedAt);
   const selectWeek = useCallback(
@@ -79,6 +87,10 @@ export function DemoDashboard({
     };
   }, [reports, week, date, capturedAt, extraMinutes, omittedDates, revision, historical]);
   const now = useDemoClock(report.now, !historical && extraMinutes > 0);
+  const miniMealLine = useMemo(
+    () => (miniShowMeal ? formatMiniMealLine(findDemoMealMenu(dateKey(now))) : null),
+    [miniShowMeal, now],
+  );
   function selectDate(next: string) {
     const nextWeek = weekStart(next);
     if (
@@ -97,6 +109,11 @@ export function DemoDashboard({
     setOmittedDates([]);
     clearPromptedMissingDates("demo");
     clearPofiMoments("demo");
+    clearOfficeRhythmCache();
+    resetDemoCampaignState();
+    notifications.reset();
+    setMiniPinned(false);
+    setMiniShowMeal(true);
     setPromptReset(value => value + 1);
     setHistorical(false);
     setErrorPreview(initialErrorPreview);
@@ -210,6 +227,9 @@ export function DemoDashboard({
               userLockedDays={workPlans.userLockedDays}
               planError={workPlans.error}
               pinned={miniPinned}
+              showMeal={miniShowMeal}
+              mealLine={miniMealLine}
+              onToggleMeal={() => setMiniShowMeal(current => !current)}
               onTogglePin={() => setMiniPinned(current => !current)}
               onRefresh={refresh}
               onOpenMain={() => setView("attendance")}

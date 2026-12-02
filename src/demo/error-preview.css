@@ -28,5 +28,10 @@
 .demo-notice-help { margin: 12px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.6; }
 .demo-notice-preview { margin-bottom: 40px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
 .demo-preview-open { margin-top: 16px; }
+.demo-rhythm-state-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-top: 16px; border-radius: var(--radius-control); background: var(--surface-subtle); }
+.demo-rhythm-state-switch button { min-height: var(--control-compact); padding: 6px 12px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 13px; }
+.demo-rhythm-state-switch button[aria-pressed="true"] { background: var(--segment-active); border-color: var(--segment-active-border); color: var(--accent-text); box-shadow: var(--card-shadow); font-weight: 600; }
+.demo-rhythm-state-switch button:hover:not([aria-pressed="true"]) { background: var(--surface-hover); color: var(--ink); }
+.demo-local-surface { margin-top: 16px; }
 .demo-mini-workbench { display: grid; justify-items: center; padding: 8px 0 32px; }
 .demo-mini-frame { width: min(360px, 100%); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); overflow: hidden; }

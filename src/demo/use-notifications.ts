@@ -2,13 +2,13 @@
 
 import { ui } from "../lib/ui-text.js";
 
-import { useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { NotificationSettingsSource } from "@/components/notifications/settings";
 import type { NotificationSettingsActions, NotificationStatus } from "@/desktop/notification-contract";
 import { defaultNotificationPreferences, readNotificationPreferences } from "@/domain/rules/notifications";
 
-export function useDemoNotifications(): NotificationSettingsSource {
-  const [status, setStatus] = useState<NotificationStatus>(() => ({
+function createInitialDemoNotificationStatus(): NotificationStatus {
+  return {
     active: true,
     preferences: defaultNotificationPreferences(),
     telegram: { connected: false, label: "" },
@@ -18,11 +18,18 @@ export function useDemoNotifications(): NotificationSettingsSource {
     refreshError: "",
     recordError: "",
     deliveryErrors: {},
-  }));
+  };
+}
 
-  const actions: NotificationSettingsActions = {
+export function useDemoNotifications(): NotificationSettingsSource & { reset: () => void } {
+  const [status, setStatus] = useState<NotificationStatus>(createInitialDemoNotificationStatus);
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
+  const actions = useMemo<NotificationSettingsActions>(() => ({
     async save(preferences) {
-      const next = { ...status, preferences: readNotificationPreferences(preferences) };
+      const next = { ...statusRef.current, preferences: readNotificationPreferences(preferences) };
+      statusRef.current = next;
       setStatus(next);
       return next;
     },
@@ -30,19 +37,27 @@ export function useDemoNotifications(): NotificationSettingsSource {
       return [{ id: "123456789", name: ui.demoMessages.person }];
     },
     async connectTelegram() {
-      const next = { ...status, telegram: { connected: true, label: ui.demoMessages.bot } };
+      const next = { ...statusRef.current, telegram: { connected: true, label: ui.demoMessages.bot } };
+      statusRef.current = next;
       setStatus(next);
       return next;
     },
     async disconnectTelegram() {
-      const next = { ...status, telegram: { connected: false, label: "" } };
+      const next = { ...statusRef.current, telegram: { connected: false, label: "" } };
+      statusRef.current = next;
       setStatus(next);
       return next;
     },
     async test() {
       // Demo delivery succeeds locally without contacting a provider.
     },
-  };
+  }), []);
 
-  return { mode: "desktop", status, actions, error: "" };
+  const reset = useCallback(() => {
+    const initial = createInitialDemoNotificationStatus();
+    statusRef.current = initial;
+    setStatus(initial);
+  }, []);
+
+  return { mode: "desktop", status, actions, error: "", reset };
 }

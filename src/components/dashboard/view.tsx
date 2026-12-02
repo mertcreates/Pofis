@@ -270,7 +270,7 @@ export function DashboardView({
           onSessionExpired: pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired,
           loader: demoCampaignLoader,
           today: navigationDate,
-          accountKey,
+          accountKey: data.kind === "demo" ? String(promptReset) : accountKey,
         } : null}
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}

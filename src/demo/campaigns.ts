@@ -1,5 +1,8 @@
+import { writeCampaignFavorites } from "@/data/campaign-favorites";
+import { readSeenCampaignIds, writeSeenCampaignIds } from "@/data/campaign-seen";
 import type { CampaignDemoLoader } from "@/data/use-campaigns";
 import type { CampaignItem } from "@/lib/campaigns/types";
+import { ui } from "@/lib/ui-text.js";
 
 export const demoCampaigns: CampaignItem[] = [
   {
@@ -352,7 +355,7 @@ export const demoCampaigns: CampaignItem[] = [
     endDate: "2027-02-20",
     rateSummary: null,
     rateInFile: true,
-    cardSummary: "İndirim oranları kurum portalındaki ek fiyat listesinde yer alır.",
+    cardSummary: ui.campaigns.rateInFileNotice,
     eligibility: "TRT çalışanları ve 1. derece yakınları",
     requirement: "TRT Kurum kimlik kartı",
     channel: "İstanbul şubeleri",
@@ -369,6 +372,24 @@ export const demoCampaigns: CampaignItem[] = [
     portalUrl: "https://kurumsal.trt.net.tr/bize-ozel/uskudar-universitesi-dis-hastanesi-nden-bize-ozel-indirim",
   },
 ];
+
+export const DEMO_NEW_CAMPAIGN_COUNT = 2;
+
+function baselineDemoSeenIds(): string[] {
+  return demoCampaigns.slice(DEMO_NEW_CAMPAIGN_COUNT).map((item) => item.id);
+}
+
+export function seedDemoSeenCampaigns(storage?: Pick<Storage, "getItem" | "setItem">): void {
+  if (readSeenCampaignIds("demo", storage) !== null) return;
+  writeSeenCampaignIds(baselineDemoSeenIds(), "demo", storage);
+}
+
+export function resetDemoCampaignState(
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+  writeCampaignFavorites([], "demo", storage);
+  writeSeenCampaignIds(baselineDemoSeenIds(), "demo", storage);
+}
 
 export function createDemoCampaignLoader(): CampaignDemoLoader {
   return async () => ({

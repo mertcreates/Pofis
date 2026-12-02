@@ -63,7 +63,10 @@ export function DemoNoticePreview({ state, onChange, today, notes }: {
   switch (state.scenario) {
     case "plan-validation":
     case "plan-storage":
+    case "plan-holiday-uncovered":
     case "notebook":
+    case "moments-empty":
+    case "rhythm-states":
       return <div className="demo-notice-preview"><DemoLocalPreview key={state.scenario}
         scenario={state.scenario} today={today} notes={notes} /></div>;
     case "stale":
