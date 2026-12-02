@@ -3,8 +3,14 @@ import { Fragment, useId, useRef, useState } from "react";
 import { ChevronDown, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { ui } from "@/lib/ui-text.js";
 import {
-  completeWeekPlan, editRequiredMinutes, halfLeaveWorkMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayLeaveMode, setDayMinutes, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type DayLeaveMode, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
+  completeWeekPlan, editRequiredMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayLeaveMode, setDayMinutes, weekBaselineLeaves, weekBaselinePlan, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type DayLeaveMode, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
+import {
+  PUBLIC_HOLIDAY_MAX_YEAR,
+  PUBLIC_HOLIDAY_MIN_YEAR,
+  weekHolidayCoverageIssue,
+  weekPublicHolidays,
+} from "@/domain/rules/public-holidays";
 import { weekLabel, durationText, formatClock } from "@/domain/time";
 import { parsePlanClock, parsePlanDuration, planDisplayMinutes, stepPlanDuration } from "@/domain/rules/plan-duration";
 import { weekday, weekStart } from "@/domain/rules/calendar";
@@ -114,13 +120,24 @@ export function PlanEditor({
   const canApplyToOtherDays = activePlan.some((minutes, day) => day !== selectedDay &&
     (scope === "week" ? resolved.eligible[day] : minutes > 0) &&
     (scope === "week" ? resolved.displaySeconds[day] / 60 : minutes) !== value);
+  const holidays = weekPublicHolidays(week);
+  const baselineLeaves = weekBaselineLeaves(defaultPlan, week);
+  const baselinePlan = weekBaselinePlan(defaultPlan, week);
+  const resetLeaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
+    resolved.locked[day] ? leaveDays.includes(day) : baselineLeaves.full.includes(day),
+  ).flatMap((active, day) => active ? [day] : []);
+  const resetHalfLeaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
+    resolved.locked[day] ? halfLeaveDays.includes(day) : baselineLeaves.half.includes(day) && !resetLeaveDays.includes(day),
+  ).flatMap((active, day) => active ? [day] : []);
   const resetTotal = referenceWeekTarget(
     defaultPlan,
-    leaveDays.filter(day => resolved.locked[day]),
-    halfLeaveDays.filter(day => resolved.locked[day]),
+    resetLeaveDays,
+    resetHalfLeaveDays,
   );
-  const canReset = Object.keys(times).some(day => !resolved.locked[Number(day)]) || userLockedDays.length > 0 || targetSeconds !== resetTotal || leaveDays.some(day => !resolved.locked[day]) || halfLeaveDays.some(day => !resolved.locked[day]) || plan.some((minutes, day) =>
-    !resolved.locked[day] && (minutes !== defaultPlan[day] || zeroOpenDays.includes(day)));
+  const canReset = Object.keys(times).some(day => !resolved.locked[Number(day)]) || userLockedDays.length > 0 || targetSeconds !== resetTotal || plan.some((minutes, day) =>
+    !resolved.locked[day] && (minutes !== baselinePlan[day] || zeroOpenDays.includes(day) || leaveDays.includes(day) !== baselineLeaves.full.includes(day) || halfLeaveDays.includes(day) !== baselineLeaves.half.includes(day)));
+  const selectedHoliday = scope === "week" ? holidays[selectedDay] : undefined;
+  const uncoveredHolidayYear = scope === "week" ? weekHolidayCoverageIssue(week) : null;
   const weekPrefix = week === weekStart(today) ? ui.currentWeek : copy.selectedWeek;
   const weekRange = weekLabel(week, true, today);
 
@@ -198,6 +215,11 @@ export function PlanEditor({
         {scope === "week" && resolved.unallocatedSeconds !== 0 && !preservedSurplus && <InlineNotice tone="warning">
           {copy.unallocated(durationText(Math.abs(resolved.unallocatedSeconds)), resolved.unallocatedSeconds > 0)}
         </InlineNotice>}
+        {uncoveredHolidayYear !== null && (
+          <InlineNotice tone="info">
+            {copy.holidayCalendarUncovered(uncoveredHolidayYear, PUBLIC_HOLIDAY_MIN_YEAR, PUBLIC_HOLIDAY_MAX_YEAR)}
+          </InlineNotice>
+        )}
         {scope === "week" && <PlanSummary targetSeconds={defaultTotal} totalSeconds={total} />}
         <div className="work-plan-heading">
           <h3>{ui.workingDays}</h3>
@@ -211,6 +233,9 @@ export function PlanEditor({
             const dayLocked = scope === "week" && resolved.locked[day];
             const leave = scope === "week" && leaveDays.includes(day);
             const dayHalfLeave = scope === "week" && !leave && halfLeaveDays.includes(day);
+            const dayHoliday = scope === "week" ? holidays[day] : undefined;
+            const dayFullHoliday = Boolean(dayHoliday?.kind === "full" && leave);
+            const dayHalfHoliday = Boolean(dayHoliday?.kind === "half" && dayHalfLeave);
             const open = scope === "week" ? resolved.workingDays[day] : minutes > 0;
             const carried = scope === "week" && resolved.displaySeconds[day] !== minutes * 60;
             const displayedSeconds = recorded ?? (carried ? resolved.displaySeconds[day] : minutes * 60);
@@ -219,7 +244,7 @@ export function PlanEditor({
             return (
             <button key={day} type="button" className="work-plan-day"
               data-open={open || dayLocked} data-locked={dayLocked || userLockedDays.includes(day)} aria-pressed={selectedDay === day}
-              aria-label={`${ui.weekdays[day].long}, ${dayLocked && recorded === null ? copy.unknownDuration : recorded !== null || open ? durationText(displayedSeconds) : (leave ? copy.onLeave : copy.closed).toLocaleLowerCase("tr-TR")}${dayHalfLeave ? `, ${copy.halfLeave}` : ""}${dayLocked ? `, ${copy.locked}` : userLockedDays.includes(day) ? `, ${copy.userLocked}` : ""}`}
+              aria-label={`${ui.weekdays[day].long}${dayHoliday ? `, ${dayHoliday.name}` : ""}, ${dayLocked && recorded === null ? copy.unknownDuration : recorded !== null || open ? durationText(displayedSeconds) : (dayFullHoliday ? copy.publicHoliday : leave ? copy.onLeave : copy.closed).toLocaleLowerCase("tr-TR")}${dayHalfLeave ? `, ${dayHalfHoliday ? copy.halfPublicHoliday : copy.halfLeave}` : ""}${dayLocked ? `, ${copy.locked}` : userLockedDays.includes(day) ? `, ${copy.userLocked}` : ""}`}
               onClick={() => { setPlannerDay(null); setSelectedDay(day); }}>
               <span className="work-plan-day-label"><strong>{ui.weekdays[day].short}</strong>
                 {(dayLocked || (scope === "week" && userLockedDays.includes(day))) && <LockKeyhole size={10} aria-hidden="true" />}</span>
@@ -227,8 +252,8 @@ export function PlanEditor({
                 ? displayed.split(/ (?=\d)/).map((part, index) => (
                   <Fragment key={index}>{index > 0 && " "}<span className="work-plan-duration-part">{part}</span></Fragment>
                 ))
-                : leave ? copy.onLeave : "–"}</span>
-              {dayHalfLeave && <span className="work-plan-half-tag">{copy.halfLeaveShort}</span>}
+                : dayFullHoliday ? copy.publicHolidayShort : leave ? copy.onLeave : "–"}</span>
+              {dayHalfLeave && <span className="work-plan-half-tag">{dayHalfHoliday ? copy.halfPublicHolidayShort : copy.halfLeaveShort}</span>}
             </button>
           ); })}
         </div>
@@ -237,6 +262,7 @@ export function PlanEditor({
             <div className="work-plan-editor-top">
               <div className="work-plan-day-title">
                 <strong id={`${id}-day`}>{ui.weekdays[selectedDay].long}</strong>
+                {selectedHoliday && <span className="work-plan-holiday-note">{selectedHoliday.name} · {selectedHoliday.kind === "full" ? copy.publicHoliday : copy.halfPublicHoliday}</span>}
                 <span>{copy.plannedLabel} {hours(planDisplayMinutes(plan[selectedDay] * 60, "required"))}
                   {selectedDifferent && <> · {copy.defaultLabel} {hours(defaultPlan[selectedDay])}</>}
                 </span>
@@ -262,6 +288,7 @@ export function PlanEditor({
           <div className="work-plan-editor-top">
             <div className="work-plan-day-title">
               <strong id={`${id}-day`}>{ui.weekdays[selectedDay].long}</strong>
+              {selectedHoliday && <span className="work-plan-holiday-note">{selectedHoliday.name} · {selectedHoliday.kind === "full" ? copy.publicHoliday : copy.halfPublicHoliday}</span>}
               <div className="work-plan-day-options">
                 {scope === "week" && defaultPlan[selectedDay] > 0 ? (
                   <div className="work-plan-day-modes" role="group" aria-label={copy.dayModeLabel}>

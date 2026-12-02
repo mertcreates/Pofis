@@ -660,7 +660,7 @@ test("menü çubuğu hedefi bildirimlerin ortak planından gelir, çıkış ve o
   const f = fixture();
   await f.runtime.sync(plans);
   await f.runtime.refresh();
-  expect(f.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00") });
+  expect(f.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00"), firstEntry: at("09:00:00") });
   f.time("16:59:00");
   await f.runtime.tick();
   expect(f.goals.at(-1)?.at).toBe(at("17:00:00"));
@@ -678,7 +678,7 @@ test("açığı kapatma hedefi saatinde tetiklenir, erken çıkışta iptal edil
   f.deps.sendNative = async (title, body) => { delivered.push({ title, body }); };
   await f.runtime.sync(plans);
   await f.runtime.refresh();
-  expect(f.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00"), catchUpAt: at("17:45:00") });
+  expect(f.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00"), firstEntry: at("09:00:00"), catchUpAt: at("17:45:00") });
 
   await f.runtime.save({
     ...defaultNotificationPreferences(),
@@ -714,7 +714,7 @@ test("açığı kapatma hedefi saatinde tetiklenir, erken çıkışta iptal edil
   midnight.report.passages[1].time = "09:30:00"; // 7 sa 30 dk açık -> 00:30 ertesi gün
   await midnight.runtime.sync(plans);
   await midnight.runtime.refresh();
-  expect(midnight.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00") });
+  expect(midnight.goals.at(-1)).toEqual({ date: "2026-10-21", at: at("17:00:00"), firstEntry: at("09:00:00") });
   f.runtime.pause();
   early.runtime.pause();
   midnight.runtime.pause();
@@ -757,4 +757,470 @@ test("bir dakikadan yakın hedef ve açığı kapatma yalnız iki bildirim de a�
   expect(single).toEqual(["Haftalık açığın kapandı"]);
   f.runtime.pause();
   onlyCatchUp.runtime.pause();
+});
+
+test("Cuma günü haftalık 40 saat hedefine erken ulaşma, çakışma birleştirme ve hedef zaten dolduğunda atlama", async () => {
+  const friday = (time: string) => Date.parse(`2026-10-23T${time}+03:00`);
+  const createFridayFixture = (priorExtraMinutes: number) => {
+    let clock = friday("09:00:00");
+    const identity: NotificationSession = { accountId: "a".repeat(64), expiresAt: friday("23:59:00") };
+    const records = new Map<string, NotificationAccount>();
+    const delivered: { title: string; body: string }[] = [];
+    const goals: (NotificationGoal | null)[] = [];
+    // Pzt–Per toplamı: 32 saat + priorExtraMinutes
+    const thursdayExitHour = 17 + Math.floor(priorExtraMinutes / 60);
+    const thursdayExitMinute = String(priorExtraMinutes % 60).padStart(2, "0");
+    const report: NotificationReport = {
+      person: { id: "self", name: "Fixture", title: "", unit: "" },
+      from: "2026-10-19",
+      to: "2026-10-25",
+      fetchedAt: new Date(clock).toISOString(),
+      notificationSession: identity,
+      passages: [
+        { date: "2026-10-19", time: "09:00:00", direction: "in" }, { date: "2026-10-19", time: "17:00:00", direction: "out" },
+        { date: "2026-10-20", time: "09:00:00", direction: "in" }, { date: "2026-10-20", time: "17:00:00", direction: "out" },
+        { date: "2026-10-21", time: "09:00:00", direction: "in" }, { date: "2026-10-21", time: "17:00:00", direction: "out" },
+        { date: "2026-10-22", time: "09:00:00", direction: "in" }, { date: "2026-10-22", time: `${String(thursdayExitHour).padStart(2, "0")}:${thursdayExitMinute}:00`, direction: "out" },
+        { date: "2026-10-23", time: "09:00:00", direction: "in" },
+      ],
+    };
+    const runtime = createNotificationRuntime({
+      store: {
+        async load(id) { return structuredClone(records.get(id) ?? emptyNotificationAccount()); },
+        async save(id, value) { records.set(id, structuredClone(value)); },
+      },
+      now: () => clock,
+      nativeSupported: true,
+      secureStorageAvailable: () => true,
+      async readSession() { return identity; },
+      async readReport() { return structuredClone(report); },
+      seal: () => "encrypted",
+      unseal: () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
+      async verifyTelegram() { return { token: "fixture", chatId: "12345", label: "@fixture" }; },
+      async sendNative(title, body) { delivered.push({ title, body }); },
+      async sendTelegram() {},
+      onChange() {},
+      onReport() {},
+      onGoal(goal) { goals.push(goal); },
+    });
+    return { runtime, delivered, goals, records, time: (value: string) => { clock = friday(value); } };
+  };
+
+  // Pzt–Per 2 saat fazla mesai -> Cuma günlük hedef 17:00, haftalık 40 saat hedefi 15:00.
+  const early = createFridayFixture(120);
+  await early.runtime.sync(plans);
+  await early.runtime.refresh();
+  expect(early.goals.at(-1)).toEqual({
+    date: "2026-10-23",
+    at: friday("17:00:00"),
+    firstEntry: friday("09:00:00"),
+    weeklyAt: friday("15:00:00"),
+    weeklyTargetSeconds: 40 * 3600,
+  });
+  await early.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: true, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  });
+  early.time("15:00:05");
+  await early.runtime.tick();
+  expect(early.delivered).toEqual([{
+    title: "Haftalık hedefin tamamlandı",
+    body: expect.stringContaining("40 sa"),
+  }]);
+  expect(early.records.get("a".repeat(64))?.deliveries["2026-10-23:weekly-reached:native"]?.state).toBe("accepted");
+  early.time("17:00:05");
+  await early.runtime.tick();
+  expect(early.delivered).toHaveLength(2);
+  expect(early.delivered[1].title).toBe("Hedef çıkış saatin geldi");
+
+  // Tercih değişiminde bugünün weekly-reached kaydı da sıfırlanır.
+  await early.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: false, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  });
+  expect(early.records.get("a".repeat(64))?.deliveries["2026-10-23:weekly-reached:native"]).toBeUndefined();
+
+  // Pzt–Per tam 32 saat -> Cuma 17:00 günlük ve haftalık hedef tek birleşik bildirim üretir.
+  const aligned = createFridayFixture(0);
+  await aligned.runtime.sync(plans);
+  await aligned.runtime.refresh();
+  await aligned.runtime.save({
+    ...defaultNotificationPreferences(),
+    reached: { native: true, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  });
+  aligned.time("17:00:05");
+  await aligned.runtime.tick();
+  expect(aligned.delivered).toEqual([{
+    title: "Günlük ve haftalık hedefin tamamlandı",
+    body: expect.stringContaining("40 sa"),
+  }]);
+
+  // Haftalık hedef önceki günlerde zaten dolduysa weeklyAt üretilmez.
+  const alreadyDone = createFridayFixture(480);
+  await alreadyDone.runtime.sync(plans);
+  await alreadyDone.runtime.refresh();
+  expect(alreadyDone.goals.at(-1)?.weeklyAt).toBeUndefined();
+
+  early.runtime.pause();
+  aligned.runtime.pause();
+  alreadyDone.runtime.pause();
+});
+
+test("onProgress rapor yüklendiğinde ilerleme özeti yayınlar, oturum durunca temizler", async () => {
+  const f = fixture();
+  const snapshots: unknown[] = [];
+  const runtime = createNotificationRuntime({
+    ...f.deps,
+    onProgress: snapshot => snapshots.push(snapshot),
+  });
+  await runtime.sync(plans);
+  await runtime.refresh();
+  expect(snapshots.at(-1)).toMatchObject({
+    date: "2026-10-21",
+    running: true,
+    dailyGoalSeconds: 8 * 3600,
+    weeklyTargetSeconds: 40 * 3600,
+  });
+  runtime.pause();
+  expect(snapshots.at(-1)).toBeNull();
+});
+
+test("günün yemek menüsü kullanıcı saatinde gönderilir; açık giriş gerekmez ve boş menüde bildirim atılmaz", async () => {
+  const f = fixture();
+  f.report.passages = [];
+  const delivered: { title: string; body: string }[] = [];
+  let currentMeal: { summary: string; detail: string } | null = {
+    summary: "Orman Kebabı · Hünkar Beğendi",
+    detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi",
+  };
+  let mealReads = 0;
+  const runtime = createNotificationRuntime({
+    ...f.deps,
+    readMeal: async () => {
+      mealReads++;
+      return currentMeal;
+    },
+    sendNative: async (title, body) => {
+      delivered.push({ title, body });
+    },
+  });
+
+  await runtime.sync(plans);
+  await runtime.refresh();
+  f.time("09:00:00");
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    dailyMeal: { native: true, telegram: false },
+    mealTime: "12:15",
+  });
+
+  // Saat gelmeden yemek kaynağına istek atılmaz ve bildirim gitmez.
+  f.time("12:14:00");
+  await runtime.tick();
+  expect(mealReads).toBe(0);
+  expect(delivered).toHaveLength(0);
+
+  // Menü boşsa kalıcı kabul kaydı yazılmaz.
+  currentMeal = null;
+  f.time("12:15:05");
+  await runtime.tick();
+  expect(mealReads).toBe(1);
+  expect(delivered).toHaveLength(0);
+  expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]).toBeUndefined();
+
+  // Yeni günde menü doluyken seçilen saatte gönderilir ve aynı gün tekrarlanmaz.
+  currentMeal = { summary: "Orman Kebabı · Hünkar Beğendi", detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi" };
+  f.time("12:15:20");
+  await runtime.tick();
+  expect(delivered).toEqual([{ title: "Bugünün yemeği", body: "Orman Kebabı · Hünkar Beğendi" }]);
+  expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]?.state).toBe("accepted");
+
+  f.time("12:15:40");
+  await runtime.tick();
+  expect(delivered).toHaveLength(1);
+  runtime.pause();
+});
+
+test("Telegram hızlı sorgu yalnız açıkken ve doğrulanmış taze kişisel sohbet komutlarını yanıtlar", async () => {
+  const f = fixture();
+  const sentMessages: { chatId: string; title: string; body: string }[] = [];
+  const polls: (number | undefined)[] = [];
+  let queuedUpdates: { updateId: number; chatId: string; chatType: string; text: string; date: number }[] = [];
+  let queuedNextOffset: number | null = null;
+  const freshEpoch = Math.floor(at("16:40:00") / 1000);
+
+  const runtime = createNotificationRuntime({
+    ...f.deps,
+    readMeal: async () => ({
+      summary: "Orman Kebabı",
+      detail: "Ana yemek: Orman Kebabı\nÇorba: Ezogelin Çorba",
+    }),
+    pollTelegram: async (_creds, offset) => {
+      polls.push(offset);
+      const batch = queuedUpdates;
+      const nextOffset = queuedNextOffset ?? (batch.length > 0 ? Math.max(...batch.map(u => u.updateId)) + 1 : null);
+      queuedUpdates = [];
+      queuedNextOffset = null;
+      return { messages: batch, nextOffset };
+    },
+    sendTelegram: async (creds, title, body) => {
+      sentMessages.push({ chatId: creds.chatId, title, body });
+    },
+  });
+
+  await runtime.sync(plans);
+  await runtime.refresh();
+  await runtime.connectTelegram({ token: "123:abc", chatId: "12345" });
+
+  // Varsayılan kapalıyken Telegram polling yapılmaz.
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(polls).toHaveLength(0);
+
+  // İlk açılışta offset -1 ile eski yığın atlanır.
+  queuedUpdates = [
+    { updateId: 10, chatId: "12345", chatType: "private", text: "/durum", date: freshEpoch },
+  ];
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    telegramCommands: true,
+  });
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(polls).toEqual([-1]);
+  expect(sentMessages).toHaveLength(0);
+
+  // Sonraki turda yalnız taze ve doğrulanmış private chatId komutları yanıtlanır; eski ve metinsiz güncellemeler offset'i ilerletir.
+  queuedUpdates = [
+    { updateId: 11, chatId: "99999", chatType: "private", text: "/durum", date: freshEpoch },
+    { updateId: 12, chatId: "-12345", chatType: "group", text: "/hafta", date: freshEpoch },
+    { updateId: 13, chatId: "12345", chatType: "private", text: "nasılsın", date: freshEpoch },
+    { updateId: 130, chatId: "12345", chatType: "private", text: "/durum", date: freshEpoch - 3600 },
+    { updateId: 14, chatId: "12345", chatType: "private", text: "/durum", date: freshEpoch },
+    { updateId: 15, chatId: "12345", chatType: "private", text: "/hafta", date: freshEpoch },
+    { updateId: 16, chatId: "12345", chatType: "private", text: "/yemek", date: freshEpoch },
+  ];
+  queuedNextOffset = 18;
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(polls).toEqual([-1, 11]);
+  expect(sentMessages.map(m => m.title)).toEqual([
+    "Bugünkü durum",
+    "Haftalık özet",
+    "Bugünün yemeği",
+  ]);
+  expect(sentMessages[0].body).toContain("Hedef çıkış: 17:00");
+  expect(sentMessages[1].body).toContain("40 sa");
+  expect(sentMessages[2].body).toContain("Orman Kebabı");
+
+  // Sonraki poll metinsiz güncellemeden ilerleyen 18 offset'ini kullanır.
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(polls).toEqual([-1, 11, 18]);
+
+  // Sadece telegramCommands değiştirildiğinde bugünün bildirim teslim kayıtları korunur.
+  await f.records.get("a".repeat(64));
+  runtime.pause();
+});
+
+test("Telegram 409 çakışması durumu bildirir, telegramCommands değişimi bugünkü teslimleri silmez ve süresi dolan bekleme geri alınır", async () => {
+  const f = fixture();
+  let pollError: Error | null = new DeliveryError("Başka istemci kullanıyor", null, false, 409);
+  const statuses: NotificationStatus[] = [];
+  const runtime = createNotificationRuntime({
+    ...f.deps,
+    onChange(s) { statuses.push(s); },
+    pollTelegram: async () => {
+      if (pollError) throw pollError;
+      return { messages: [], nextOffset: null };
+    },
+  });
+
+  await runtime.sync(plans);
+  await runtime.refresh();
+  await runtime.connectTelegram({ token: "123:abc", chatId: "12345" });
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    approaching: { native: true, telegram: false },
+    telegramCommands: false,
+  });
+
+  // 16:50'de yaklaşan bildirim gönderilir.
+  f.time("16:50:00");
+  await runtime.tick();
+  expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]?.state).toBe("accepted");
+
+  // Yalnız telegramCommands açıldığında bugünkü teslim kaydı korunur ve 409 hata durumu görünür.
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    approaching: { native: true, telegram: false },
+    telegramCommands: true,
+  });
+  expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]?.state).toBe("accepted");
+
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(runtime.status().deliveryErrors.telegram).toBe("Başka istemci kullanıyor");
+
+  // 5 dakikalık beklemeden önce tekrar poll edilmez; sonrasında başarıyla temizlenir.
+  pollError = null;
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(runtime.status().deliveryErrors.telegram).toBe("Başka istemci kullanıyor");
+
+  f.time("16:56:00");
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(runtime.status().deliveryErrors.telegram).toBeUndefined();
+  runtime.pause();
+
+  // Teslim öncesi saat penceresi dolduğunda kayıt "pending" olarak kalmaz ve önceki durum geri yüklenir.
+  const f2 = fixture();
+  let tickRuntime!: ReturnType<typeof createNotificationRuntime>;
+  const origSave = f2.deps.store.save;
+  f2.deps.store.save = async (id, val) => {
+    await origSave(id, val);
+    if (val.deliveries["2026-10-21:approaching:native"]?.state === "pending") {
+      f2.time("17:05:00");
+    }
+  };
+  tickRuntime = createNotificationRuntime(f2.deps);
+  await tickRuntime.sync(plans);
+  await tickRuntime.refresh();
+  await tickRuntime.save({ ...defaultNotificationPreferences(), approaching: { native: true, telegram: false } });
+  f2.time("16:50:05");
+  await tickRuntime.tick();
+  expect(f2.sent).toHaveLength(0);
+  expect(f2.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]).toBeUndefined();
+  tickRuntime.pause();
+});
+
+test("giriş alındığında günün özeti giriş, çıkış, açık ve varsa öğle yemeğini tek seferde gönderir", async () => {
+  let clock = at("08:30:00");
+  const records = new Map<string, NotificationAccount>();
+  const delivered: { title: string; body: string }[] = [];
+  let passages = [
+    { date: "2026-10-19", time: "09:00:00", direction: "in" as const },
+    { date: "2026-10-19", time: "16:45:00", direction: "out" as const },
+    { date: "2026-10-20", time: "09:00:00", direction: "in" as const },
+    { date: "2026-10-20", time: "17:00:00", direction: "out" as const },
+  ];
+  let identity: NotificationSession = { accountId: "a".repeat(64), expiresAt: at("23:59:00") };
+  let mealResult: { summary: string; detail: string } | null = {
+    summary: "Izgara Köfte",
+    detail: "Ana yemek: Izgara Köfte",
+  };
+  let mealThrows = false;
+  const runtime = createNotificationRuntime({
+    store: {
+      async load(id) { return structuredClone(records.get(id) ?? emptyNotificationAccount()); },
+      async save(id, value) { records.set(id, structuredClone(value)); },
+    },
+    now: () => clock,
+    nativeSupported: true,
+    secureStorageAvailable: () => true,
+    readSession: async () => identity,
+    readReport: async () => ({
+      person: { id: "self", name: "Fixture", title: "", unit: "" },
+      from: "2026-10-19",
+      to: "2026-10-25",
+      fetchedAt: new Date(clock).toISOString(),
+      notificationSession: identity,
+      passages: structuredClone(passages),
+    }),
+    readMeal: async () => {
+      if (mealThrows) throw new Error("meal down");
+      return mealResult;
+    },
+    seal: () => "encrypted",
+    unseal: () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
+    verifyTelegram: async () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
+    sendNative: async (title, body) => { delivered.push({ title, body }); },
+    sendTelegram: async (_creds, title, body) => { delivered.push({ title, body }); },
+    onChange() {},
+    onReport() {},
+  });
+
+  await runtime.sync(plans);
+  await runtime.connectTelegram({});
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    morningBriefing: { native: false, telegram: true },
+  });
+  await runtime.tick();
+  expect(delivered).toHaveLength(0);
+
+  // Açılıştan sonra 08:47 girişi geldiğinde brifing yemekle birlikte gönderilir ve tekrarlanmaz.
+  clock = at("08:48:00");
+  passages.push({ date: "2026-10-21", time: "08:47:00", direction: "in" });
+  await runtime.refresh();
+  await runtime.tick();
+  expect(delivered).toEqual([{
+    title: "Giriş alındı",
+    body: "08:47 giriş alındı · Çıkış 16:47 (açıkla 17:02) · Öğle: Izgara Köfte",
+  }]);
+  expect(records.get("a".repeat(64))?.deliveries["2026-10-21:morning-briefing:telegram"]?.state).toBe("accepted");
+
+  clock = at("08:50:00");
+  await runtime.tick();
+  expect(delivered).toHaveLength(1);
+
+  // Tercih kaydından önce kalan giriş için geriye dönük gönderim yapılmaz.
+  clock = at("09:00:00");
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    morningBriefing: { native: true, telegram: false },
+  });
+  await runtime.tick();
+  expect(delivered).toHaveLength(1);
+  runtime.pause();
+
+  // Yemek kaynağı başarısız olsa da brifing yemek satırı olmadan gönderilir.
+  let noMealClock = at("08:30:00");
+  const noMealDelivered: { title: string; body: string }[] = [];
+  const noMealRecords = new Map<string, NotificationAccount>();
+  const noMealPassages = [...passages.slice(0, 4)];
+  const noMealRuntime = createNotificationRuntime({
+    store: {
+      async load(id) { return structuredClone(noMealRecords.get(id) ?? emptyNotificationAccount()); },
+      async save(id, value) { noMealRecords.set(id, structuredClone(value)); },
+    },
+    now: () => noMealClock,
+    nativeSupported: true,
+    secureStorageAvailable: () => true,
+    readSession: async () => identity,
+    readReport: async () => ({
+      person: { id: "self", name: "Fixture", title: "", unit: "" },
+      from: "2026-10-19",
+      to: "2026-10-25",
+      fetchedAt: new Date(noMealClock).toISOString(),
+      notificationSession: identity,
+      passages: structuredClone(noMealPassages),
+    }),
+    readMeal: async () => { throw new Error("meal down"); },
+    seal: () => "encrypted",
+    unseal: () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
+    verifyTelegram: async () => ({ token: "fixture", chatId: "12345", label: "@fixture" }),
+    sendNative: async (title, body) => { noMealDelivered.push({ title, body }); },
+    sendTelegram: async (_creds, title, body) => { noMealDelivered.push({ title, body }); },
+    onChange() {},
+    onReport() {},
+  });
+  await noMealRuntime.sync(plans);
+  await noMealRuntime.save({
+    ...defaultNotificationPreferences(),
+    morningBriefing: { native: true, telegram: false },
+  });
+  noMealClock = at("09:11:00");
+  noMealPassages.push({ date: "2026-10-21", time: "09:10:00", direction: "in" });
+  await noMealRuntime.refresh();
+  await noMealRuntime.tick();
+  expect(noMealDelivered).toEqual([{
+    title: "Giriş alındı",
+    body: "09:10 giriş alındı · Çıkış 17:10 (açıkla 17:25)",
+  }]);
+  noMealRuntime.pause();
 });

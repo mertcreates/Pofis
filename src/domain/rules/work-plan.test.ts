@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import {
   DEFAULT_WORK_PLAN, readDayPlan, resolveWeekPlan as resolvePlan, weeklyTarget, completeWeekPlan, resolveStoredTarget,
   emptyWorkPlans, hasSpecialWeek, changeDefaultPlan, changeWeekPlan, resolveStoredPlan, setDayMinutes,
-  completedDaySeconds, editRequiredMinutes,
+  completedDaySeconds, editRequiredMinutes, resolveHalfLeaveDays,
 } from "./work-plan";
 import type { DayState } from "./record-status";
 import type { WorkPlan, WorkPlans } from "./work-plan";
@@ -607,4 +607,11 @@ test("bugünkü outside ve ongoing kesin sonuç sayılmaz; saniyeler dağıtımd
     expect(result.targets[4]).toBe(30583);
     expect(result.projectedWeeklySeconds).toBe(144000);
   }
+});
+
+test("zeroOpenDays içinde açıkça çalışma gününe çevrilen arife günü yarım izin sayılmaz", () => {
+  const arifeWeek = "2026-10-26"; // 28 Ekim Çarşamba (dayIndex=2) Cumhuriyet Bayramı Arifesi
+  expect(resolveHalfLeaveDays(emptyWorkPlans(), arifeWeek)).toEqual([2]);
+  const withZeroOpen = { ...emptyWorkPlans(), weekZeroOpenDays: { [arifeWeek]: [2] } };
+  expect(resolveHalfLeaveDays(withZeroOpen, arifeWeek)).toEqual([]);
 });

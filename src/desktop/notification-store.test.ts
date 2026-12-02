@@ -34,10 +34,23 @@ test("sıralı atomik yazılar, hesap ayrımı ve bekleyen gönderimin belirsizl
         approaching: { native: true, telegram: false },
         reached: { native: true, telegram: false },
       },
-      deliveries: { "2026-10-21:catch-up-reached:native": { state: "accepted", attempts: 1, retryAt: 0 } },
+      deliveries: {
+        "2026-10-21:catch-up-reached:native": { state: "accepted", attempts: 1, retryAt: 0 },
+        "2026-10-23:weekly-reached:native": { state: "accepted", attempts: 1, retryAt: 0 },
+        "2026-10-23:daily-meal:telegram": { state: "accepted", attempts: 1, retryAt: 0 },
+        "2026-10-23:morning-briefing:native": { state: "accepted", attempts: 1, retryAt: 0 },
+      },
     }));
     const legacyLoaded = await store.load(legacyAccount);
     expect(legacyLoaded.preferences.catchUpReached).toEqual({ native: false, telegram: false });
+    expect(legacyLoaded.preferences.weeklyReached).toEqual({ native: false, telegram: false });
+    expect(legacyLoaded.preferences.dailyMeal).toEqual({ native: false, telegram: false });
+    expect(legacyLoaded.preferences.morningBriefing).toEqual({ native: false, telegram: false });
+    expect(legacyLoaded.preferences.mealTime).toBe("11:30");
+    expect(legacyLoaded.preferences.telegramCommands).toBe(false);
     expect(legacyLoaded.deliveries["2026-10-21:catch-up-reached:native"].state).toBe("accepted");
+    expect(legacyLoaded.deliveries["2026-10-23:weekly-reached:native"].state).toBe("accepted");
+    expect(legacyLoaded.deliveries["2026-10-23:daily-meal:telegram"].state).toBe("accepted");
+    expect(legacyLoaded.deliveries["2026-10-23:morning-briefing:native"].state).toBe("accepted");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

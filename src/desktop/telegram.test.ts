@@ -79,3 +79,40 @@ test("sohbet keşfi tokenı temizler; geçersiz tokenla sağlayıcıya erişmez"
   expect(await telegram.chats(` ${input.token} `)).toEqual([]);
   expect(calls).toBe(1);
 });
+
+test("telegram.poll offset ile güncel metin mesajlarını ayrıştırır, metinsiz güncellemede offset ilerletir ve 409 çakışmasını ayırır", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const telegram = createTelegram(async (_url, init) => {
+    bodies.push(JSON.parse(init!.body as string));
+    return Response.json({
+      ok: true,
+      result: [
+        { update_id: 100, message: { chat: { id: 12345678, type: "private" }, text: "/durum", date: 1700000000 } },
+        { update_id: 101, message: { chat: { id: -999, type: "group" }, text: "/hafta", date: 1700000005 } },
+        { update_id: 102, message: { chat: { id: 12345678, type: "private" }, photo: [] } },
+      ],
+    });
+  });
+
+  const first = await telegram.poll({ ...input, label: "@bot" }, -1);
+  expect(bodies[0].offset).toBe(-1);
+  expect(first).toEqual({
+    nextOffset: 103,
+    messages: [
+      { updateId: 100, chatId: "12345678", chatType: "private", text: "/durum", date: 1700000000 },
+      { updateId: 101, chatId: "-999", chatType: "group", text: "/hafta", date: 1700000005 },
+    ],
+  });
+
+  await telegram.poll({ ...input, label: "@bot" }, 103);
+  expect(bodies[1].offset).toBe(103);
+
+  const nonTextOnly = createTelegram(async () => Response.json({
+    ok: true,
+    result: [{ update_id: 205, message: { chat: { id: 12345678, type: "private" }, sticker: {} } }],
+  }));
+  expect(await nonTextOnly.poll({ ...input, label: "@bot" }, 200)).toEqual({ messages: [], nextOffset: 206 });
+
+  const conflict = createTelegram(async () => Response.json({ ok: false, error_code: 409 }, { status: 409 }));
+  await expect(conflict.poll({ ...input, label: "@bot" }, -1)).rejects.toMatchObject({ code: 409 });
+});

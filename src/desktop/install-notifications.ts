@@ -5,7 +5,10 @@ import { isSessionExpired, readDiagnosticDetails } from "@/lib/pdks-failure";
 import { ApiError } from "@/lib/api-client.js";
 import { join } from "node:path";
 import type { App, IpcMain, Session, BrowserWindow, PowerMonitor, SafeStorage, Notification as ElectronNotification } from "electron";
+import { formatMealSummary, formatMealText } from "@/lib/meals/presentation";
+import { readMealApiResponse } from "@/lib/meals/response";
 import { createNotificationRuntime } from "./notification-runtime";
+import { type DesktopProgressSnapshot } from "./notification-report";
 import { createNotificationStore } from "./notification-store";
 import { secureStorageAvailable } from "./secure-storage";
 import { createRememberedSession, createRememberedStore } from "./remembered-session";
@@ -13,12 +16,13 @@ import { createTelegram, readTelegramInput, DeliveryError, type TelegramCredenti
 import { NOTIFICATION_POLICY, type NotificationChannel, type NotificationGoal } from "@/domain/rules/notifications";
 import type { NotificationPreferences } from "@/domain/rules/notifications";
 
-export function installDesktopNotifications({ app, ipcMain, session, safeStorage, Notification, powerMonitor, getWindow, getMiniWindow, origin, showWindow, onGoal, telegramFetch, now, rememberEnabled = false }: {
+export function installDesktopNotifications({ app, ipcMain, session, safeStorage, Notification, powerMonitor, getWindow, getMiniWindow, origin, showWindow, onGoal, onProgress, telegramFetch, now, rememberEnabled = false }: {
   app: App; ipcMain: IpcMain; session: Session; safeStorage: SafeStorage;
   Notification: typeof ElectronNotification; powerMonitor: PowerMonitor;
   getWindow(): BrowserWindow | undefined; origin: string; showWindow(): void;
   getMiniWindow?(): BrowserWindow | undefined;
   onGoal?: (goal: NotificationGoal | null) => void;
+  onProgress?: (snapshot: DesktopProgressSnapshot | null) => void;
   telegramFetch?: Parameters<typeof createTelegram>[0];
   now?: () => number;
   rememberEnabled?: boolean;
@@ -110,6 +114,13 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       } : null;
     },
     readReport: (from, to, signal) => request(`/api/report?${new URLSearchParams({ person: REPORT_ACCESS.person, from, to })}`, signal),
+    readMeal: async (date, signal) => {
+      const data = await request(`/api/meals?${new URLSearchParams({ date })}`, signal);
+      const parsed = readMealApiResponse(data, date);
+      const summary = formatMealSummary(parsed.menu);
+      const detail = formatMealText(parsed.menu);
+      return summary && detail ? { summary, detail } : null;
+    },
     heartbeat: async signal => { await request("/api/session/heartbeat", signal, "POST"); },
     onExpired: () => {
       emit("pofis:notifications:expired", null);
@@ -120,6 +131,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
     },
     verifyTelegram: (input, signal) => telegram.verify(input, signal),
     sendTelegram: (credentials: TelegramCredentials, title, body, signal) => telegram.send(credentials, title, body, signal),
+    pollTelegram: (credentials: TelegramCredentials, offset, signal) => telegram.poll(credentials, offset, signal),
     sendNative: (title, body) => new Promise<void>((resolve, reject) => {
       const notification = new Notification({ title, body,
         ...(process.platform === "darwin" ? {} : { icon: join(app.getAppPath(), "public", "pofi", "pofi-mark-256.png") }),
@@ -138,6 +150,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
     onChange: status => emit("pofis:notifications:status", status),
     onReport: report => emit("pofis:notifications:report", report),
     onGoal,
+    onProgress,
   });
   const operations = {
     get: () => runtime.status(),
@@ -164,6 +177,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       const miniContents = mini && !mini.isDestroyed() ? mini.webContents : undefined;
       const sender = event.sender === contents ? contents : event.sender === miniContents ? miniContents : undefined;
       if (!sender || sender.isDestroyed() || event.senderFrame !== sender.mainFrame ||
+          typeof event.senderFrame?.url !== "string" || !URL.canParse(event.senderFrame.url) ||
           new URL(event.senderFrame.url).origin !== origin) return { ok: false, error: ui.notificationErrors.forbidden };
       try { return { ok: true, value: await (operation as (input: unknown) => unknown)(input) }; }
       catch (error) {

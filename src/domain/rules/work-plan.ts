@@ -1,5 +1,6 @@
 import { ui } from "../../lib/ui-text.js";
 import { weekday, isDateKey, weekStart, weekDates } from "./calendar";
+import { weekHolidayLeaveDays } from "./public-holidays";
 import type { DayState } from "./record-status";
 
 // Calendar-aligned minutes; Saturday and Sunday are always holidays.
@@ -22,6 +23,7 @@ export type WorkPlans = {
   weekTargets?: Record<string, number>;
   weekLeaves?: Record<string, readonly number[]>;
   weekHalfLeaves?: Record<string, readonly number[]>;
+  weekHolidayOverrides?: Record<string, readonly number[]>;
   // A computed zero duration keeps its open-day intent when materialized and saved.
   weekZeroOpenDays?: Record<string, readonly number[]>;
   weekLockedDays?: Record<string, readonly number[]>;
@@ -70,6 +72,7 @@ export function emptyWorkPlans(): WorkPlans {
 export function hasSpecialWeek(plans: WorkPlans, week: string): boolean {
   return Boolean(plans.weekOverrides[week] || plans.weekTargets?.[week] !== undefined ||
     plans.weekLeaves?.[week]?.length || plans.weekHalfLeaves?.[week]?.length ||
+    plans.weekHolidayOverrides?.[week]?.length ||
     plans.weekZeroOpenDays?.[week]?.length ||
     plans.weekLockedDays?.[week]?.length || plans.weekTimes?.[week]);
 }
@@ -196,6 +199,12 @@ export function readWorkPlans(value: unknown): WorkPlans {
       if (halfPlan) weekOverrides[week] = halfPlan;
     }
   }
+  const weekHolidayOverrides: NonNullable<WorkPlans["weekHolidayOverrides"]> = {};
+  for (const [week, input] of storedWeekEntries(value.weekHolidayOverrides, "leave")) {
+    const days = readLeaveDays(input);
+    if (!isPlanWeek(week) || !days) throw new WorkPlansValidationError("leave");
+    if (days.length) weekHolidayOverrides[week] = days;
+  }
   const weekZeroOpenDays: NonNullable<WorkPlans["weekZeroOpenDays"]> = {};
   for (const [week, input] of storedWeekEntries(value.weekZeroOpenDays, "openDays")) {
     const days = readLeaveDays(input);
@@ -228,17 +237,73 @@ export function readWorkPlans(value: unknown): WorkPlans {
   return { defaultPlan, weekOverrides, ...(independentWeek ? { independentWeek } : {}), ...(Object.keys(weekTargets).length ? { weekTargets } : {}),
     ...(Object.keys(weekLeaves).length ? { weekLeaves } : {}),
     ...(Object.keys(weekHalfLeaves).length ? { weekHalfLeaves } : {}),
+    ...(Object.keys(weekHolidayOverrides).length ? { weekHolidayOverrides } : {}),
     ...(Object.keys(weekZeroOpenDays).length ? { weekZeroOpenDays } : {}),
     ...(Object.keys(weekLockedDays).length ? { weekLockedDays } : {}),
     ...(Object.keys(weekTimes).length ? { weekTimes } : {}) };
 }
 
+export function weekBaselineLeaves(defaultPlan: WorkPlan, week: string): { full: number[]; half: number[] } {
+  if (!isPlanWeek(week)) return { full: [], half: [] };
+  const holidays = weekHolidayLeaveDays(week);
+  return {
+    full: holidays.full.filter(day => defaultPlan[day] > 0),
+    half: holidays.half.filter(day => defaultPlan[day] > 0),
+  };
+}
+
+export function weekBaselinePlan(defaultPlan: WorkPlan, week: string): WorkPlan {
+  const { full, half } = weekBaselineLeaves(defaultPlan, week);
+  if (!full.length && !half.length) return defaultPlan;
+  return defaultPlan.map((minutes, day) =>
+    full.includes(day) ? 0 : half.includes(day) ? halfLeaveWorkMinutes(minutes) : minutes,
+  ) as unknown as WorkPlan;
+}
+
+export function resolveHolidayOverrides(plans: WorkPlans, week: string): readonly number[] {
+  return plans.weekHolidayOverrides?.[week] ?? NO_PLAN_DAYS;
+}
+
+function weekEffectiveBaselinePlan(defaultPlan: WorkPlan, week: string, holidayOverrides: readonly number[]): WorkPlan {
+  const { full, half } = weekBaselineLeaves(defaultPlan, week);
+  const effectiveFull = full.filter(day => !holidayOverrides.includes(day));
+  const effectiveHalf = half.filter(day => !holidayOverrides.includes(day));
+  if (!effectiveFull.length && !effectiveHalf.length) return defaultPlan;
+  return defaultPlan.map((minutes, day) =>
+    effectiveFull.includes(day) ? 0 : effectiveHalf.includes(day) ? halfLeaveWorkMinutes(minutes) : minutes,
+  ) as unknown as WorkPlan;
+}
+
+function sameDayList(left: readonly number[], right: readonly number[]): boolean {
+  return left.length === right.length && left.every((day, index) => day === right[index]);
+}
+
 export function resolveLeaveDays(plans: WorkPlans, week: string): readonly number[] {
-  return plans.weekLeaves?.[week] ?? NO_PLAN_DAYS;
+  const stored = plans.weekLeaves?.[week] ?? NO_PLAN_DAYS;
+  const baseline = weekBaselineLeaves(plans.defaultPlan, week).full;
+  if (!baseline.length) return stored;
+  const overrides = resolveHolidayOverrides(plans, week);
+  const half = plans.weekHalfLeaves?.[week] ?? NO_PLAN_DAYS;
+  const zeroOpen = plans.weekZeroOpenDays?.[week] ?? NO_PLAN_DAYS;
+  const days = new Set(stored);
+  for (const day of baseline) {
+    if (!overrides.includes(day) && !half.includes(day) && !zeroOpen.includes(day)) days.add(day);
+  }
+  return [...days].sort((left, right) => left - right);
 }
 
 export function resolveHalfLeaveDays(plans: WorkPlans, week: string): readonly number[] {
-  return plans.weekHalfLeaves?.[week] ?? NO_PLAN_DAYS;
+  const stored = plans.weekHalfLeaves?.[week] ?? NO_PLAN_DAYS;
+  const baseline = weekBaselineLeaves(plans.defaultPlan, week).half;
+  if (!baseline.length) return stored;
+  const overrides = resolveHolidayOverrides(plans, week);
+  const leaves = resolveLeaveDays(plans, week);
+  const zeroOpen = plans.weekZeroOpenDays?.[week] ?? NO_PLAN_DAYS;
+  const days = new Set(stored);
+  for (const day of baseline) {
+    if (!overrides.includes(day) && !leaves.includes(day) && !zeroOpen.includes(day)) days.add(day);
+  }
+  return [...days].sort((left, right) => left - right);
 }
 
 export function resolveZeroOpenDays(plans: WorkPlans, week: string): readonly number[] {
@@ -255,13 +320,18 @@ export function changeWeekLockedDays(plans: WorkPlans, week: string, days: reado
   const weekLockedDays = { ...plans.weekLockedDays };
   if (days.length) weekLockedDays[week] = [...days].sort((a, b) => a - b);
   else delete weekLockedDays[week];
-  const weekOverrides = { ...plans.weekOverrides, [week]: plan };
-  if (samePlan(plan, plans.defaultPlan) && !days.length && !resolveHalfLeaveDays(plans, week).length) delete weekOverrides[week];
-  const weekTargets = { ...plans.weekTargets };
-  const target = resolveStoredTarget(plans, week);
+  const baseline = weekBaselineLeaves(plans.defaultPlan, week);
+  const baselinePlan = weekBaselinePlan(plans.defaultPlan, week);
   const leaves = resolveLeaveDays(plans, week);
   const halfLeaves = resolveHalfLeaveDays(plans, week);
-  if (!leaves.length && !halfLeaves.length && target === weeklyTarget(plan)) delete weekTargets[week];
+  const holidayOverrides = resolveHolidayOverrides(plans, week);
+  const sameAsBaseline = samePlan(plan, baselinePlan) && !days.length &&
+    sameDayList(leaves, baseline.full) && sameDayList(halfLeaves, baseline.half) && !holidayOverrides.length;
+  const weekOverrides = { ...plans.weekOverrides, [week]: plan };
+  if (sameAsBaseline) delete weekOverrides[week];
+  const weekTargets = { ...plans.weekTargets };
+  const target = resolveStoredTarget(plans, week);
+  if (target === weeklyTarget(plan) && ((!leaves.length && !halfLeaves.length) || sameAsBaseline)) delete weekTargets[week];
   else weekTargets[week] = target + leaveSeconds(plans.defaultPlan, leaves, halfLeaves);
   const { weekLockedDays: _, weekTargets: __, ...rest } = plans;
   return { ...rest, weekOverrides, ...(Object.keys(weekTargets).length ? { weekTargets } : {}),
@@ -295,7 +365,7 @@ export function referenceWeekTarget(defaultPlan: WorkPlan, leaveDays: readonly n
 }
 
 export function resolveStoredPlan(plans: WorkPlans, week: string): WorkPlan {
-  const plan = plans.weekOverrides[week] ?? plans.defaultPlan;
+  const plan = plans.weekOverrides[week] ?? weekEffectiveBaselinePlan(plans.defaultPlan, week, resolveHolidayOverrides(plans, week));
   const leaves = resolveLeaveDays(plans, week);
   return leaves.length ? applyLeave(plan, leaves) : plan;
 }
@@ -315,29 +385,47 @@ export function changeWeekPlan(plans: WorkPlans, week: string, plan: WorkPlan | 
   const userLocked = reset ? NO_PLAN_DAYS : resolveUserLockedDays(plans, week);
   const previousLeaves = resolveLeaveDays(plans, week);
   const previousHalfLeaves = resolveHalfLeaveDays(plans, week);
-  leaveDays = reset ? previousLeaves.filter(day => completed[day] != null) : leaveDays;
-  halfLeaveDays = reset ? previousHalfLeaves.filter(day => completed[day] != null) : halfLeaveDays;
+  const baseline = weekBaselineLeaves(plans.defaultPlan, week);
+  const baselinePlan = weekBaselinePlan(plans.defaultPlan, week);
+  if (reset) {
+    leaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
+      completed[day] != null ? previousLeaves.includes(day) : baseline.full.includes(day),
+    ).flatMap((active, day) => active ? [day] : []);
+    halfLeaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
+      completed[day] != null ? previousHalfLeaves.includes(day) : baseline.half.includes(day) && !leaveDays.includes(day),
+    ).flatMap((active, day) => active ? [day] : []);
+  }
   if (previous.some((_, day) => completed[day] != null &&
       (previousLeaves.includes(day) !== leaveDays.includes(day) || previousHalfLeaves.includes(day) !== halfLeaveDays.includes(day))))
     throw new Error(ui.validationErrors.completedDay);
   leaveDays = leaveDays.filter(day => !userLocked.includes(day) || previousLeaves.includes(day));
   halfLeaveDays = halfLeaveDays.filter(day => !leaveDays.includes(day) && (!userLocked.includes(day) || previousHalfLeaves.includes(day)));
-  plan = preserveCompletedPlan(applyLeave(plan ?? plans.defaultPlan, leaveDays), previous,
+  const holidayOverrides = [
+    ...baseline.full.filter(day => !leaveDays.includes(day)),
+    ...baseline.half.filter(day => !halfLeaveDays.includes(day)),
+  ].sort((left, right) => left - right);
+  plan = preserveCompletedPlan(applyLeave(plan ?? baselinePlan, leaveDays), previous,
     previous.map((_, day) => completed[day] != null || userLocked.includes(day) ? 0 : null));
+  const storedLeaves = leaveDays.filter(day => !baseline.full.includes(day));
+  const storedHalfLeaves = halfLeaveDays.filter(day => !baseline.half.includes(day));
+  const matchesBaselineLeaves = sameDayList(leaveDays, baseline.full) && sameDayList(halfLeaveDays, baseline.half) && !holidayOverrides.length;
   const weekOverrides = { ...plans.weekOverrides };
-  if (samePlan(plan, plans.defaultPlan) && !userLocked.length && !halfLeaveDays.length) delete weekOverrides[week];
+  if (samePlan(plan, baselinePlan) && !userLocked.length && !storedHalfLeaves.length && !holidayOverrides.length) delete weekOverrides[week];
   else weekOverrides[week] = plan;
   const nextTarget = targetSeconds ?? (reset ? referenceWeekTarget(plans.defaultPlan, leaveDays, halfLeaveDays)
     : resolveStoredTarget(plans, week) + weeklyTarget(plan) - weeklyTarget(previous));
   const weekTargets = { ...plans.weekTargets };
-  if (!leaveDays.length && !halfLeaveDays.length && nextTarget === weeklyTarget(plan)) delete weekTargets[week];
+  if (nextTarget === weeklyTarget(plan) && ((!leaveDays.length && !halfLeaveDays.length) || matchesBaselineLeaves)) delete weekTargets[week];
   else weekTargets[week] = nextTarget + leaveSeconds(plans.defaultPlan, leaveDays, halfLeaveDays);
   const weekLeaves = { ...plans.weekLeaves };
-  if (leaveDays.length) weekLeaves[week] = [...leaveDays];
+  if (storedLeaves.length) weekLeaves[week] = storedLeaves;
   else delete weekLeaves[week];
   const weekHalfLeaves = { ...plans.weekHalfLeaves };
-  if (halfLeaveDays.length) weekHalfLeaves[week] = [...halfLeaveDays];
+  if (storedHalfLeaves.length) weekHalfLeaves[week] = storedHalfLeaves;
   else delete weekHalfLeaves[week];
+  const weekHolidayOverrides = { ...plans.weekHolidayOverrides };
+  if (holidayOverrides.length) weekHolidayOverrides[week] = holidayOverrides;
+  else delete weekHolidayOverrides[week];
   const weekZeroOpenDays = { ...plans.weekZeroOpenDays };
   const previousZeroOpenDays = resolveZeroOpenDays(plans, week);
   const zeroOpenDays = plan.flatMap((minutes, day) => minutes === 0 && !leaveDays.includes(day) && !halfLeaveDays.includes(day) &&
@@ -352,10 +440,11 @@ export function changeWeekPlan(plans: WorkPlans, week: string, plan: WorkPlan | 
     if (Object.keys(preserved).length) weekTimes[week] = preserved;
     else delete weekTimes[week];
   }
-  const { weekTargets: _, weekLeaves: __, weekHalfLeaves: _h, weekZeroOpenDays: ___, weekLockedDays: ____, weekTimes: _____, ...rest } = plans;
+  const { weekTargets: _, weekLeaves: __, weekHalfLeaves: _h, weekHolidayOverrides: _ho, weekZeroOpenDays: ___, weekLockedDays: ____, weekTimes: _____, ...rest } = plans;
   return { ...rest, weekOverrides, ...(Object.keys(weekTargets).length ? { weekTargets } : {}),
     ...(Object.keys(weekLeaves).length ? { weekLeaves } : {}),
     ...(Object.keys(weekHalfLeaves).length ? { weekHalfLeaves } : {}),
+    ...(Object.keys(weekHolidayOverrides).length ? { weekHolidayOverrides } : {}),
     ...(Object.keys(weekZeroOpenDays).length ? { weekZeroOpenDays } : {}),
     ...(Object.keys(weekLockedDays).length ? { weekLockedDays } : {}),
     ...(Object.keys(weekTimes).length ? { weekTimes } : {}) };
@@ -367,33 +456,43 @@ export function changeDefaultPlan(plans: WorkPlans, defaultPlan: WorkPlan, week?
   const weekTargets = { ...plans.weekTargets };
   const weekZeroOpenDays = { ...plans.weekZeroOpenDays };
   if (week) {
-    const leaves = resolveLeaveDays(plans, week);
-    const halfLeaves = resolveHalfLeaveDays(plans, week);
+    const prevBaseline = weekBaselineLeaves(plans.defaultPlan, week);
+    const nextBaseline = weekBaselineLeaves(defaultPlan, week);
+    const overrides = resolveHolidayOverrides(plans, week);
+    const leaves = [...new Set([
+      ...resolveLeaveDays(plans, week),
+      ...nextBaseline.full.filter(day => completed[day] == null && !prevBaseline.full.includes(day) && !overrides.includes(day)),
+    ])];
+    const halfLeaves = [...new Set([
+      ...resolveHalfLeaveDays(plans, week),
+      ...nextBaseline.half.filter(day => completed[day] == null && !prevBaseline.half.includes(day) && !overrides.includes(day)),
+    ])].filter(day => !leaves.includes(day));
     const previous = resolveStoredPlan(plans, week);
     const zeroOpenDays = resolveZeroOpenDays(plans, week);
     const userLocked = resolveUserLockedDays(plans, week);
     const customRemainingDays = previous.some((minutes, day) => completed[day] == null && !userLocked.includes(day) && !leaves.includes(day) &&
       (minutes !== (halfLeaves.includes(day) ? halfLeaveWorkMinutes(plans.defaultPlan[day]) : plans.defaultPlan[day]) || zeroOpenDays.includes(day)));
     const previousTarget = resolveStoredTarget(plans, week);
-    const customTarget = previousTarget !== referenceWeekTarget(plans.defaultPlan, leaves, halfLeaves);
+    const customTarget = previousTarget !== referenceWeekTarget(plans.defaultPlan, resolveLeaveDays(plans, week), resolveHalfLeaveDays(plans, week));
     if (!customRemainingDays && !customTarget) {
       const nextWeekTemplate = defaultPlan.map((minutes, day) =>
         halfLeaves.includes(day) ? halfLeaveWorkMinutes(minutes) : minutes) as unknown as WorkPlan;
       weekOverrides[week] = preserveCompletedPlan(applyLeave(nextWeekTemplate, leaves), previous,
         previous.map((_, day) => completed[day] != null || userLocked.includes(day) ? 0 : null));
       const nextTarget = referenceWeekTarget(defaultPlan, leaves, halfLeaves);
-      if (!leaves.length && !halfLeaves.length && nextTarget === weeklyTarget(weekOverrides[week])) delete weekTargets[week];
+      const matchesBaselineLeaves = sameDayList(leaves, nextBaseline.full) && sameDayList(halfLeaves, nextBaseline.half) && !overrides.length;
+      if (nextTarget === weeklyTarget(weekOverrides[week]) && ((!leaves.length && !halfLeaves.length) || matchesBaselineLeaves)) delete weekTargets[week];
       else weekTargets[week] = weeklyTarget(defaultPlan);
     } else {
       weekOverrides[week] = previous;
-      const grossTarget = plans.weekTargets?.[week] ?? previousTarget + leaveSeconds(plans.defaultPlan, leaves, halfLeaves);
+      const grossTarget = plans.weekTargets?.[week] ?? previousTarget + leaveSeconds(plans.defaultPlan, resolveLeaveDays(plans, week), resolveHalfLeaveDays(plans, week));
       const nextTarget = Math.max(0, grossTarget - leaveSeconds(defaultPlan, leaves, halfLeaves));
       if (!leaves.length && !halfLeaves.length && nextTarget === weeklyTarget(previous)) delete weekTargets[week];
       else weekTargets[week] = grossTarget;
     }
   }
   for (const [key, days] of Object.entries(weekZeroOpenDays)) {
-    const plan = weekOverrides[key] ?? defaultPlan;
+    const plan = weekOverrides[key] ?? weekBaselinePlan(defaultPlan, key);
     const remaining = days.filter(day => plan[day] === 0);
     if (remaining.length) weekZeroOpenDays[key] = remaining;
     else delete weekZeroOpenDays[key];
@@ -402,10 +501,11 @@ export function changeDefaultPlan(plans: WorkPlans, defaultPlan: WorkPlan, week?
     defaultPlan,
     ...(plans.independentWeek ? { independentWeek: plans.independentWeek } : {}),
     weekOverrides: Object.fromEntries(Object.entries(weekOverrides)
-      .filter(([key, plan]) => resolveUserLockedDays(plans, key).length || resolveHalfLeaveDays(plans, key).length || !samePlan(plan, defaultPlan))),
+      .filter(([key, plan]) => resolveUserLockedDays(plans, key).length || (plans.weekHalfLeaves?.[key]?.length ?? 0) > 0 || (plans.weekHolidayOverrides?.[key]?.length ?? 0) > 0 || !samePlan(plan, weekBaselinePlan(defaultPlan, key)))),
     ...(Object.keys(weekTargets).length ? { weekTargets } : {}),
     ...(plans.weekLeaves ? { weekLeaves: plans.weekLeaves } : {}),
     ...(plans.weekHalfLeaves ? { weekHalfLeaves: plans.weekHalfLeaves } : {}),
+    ...(plans.weekHolidayOverrides ? { weekHolidayOverrides: plans.weekHolidayOverrides } : {}),
     ...(plans.weekLockedDays ? { weekLockedDays: plans.weekLockedDays } : {}),
     ...(plans.weekTimes ? { weekTimes: plans.weekTimes } : {}),
     ...(Object.keys(weekZeroOpenDays).length ? { weekZeroOpenDays } : {}),

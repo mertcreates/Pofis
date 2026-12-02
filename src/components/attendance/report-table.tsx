@@ -4,6 +4,7 @@ import Icon from "../ui-icon.js";
 import { ui } from "@/lib/ui-text.js";
 import type { DayReport } from "@/domain/attendance";
 import { weekday } from "@/domain/rules/calendar";
+import { publicHolidayForDate } from "@/domain/rules/public-holidays";
 import { WORKING_DAY_COUNT } from "@/domain/rules/work-plan";
 import {
   durationText,
@@ -59,11 +60,19 @@ const DayRow = memo(function DayRow({
   const label = formatDate(day.date);
   const weekdayLong = formatDate(day.date, { weekday: "long" });
   const dayFullName = `${label} ${weekdayLong}`;
+  const holiday = publicHolidayForDate(day.date);
+  const fullHolidayLeave = onLeave && holiday?.kind === "full";
+  const halfHolidayLabel = halfLeave && holiday?.kind === "half"
+    ? `${holiday.name} · ${ui.planner.halfPublicHoliday}`
+    : ui.planner.halfLeave;
   if (onLeave || day.date > today) {
+    const statusText = onLeave
+      ? (fullHolidayLeave ? `${holiday!.name} · ${ui.planner.publicHoliday}` : ui.planner.onLeave)
+      : ui.reportFutureDay;
     const content = <div className="report-future-day">
       <span className="report-accordion-date">{label} <small>{weekdayLong}</small></span>
       <span className="report-future-actions">
-        <span className="report-status">{onLeave ? ui.planner.onLeave : ui.reportFutureDay}</span>
+        <span className="report-status">{statusText}</span>
         {onLeave && canToggleLeave && onToggleLeave && (
           <button
             type="button"
@@ -72,7 +81,7 @@ const DayRow = memo(function DayRow({
             disabled={planBusy}
             onClick={() => onToggleLeave(day.date, false)}
           >
-            {ui.planner.removeLeave}
+            {fullHolidayLeave ? ui.planner.openWorkday : ui.planner.removeLeave}
           </button>
         )}
       </span>
@@ -132,7 +141,7 @@ const DayRow = memo(function DayRow({
               <small>
                 {formatDate(day.date, { weekday: "long" })}
                 {day.date === today && <> · {ui.today}</>}
-                {halfLeave && <> · {ui.planner.halfLeave}</>}
+                {halfLeave && <> · {holiday?.kind === "half" ? holiday.name : ui.planner.halfLeave}</>}
               </small>
             </span>
             <span className="report-accordion-clocks">
@@ -147,7 +156,7 @@ const DayRow = memo(function DayRow({
           <dl className="report-day-facts">
             <div><dt>{ui.recordedTime}</dt><dd>{day.recordedSeconds === null ? ui.emptyValue : durationText(day.recordedSeconds)}</dd></div>
             <div><dt>{ui.targetDifference}</dt><dd>{difference}</dd></div>
-            <div><dt>{ui.recordStatus}</dt><dd>{stateLabel(day)}{halfLeave && <small>{ui.planner.halfLeave}</small>}{!working && day.records.length > 0 && <small>{ui.nonWorkingDay}</small>}</dd></div>
+            <div><dt>{ui.recordStatus}</dt><dd>{stateLabel(day)}{halfLeave && <small>{halfHolidayLabel}</small>}{!working && day.records.length > 0 && <small>{ui.nonWorkingDay}</small>}</dd></div>
           </dl>
           {detailsLoaded && day.records.length > 0 && <div className="day-passages"><h3>{ui.recordsForDate(label)}</h3><RawPassages day={day} /></div>}
         </div>
@@ -197,7 +206,7 @@ const DayRow = memo(function DayRow({
         <td data-label={ui.recordStatus}>
           <div className="report-status-cell">
             <span className="report-status">{stateLabel(day, false)}</span>
-            {halfLeave && <small>{ui.planner.halfLeave}</small>}
+            {halfLeave && <small>{halfHolidayLabel}</small>}
             {!working && day.records.length > 0 && (
               <small>{ui.nonWorkingDay}</small>
             )}

@@ -5,7 +5,13 @@ import { ui } from "../../lib/ui-text.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { TelegramSetup } from "./telegram-setup";
 import type { NotificationSettingsActions, NotificationStatus } from "@/desktop/notification-contract";
-import { defaultNotificationPreferences, NOTIFICATION_POLICY, type NotificationChannel, type NotificationPreferences } from "@/domain/rules/notifications";
+import {
+  defaultNotificationPreferences,
+  isValidNotificationClock,
+  NOTIFICATION_POLICY,
+  type NotificationChannel,
+  type NotificationPreferences,
+} from "@/domain/rules/notifications";
 import "./settings.css";
 
 export type NotificationSettingsSource = {
@@ -56,8 +62,19 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
   const leadTrigger = useRef<HTMLButtonElement>(null);
   const cancelLeadEdit = useRef(false);
   const restoreLeadFocus = useRef(false);
+  const lastSyncedPrefs = useRef(JSON.stringify(status.preferences));
   const changed = JSON.stringify(preferences) !== JSON.stringify(status.preferences);
   const disabled = !!busy || !status.active || !actions;
+  useEffect(() => {
+    const incoming = JSON.stringify(status.preferences);
+    if (incoming === lastSyncedPrefs.current) return;
+    const isDirty = JSON.stringify(preferences) !== lastSyncedPrefs.current;
+    lastSyncedPrefs.current = incoming;
+    if (!isDirty && status.preferences) {
+      setPreferences(structuredClone(status.preferences));
+      setLeadDraft(String(status.preferences.leadMinutes));
+    }
+  }, [status.preferences, preferences]);
   async function perform(target: FeedbackTarget, name: string, operation: () => Promise<unknown>, success: string) {
     if (busy) return;
     setBusy(name);
@@ -141,14 +158,47 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
         <section className="notification-reminders" aria-label={ui.notifications.reminders}>
           <fieldset disabled={disabled}>
             <legend className="notification-sr-only">{ui.notifications.reminders}</legend>
-            {([ ["approaching", ui.notifications.approachingTitle, ui.notifications.approachingDescription],
+            {([ ["morningBriefing", ui.notifications.morningBriefingTitle, ui.notifications.morningBriefingDescription],
+              ["approaching", ui.notifications.approachingTitle, ui.notifications.approachingDescription],
               ["reached", ui.notifications.reachedTitle, ui.notifications.reachedDescription],
-              ["catchUpReached", ui.notifications.catchUpReachedTitle, ui.notifications.catchUpReachedDescription] ] as const).map(([kind, label, description]) =>
+              ["catchUpReached", ui.notifications.catchUpReachedTitle, ui.notifications.catchUpReachedDescription],
+              ["weeklyReached", ui.notifications.weeklyReachedTitle, ui.notifications.weeklyReachedDescription],
+              ["dailyMeal", ui.notifications.dailyMealTitle, ui.notifications.dailyMealDescription] ] as const).map(([kind, label, description]) =>
               <section className="notification-event" key={kind} aria-labelledby={`notification-${kind}`}>
                 <div className="notification-event-heading">
                   <h2 id={`notification-${kind}`}>{label}</h2>
                   <p>{description}</p>
                 </div>
+                {kind === "dailyMeal" && <div className="notification-lead">
+                  <span>{ui.notifications.mealTimeQuestion}</span>
+                  <div className="notification-meal-time-row">
+                    <div className="notification-segments" role="group" aria-label={ui.notifications.mealTimeLabel}>
+                      {NOTIFICATION_POLICY.mealTimePresets.map(preset => (
+                        <button
+                          key={preset}
+                          type="button"
+                          aria-pressed={preferences.mealTime === preset}
+                          disabled={!!busy}
+                          onClick={() => setPreferences(current => ({ ...current, mealTime: preset }))}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="time"
+                      className="notification-time-input"
+                      aria-label={ui.notifications.mealTimeLabel}
+                      value={preferences.mealTime}
+                      disabled={!!busy}
+                      onChange={event => {
+                        if (isValidNotificationClock(event.target.value)) {
+                          setPreferences(current => ({ ...current, mealTime: event.target.value }));
+                        }
+                      }}
+                    />
+                  </div>
+                </div>}
                 {kind === "approaching" && <div className="notification-lead">
                   <span>{ui.notifications.leadQuestion}</span>
                   <div className="notification-segments" role="group" aria-label={ui.notifications.leadLabel}>
@@ -226,6 +276,26 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                     onChange={value => setPreferences(current => ({ ...current, [kind]: { ...current[kind], [channel]: value } }))} />)}
                 </div>
               </section>)}
+            <section className="notification-event" aria-labelledby="notification-telegram-commands">
+              <div className="notification-event-heading">
+                <h2 id="notification-telegram-commands">{ui.notifications.telegramCommandsTitle}</h2>
+                <p>{ui.notifications.telegramCommandsDescription}</p>
+              </div>
+              <div className="notification-event-footer">
+                <label className="notification-channel-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label={ui.notifications.telegramCommandsSwitch}
+                    checked={preferences.telegramCommands}
+                    disabled={!preferences.telegramCommands && !status.telegram.connected}
+                    onChange={event => setPreferences(current => ({ ...current, telegramCommands: event.target.checked }))}
+                  />
+                  <span className="notification-switch-label">{ui.notifications.telegramCommandsSwitch}</span>
+                  <span className="notification-switch-track" aria-hidden="true" />
+                </label>
+              </div>
+            </section>
             <div className="notification-actions">
               <button className="primary" type="submit" disabled={!changed || disabled} aria-describedby="notification-save-feedback">
                 {busy === "save" ? ui.notifications.saving : ui.notifications.save}
@@ -286,17 +356,23 @@ function ActionFeedback({ id, result, deliveryError }: { id: string; result?: Fe
 }
 
 function NotificationTarget({ kind, channel, status, preferences, onChange }: {
-  kind: "approaching" | "reached" | "catchUpReached"; channel: NotificationChannel;
+  kind: "approaching" | "reached" | "catchUpReached" | "weeklyReached" | "dailyMeal" | "morningBriefing"; channel: NotificationChannel;
   status: NotificationStatus; preferences: NotificationPreferences; onChange: (value: boolean) => void;
 }) {
   const name = channel === "native" ? ui.notifications.native : ui.notifications.telegram;
   const available = channel === "native" ? status.nativeSupported : status.telegram.connected;
   const checked = preferences[kind][channel];
-  const eventTitle = kind === "approaching"
-    ? ui.notifications.approachingTitle
-    : kind === "reached"
-      ? ui.notifications.reachedTitle
-      : ui.notifications.catchUpReachedTitle;
+  const eventTitle = kind === "morningBriefing"
+    ? ui.notifications.morningBriefingTitle
+    : kind === "approaching"
+      ? ui.notifications.approachingTitle
+      : kind === "reached"
+        ? ui.notifications.reachedTitle
+        : kind === "catchUpReached"
+          ? ui.notifications.catchUpReachedTitle
+          : kind === "weeklyReached"
+            ? ui.notifications.weeklyReachedTitle
+            : ui.notifications.dailyMealTitle;
   return <label className="notification-channel-switch">
     <input type="checkbox" role="switch"
       aria-label={ui.notifications.targetLabel(eventTitle, name)}

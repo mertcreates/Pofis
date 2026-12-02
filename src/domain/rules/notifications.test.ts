@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { channelMesaiNotifications, defaultNotificationPreferences, mesaiNotifications, readNotificationPreferences } from "./notifications";
+import {
+  channelMealNotification,
+  channelMesaiNotifications,
+  channelMorningBriefingNotification,
+  defaultNotificationPreferences,
+  isValidNotificationClock,
+  mesaiNotifications,
+  readNotificationPreferences,
+} from "./notifications";
 
 const at = (clock: string) => Date.parse(`2026-10-21T${clock}+03:00`);
 const goal = { date: "2026-10-21", at: at("17:00:00") };
@@ -11,8 +19,13 @@ test("tüm türler ve kanallar kullanıcı açana kadar kapalıdır; süre sın�
     approaching: { native: false, telegram: false },
     reached: { native: false, telegram: false },
     catchUpReached: { native: false, telegram: false },
+    weeklyReached: { native: false, telegram: false },
+    dailyMeal: { native: false, telegram: false },
+    morningBriefing: { native: false, telegram: false },
+    mealTime: "11:30",
+    telegramCommands: false,
   });
-  // catchUpReached olmayan eski v1 kayıtlar varsayılan kapalı değerle okunur.
+  // catchUpReached, weeklyReached, dailyMeal, morningBriefing, mealTime ve telegramCommands olmayan eski v1 kayıtlar varsayılan değerle okunur.
   expect(readNotificationPreferences({
     leadMinutes: 15,
     approaching: { native: true, telegram: false },
@@ -22,10 +35,45 @@ test("tüm türler ve kanallar kullanıcı açana kadar kapalıdır; süre sın�
     approaching: { native: true, telegram: false },
     reached: { native: false, telegram: true },
     catchUpReached: { native: false, telegram: false },
+    weeklyReached: { native: false, telegram: false },
+    dailyMeal: { native: false, telegram: false },
+    morningBriefing: { native: false, telegram: false },
+    mealTime: "11:30",
+    telegramCommands: false,
   });
   for (const leadMinutes of [0, 121, 1.5, NaN]) expect(() => readNotificationPreferences({ ...preferences, leadMinutes })).toThrow();
   expect(() => readNotificationPreferences({ ...preferences, reached: { native: true } })).toThrow();
   expect(() => readNotificationPreferences({ ...preferences, catchUpReached: { native: true } })).toThrow();
+  expect(() => readNotificationPreferences({ ...preferences, weeklyReached: { native: true } })).toThrow();
+  expect(() => readNotificationPreferences({ ...preferences, dailyMeal: { native: true } })).toThrow();
+  expect(() => readNotificationPreferences({ ...preferences, morningBriefing: { native: true } })).toThrow();
+  for (const mealTime of ["", "24:00", "11:60", "1130", 1130]) {
+    expect(isValidNotificationClock(mealTime)).toBe(false);
+    expect(() => readNotificationPreferences({ ...preferences, mealTime })).toThrow();
+  }
+  expect(() => readNotificationPreferences({ ...preferences, telegramCommands: "yes" })).toThrow();
+});
+
+test("günün yemek menüsü seçilen saatte tetiklenir; boş menü ve açılış öncesini atlar", () => {
+  const mealOn = {
+    ...preferences,
+    dailyMeal: { native: true, telegram: false },
+    mealTime: "12:15",
+  };
+  expect(channelMealNotification(goal.date, "Orman Kebabı · Hünkar Beğendi", mealOn, "native", at("12:14:59"), at("09:00:00"))).toBeNull();
+  expect(channelMealNotification(goal.date, "Orman Kebabı · Hünkar Beğendi", mealOn, "native", at("12:15:10"), at("09:00:00"))).toEqual({
+    key: "2026-10-21:daily-meal",
+    kind: "dailyMeal",
+    dueAt: at("12:15:00"),
+    expiresAt: at("12:16:00"),
+    title: "Bugünün yemeği",
+    body: "Orman Kebabı · Hünkar Beğendi",
+  });
+  expect(channelMealNotification(goal.date, "Orman Kebabı", mealOn, "native", at("12:16:00"), at("09:00:00"))).toBeNull();
+  expect(channelMealNotification(goal.date, null, mealOn, "native", at("12:15:10"), at("09:00:00"))).toBeNull();
+  expect(channelMealNotification(goal.date, "   ", mealOn, "native", at("12:15:10"), at("09:00:00"))).toBeNull();
+  expect(channelMealNotification(goal.date, "Orman Kebabı", mealOn, "native", at("12:15:10"), at("12:15:05"))).toBeNull();
+  expect(channelMealNotification(goal.date, "Orman Kebabı", mealOn, "telegram", at("12:15:10"), at("09:00:00"))).toBeNull();
 });
 
 test("hedef saati ile açığı kapatma saati çakışma ve birleştirme kurallarına uyar", () => {
@@ -94,4 +142,121 @@ test("önceki gün, hedef yokluğu, açılış ve uyanma öncesindeki eşikler a
   for (const selected of [null, { ...goal, date: "2026-10-20" }])
     expect(mesaiNotifications(selected, preferences, goal.date, at("17:00:10"), at("16:00:00"))).toEqual([]);
   expect(mesaiNotifications(goal, preferences, goal.date, at("17:00:10"), at("17:00:01"))).toEqual([]);
+});
+
+test("haftalık hedef erken saatte ayrı, günlük hedefle aynı dakikada tek birleşik bildirim üretir", () => {
+  const withWeekly = {
+    ...preferences,
+    reached: { native: true, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  };
+  const earlyWeeklyGoal = {
+    date: goal.date,
+    at: at("17:00:00"),
+    weeklyAt: at("15:00:00"),
+    weeklyTargetSeconds: 40 * 3600,
+  };
+  expect(channelMesaiNotifications(earlyWeeklyGoal, withWeekly, "native", goal.date, at("15:00:15"), at("09:00:00")))
+    .toEqual([{
+      key: "2026-10-21:weekly-reached",
+      kind: "weeklyReached",
+      dueAt: at("15:00:00"),
+      expiresAt: at("15:01:00"),
+      title: "Haftalık hedefin tamamlandı",
+      body: expect.stringContaining("40 sa"),
+    }]);
+  expect(channelMesaiNotifications(earlyWeeklyGoal, withWeekly, "native", goal.date, at("17:00:15"), at("09:00:00"))
+    .map(item => [item.kind, item.key]))
+    .toEqual([["reached", "2026-10-21:reached"]]);
+
+  const alignedGoal = {
+    date: goal.date,
+    at: at("17:00:00"),
+    weeklyAt: at("17:00:00"),
+    weeklyTargetSeconds: 40 * 3600,
+  };
+  expect(channelMesaiNotifications(alignedGoal, withWeekly, "native", goal.date, at("17:00:10"), at("09:00:00")))
+    .toEqual([{
+      key: "2026-10-21:reached",
+      kind: "reached",
+      dueAt: at("17:00:00"),
+      expiresAt: at("17:01:00"),
+      title: "Günlük ve haftalık hedefin tamamlandı",
+      body: expect.stringContaining("40 sa"),
+    }]);
+
+  // Açığı kapatma ve haftalık hedef aynı dakikada ise çift bildirim yerine yalnız haftalık hedef gönderilir.
+  const catchUpWeekly = {
+    ...preferences,
+    catchUpReached: { native: true, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  };
+  const catchUpAligned = {
+    date: goal.date,
+    at: at("17:00:00"),
+    catchUpAt: at("18:00:00"),
+    weeklyAt: at("18:00:00"),
+    weeklyTargetSeconds: 40 * 3600,
+  };
+  expect(channelMesaiNotifications(catchUpAligned, catchUpWeekly, "native", goal.date, at("18:00:10"), at("09:00:00"))
+    .map(item => [item.kind, item.key]))
+    .toEqual([["weeklyReached", "2026-10-21:weekly-reached"]]);
+
+  // Günlük hedef + açığı kapatma birleşirken yakındaki haftalık hedef ayrıca düşürülmez.
+  const allThree = {
+    ...preferences,
+    reached: { native: true, telegram: false },
+    catchUpReached: { native: true, telegram: false },
+    weeklyReached: { native: true, telegram: false },
+  };
+  const allThreeGoal = {
+    date: goal.date,
+    at: at("17:00:00"),
+    catchUpAt: at("17:00:20"),
+    weeklyAt: at("17:00:50"),
+    weeklyTargetSeconds: 40 * 3600,
+  };
+  expect(channelMesaiNotifications(allThreeGoal, allThree, "native", goal.date, at("17:00:55"), at("09:00:00"))
+    .map(item => item.kind))
+    .toEqual(["reached", "weeklyReached"]);
+});
+
+test("giriş alındığında günün özeti çıkış, açık kapatma ve varsa yemeği tek mesajda birleştirir", () => {
+  const briefingOn = {
+    ...preferences,
+    morningBriefing: { native: false, telegram: true },
+  };
+  const baseGoal = {
+    date: goal.date,
+    firstEntry: at("08:47:00"),
+    at: at("17:17:00"),
+    catchUpAt: at("17:32:00"),
+  };
+
+  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte · Pilav", briefingOn, "telegram", goal.date, at("08:48:00"), at("08:00:00"))).toEqual({
+    key: "2026-10-21:morning-briefing",
+    kind: "morningBriefing",
+    dueAt: at("08:47:00"),
+    expiresAt: at("10:47:00"),
+    title: "Giriş alındı",
+    body: "08:47 giriş alındı · Çıkış 17:17 (açıkla 17:32) · Öğle: Izgara Köfte · Pilav",
+  });
+
+  // Yemek yoksa veya aynı dakikadaki açık varsa sadeleştirilmiş metin üretilir.
+  expect(channelMorningBriefingNotification({
+    date: goal.date,
+    firstEntry: at("08:47:00"),
+    at: at("17:17:00"),
+    catchUpAt: at("17:17:20"),
+  }, null, briefingOn, "telegram", goal.date, at("08:48:00"), at("08:00:00"))?.body)
+    .toBe("08:47 giriş alındı · Çıkış 17:17");
+
+  // Açılış veya tercih kaydından önceki giriş ve 2 saatlik pencere sonrası atlanır.
+  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte", briefingOn, "telegram", goal.date, at("08:48:00"), at("08:47:01"))).toBeNull();
+  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte", briefingOn, "telegram", goal.date, at("10:47:00"), at("08:00:00"))).toBeNull();
+  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte", briefingOn, "native", goal.date, at("08:48:00"), at("08:00:00"))).toBeNull();
+
+  // Günlük hedef girişten 1 saat sonraysa pencere goal.at anında kapanır.
+  const shortGoal = { date: goal.date, firstEntry: at("16:00:00"), at: at("16:45:00") };
+  expect(channelMorningBriefingNotification(shortGoal, null, briefingOn, "telegram", goal.date, at("16:45:00"), at("08:00:00"))).toBeNull();
 });

@@ -121,6 +121,8 @@ Toplu uygulama, seçili gereken süreyi diğer uygun açık günlere uygular. Se
 
 ### İzinli gün
 
+Türkiye resmî tatilleri ve arife günleri [resmî tatil takviminden](public-holidays.md) okunur. Haftalık şablonda açık olan (`defaultPlan[day] > 0`) tam resmî tatil günleri varsayılan olarak tam izin (`0` dk), arife günleri yarım izin (`halfLeaveWorkMinutes`) kabul edilir ve haftalık hedef buna göre düşülür; kullanıcı **Mesai | Yarım izin | İzinli** ile üzerine yazabilir (`weekHolidayOverrides`) ve **Sıfırla** ile yeniden tatil varsayılanına döner.
+
 Haftalık düzenlemede günü üç durumlu seçiciyle (**Mesai | Yarım izin | İzinli**) değiştirmek veya süresini elle sıfıra indirmek o günün izin durumunu belirler. Tam izinde günün çalışma planı sıfırlanır; haftalık hedeften **o günün güncel varsayılan şablon süresi** düşülür. Yarım gün izinde (`halfLeaveDays`) haftalık hedeften `Math.floor(defaultPlan[day] / 2)` dakika (`halfLeaveAllowanceMinutes`) düşülür, gün planı kalan yarım güne (`halfLeaveWorkMinutes`) ayarlanır; günün serbest süre düzenlemesi açık kalır ve haftanın diğer günlerindeki otomatik devir dondurulmaz. Yarım izinden tam izne (`markLeaveDays`) veya tersine geçişte daha önce düşülen pay çifte düşülmez. Hedefin alt sınırı sıfırdır. Aynı günün izin karşılığı hedefte bir kez uygulanır. İzin, uygulamadaki kişisel planlama tercihidir ve bu planın hedefini günceller.
 
 İzni kaldırıp yeniden açmak o günün varsayılan şablon süresini kullanır; şablonda kapalıysa ilk şablondaki 480 dakika uygulanır. Açılan süre haftalık hedefe eklenir. İzin karşılığı güncel şablondan okunur; izin işareti haftaya aittir. PDKS geçişleri ve şablon bu işlemle değişmez. İzinli günde gerçek kayıt oluşursa kayıtlı süre normal kayıt kurallarıyla hesaba katılır.

@@ -193,6 +193,7 @@
 .work-plan-day-title { display: flex; flex-direction: column; gap: 4px; }
 .work-plan-day-title strong { font-size: 14px; font-weight: 600; }
 .work-plan-day-title span { color: var(--muted); font-size: 12px; }
+.work-plan-day-title .work-plan-holiday-note { color: var(--accent-text); font-weight: 500; }
 .work-plan-editable .work-plan-editor-top { display: grid; grid-template-columns: minmax(0, 1fr) max-content; width: 100%; align-items: center; column-gap: 12px; row-gap: 6px; }
 .work-plan-editable .work-plan-day-title { flex-direction: row; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: var(--plan-control-size); }
 .work-plan-day-options > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--secondary); font-size: 12px; font-weight: 500; white-space: nowrap; }

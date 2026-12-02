@@ -1,21 +1,44 @@
 import { ui } from "../lib/ui-text.js";
 import { dateKey, weekStart, addDays } from "@/domain/rules/calendar";
-import { defaultNotificationPreferences, readNotificationPreferences, channelMesaiNotifications, isCatchUpNearTarget, NOTIFICATION_POLICY,
-  type NotificationChannel, type NotificationGoal, type NotificationKind } from "@/domain/rules/notifications";
+import {
+  channelMealNotification,
+  channelMesaiNotifications,
+  channelMorningBriefingNotification,
+  defaultNotificationPreferences,
+  mealNotificationWindow,
+  NOTIFICATION_POLICY,
+  readNotificationPreferences,
+  type NotificationChannel,
+  type NotificationGoal,
+  type NotificationKind,
+} from "@/domain/rules/notifications";
 import { readStoredPlans } from "@/lib/plan-storage.js";
 import { readReportResponse } from "@/data/report-response";
 import type { WorkPlans } from "@/domain/rules/work-plan";
-import { notificationGoal } from "./notification-report";
+import { desktopProgress, notificationGoal, type DesktopProgressSnapshot } from "./notification-report";
 import type { NotificationStore, NotificationAccount } from "./notification-store";
 import type { NotificationSession, NotificationReport, NotificationStatus } from "./notification-contract";
-import { DeliveryError, type TelegramCredentials } from "./telegram";
+import { DeliveryError, type TelegramCredentials, type TelegramPollResult } from "./telegram";
+import {
+  formatTelegramHelpReply,
+  formatTelegramMealReply,
+  formatTelegramStatusReply,
+  formatTelegramWeekReply,
+  parseTelegramCommand,
+} from "./telegram-commands";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
+
+type MealSnapshot = { summary: string; detail: string } | null;
+
+const TELEGRAM_COMMAND_MAX_AGE_MS = 5 * 60_000;
+const TELEGRAM_CONFLICT_BACKOFF_MS = 5 * 60_000;
 
 type Dependencies = {
   store: NotificationStore;
   now?: () => number;
   readSession(signal: AbortSignal): Promise<NotificationSession | null>;
   readReport(from: string, to: string, signal: AbortSignal): Promise<unknown>;
+  readMeal?(date: string, signal: AbortSignal): Promise<MealSnapshot>;
   heartbeat?(signal: AbortSignal): Promise<void>;
   onExpired?(): void;
   onUnavailable?(): void;
@@ -26,9 +49,11 @@ type Dependencies = {
   verifyTelegram(input: unknown, signal: AbortSignal): Promise<TelegramCredentials>;
   sendNative(title: string, body: string): Promise<void>;
   sendTelegram(credentials: TelegramCredentials, title: string, body: string, signal: AbortSignal): Promise<void>;
+  pollTelegram?(credentials: TelegramCredentials, offset: number | undefined, signal: AbortSignal): Promise<TelegramPollResult>;
   onChange(status: NotificationStatus): void;
   onReport(report: NotificationReport): void;
   onGoal?(goal: NotificationGoal | null): void;
+  onProgress?(snapshot: DesktopProgressSnapshot | null): void;
 };
 
 class NotificationAccountChanged extends Error {}
@@ -66,14 +91,27 @@ export function createNotificationRuntime(deps: Dependencies) {
   let syncVersion = 0;
   let syncing = 0;
   let telegramVersion = 0;
+  let cachedMeal: { date: string; meal: MealSnapshot; fetchedAt: number; failed: boolean } | null = null;
+  let mealInFlight: { date: string; promise: Promise<{ meal: MealSnapshot; unavailable: boolean }> } | null = null;
+  let telegramPollOffset: number | null = null;
+  let activePoll: symbol | null = null;
+  let nextTelegramPollAt = 0;
+  let telegramPollError = false;
+
+  function activeWeekReport(): NotificationReport | null {
+    if (!report) return null;
+    const today = dateKey(now());
+    return report.from === weekStart(today) && report.to >= today ? report : null;
+  }
 
   function status(): NotificationStatus {
     return { active: session !== null, preferences: account?.preferences ?? defaultNotificationPreferences(),
       telegram: { connected: !!credentials, label: credentials?.label ?? "" }, nativeSupported: deps.nativeSupported,
       secureStorageAvailable: deps.secureStorageAvailable(), lastRefreshAt, refreshError, recordError, deliveryErrors: { ...deliveryErrors } };
   }
-  const publishGoal = (goal = notificationGoal(report, plans, now())) => deps.onGoal?.(goal);
-  const publish = () => { deps.onChange(status()); publishGoal(); };
+  const publishGoal = (goal = notificationGoal(activeWeekReport(), plans, now())) => deps.onGoal?.(goal);
+  const publishProgress = (snapshot = desktopProgress(activeWeekReport(), plans, now())) => deps.onProgress?.(snapshot);
+  const publish = () => { deps.onChange(status()); publishGoal(); publishProgress(); };
   function expire() { pause(); deps.onExpired?.(); }
   function pause() {
     pendingSync = null;
@@ -83,6 +121,7 @@ export function createNotificationRuntime(deps: Dependencies) {
     controller = new AbortController();
     session = null; account = null; plans = null; report = null; credentials = null;
     refreshing = null; lastRefreshAt = null; lastAttemptAt = 0; lastHeartbeatAt = 0; refreshError = ""; recordError = ""; deliveryErrors = {};
+    cachedMeal = null; mealInFlight = null; telegramPollOffset = null; activePoll = null; nextTelegramPollAt = 0; telegramPollError = false;
     eligibleSince = now();
     publish();
   }
@@ -90,6 +129,117 @@ export function createNotificationRuntime(deps: Dependencies) {
     if (session && session.expiresAt <= now()) expire();
     if (!session || !account) throw new Error(ui.notificationErrors.loginRequired);
     return { session, account, generation, preferencesRevision: account.preferencesRevision ?? 0 };
+  }
+  async function loadTodayMeal(today: string): Promise<{ meal: MealSnapshot; unavailable: boolean }> {
+    if (!deps.readMeal) return { meal: null, unavailable: true };
+    const currentTime = now();
+    if (cachedMeal && cachedMeal.date === today) {
+      if (!cachedMeal.failed && currentTime - cachedMeal.fetchedAt < 60 * 60_000) {
+        return { meal: cachedMeal.meal, unavailable: false };
+      }
+      if (cachedMeal.failed && currentTime - cachedMeal.fetchedAt < 60_000) {
+        return { meal: null, unavailable: true };
+      }
+    }
+    if (mealInFlight && mealInFlight.date === today) return mealInFlight.promise;
+    const startGeneration = generation;
+    const run = deps.readMeal(today, controller.signal)
+      .then((meal) => {
+        if (startGeneration === generation && meal) {
+          cachedMeal = { date: today, meal, fetchedAt: now(), failed: false };
+        }
+        return { meal, unavailable: false };
+      })
+      .catch((error) => {
+        if (startGeneration === generation) {
+          const code = (error as { code?: string } | null)?.code;
+          if (code === "SESSION_EXPIRED") {
+            expire();
+          } else {
+            if (code === "CONNECTION_FAILED") deps.onUnavailable?.();
+            cachedMeal = { date: today, meal: null, fetchedAt: now(), failed: true };
+          }
+        }
+        return { meal: null, unavailable: true };
+      })
+      .finally(() => {
+        if (mealInFlight?.promise === run) mealInFlight = null;
+      });
+    mealInFlight = { date: today, promise: run };
+    return run;
+  }
+  async function pollCommands(current: ReturnType<typeof requireAccount>, activeCredentials: TelegramCredentials) {
+    if (!deps.pollTelegram || activePoll !== null || now() < nextTelegramPollAt) return;
+    const pollStillValid = () =>
+      current.generation === generation &&
+      session !== null &&
+      Boolean(account?.preferences.telegramCommands) &&
+      credentials === activeCredentials &&
+      (account?.preferencesRevision ?? 0) === current.preferencesRevision;
+    if (!pollStillValid()) return;
+    const pollToken = Symbol("telegram-poll");
+    activePoll = pollToken;
+    const isInitialSync = telegramPollOffset === null;
+    try {
+      const requestedOffset = isInitialSync
+        ? -1
+        : telegramPollOffset !== null && telegramPollOffset > 0 ? telegramPollOffset : undefined;
+      const result = await deps.pollTelegram(activeCredentials, requestedOffset, controller.signal);
+      if (activePoll !== pollToken || !pollStillValid()) return;
+      if (telegramPollError) {
+        telegramPollError = false;
+        delete deliveryErrors.telegram;
+        publish();
+      }
+      if (result.nextOffset !== null) {
+        telegramPollOffset = result.nextOffset;
+      } else if (isInitialSync) {
+        telegramPollOffset = 0;
+      }
+      if (isInitialSync) return;
+
+      for (const message of result.messages) {
+        if (activePoll !== pollToken || !pollStillValid()) return;
+        if (message.chatType !== "private" || message.chatId !== activeCredentials.chatId) continue;
+        if (message.date > 0 && now() - message.date * 1000 > TELEGRAM_COMMAND_MAX_AGE_MS) continue;
+        const command = parseTelegramCommand(message.text);
+        if (!command) continue;
+
+        let reply;
+        if (command === "help") {
+          reply = formatTelegramHelpReply();
+        } else if (command === "meal") {
+          const loaded = await loadTodayMeal(dateKey(now()));
+          if (activePoll !== pollToken || !pollStillValid()) return;
+          reply = formatTelegramMealReply(loaded.meal, loaded.unavailable);
+        } else {
+          if (!activeWeekReport() && !syncing) await refresh();
+          if (activePoll !== pollToken || !pollStillValid()) return;
+          const currentReport = activeWeekReport();
+          reply = command === "status"
+            ? formatTelegramStatusReply(currentReport, plans, now())
+            : formatTelegramWeekReply(currentReport, plans, now());
+        }
+        await deps.sendTelegram(activeCredentials, reply.title, reply.body, controller.signal);
+      }
+    } catch (error) {
+      if (current.generation !== generation || credentials !== activeCredentials) return;
+      const failure = error instanceof DeliveryError ? error : null;
+      if (failure && (failure.code === 409 || failure.code === 401)) {
+        deliveryErrors.telegram = failure.message;
+        telegramPollError = true;
+        nextTelegramPollAt = now() + TELEGRAM_CONFLICT_BACKOFF_MS;
+        publish();
+        return;
+      }
+      const backoff = failure?.retryAfterMs !== null && failure?.retryAfterMs !== undefined &&
+          Number.isSafeInteger(failure.retryAfterMs) && failure.retryAfterMs >= 0
+        ? failure.retryAfterMs
+        : 30_000;
+      nextTelegramPollAt = now() + backoff;
+    } finally {
+      if (activePoll === pollToken) activePoll = null;
+    }
   }
   function persist(update: (value: NotificationAccount) => NotificationAccount, current = requireAccount()) {
     const task = mutations.then(async () => {
@@ -132,6 +282,7 @@ export function createNotificationRuntime(deps: Dependencies) {
     if (!session || session.workPlanSession === (expectedSession ?? undefined)) {
       plans = null;
       publishGoal(null);
+      publishProgress(null);
     }
     // A report from the old session must not cancel or replace this sync.
     refreshing = null;
@@ -234,21 +385,61 @@ export function createNotificationRuntime(deps: Dependencies) {
           // Temporary transport failures retain the last successful report and fixed TTL.
         });
       }
-      if (now() - lastAttemptAt >= NOTIFICATION_POLICY.refreshMs) void refresh();
+      const today = dateKey(now());
+      const currentWeek = weekStart(today);
+      const reportStaleWeek = Boolean(report && (report.from !== currentWeek || report.to < today));
+      if (reportStaleWeek || now() - lastAttemptAt >= NOTIFICATION_POLICY.refreshMs) void refresh();
       if (!session || !account) return;
       const current = requireAccount();
-      const goal = notificationGoal(report, plans, now());
+      const goal = notificationGoal(activeWeekReport(), plans, now());
       publishGoal(goal);
-      const sameEventGoal = (expected: NotificationGoal | null, latest: NotificationGoal | null, kind: NotificationKind) => {
-        if (!expected || !latest || expected.date !== latest.date) return false;
-        if (kind === "approaching") return latest.at === expected.at;
-        if (kind === "catchUpReached") return (latest.catchUpAt ?? null) === (expected.catchUpAt ?? null);
-        const expectedNear = typeof expected.catchUpAt === "number" && expected.catchUpAt > expected.at && isCatchUpNearTarget(expected.at, expected.catchUpAt);
-        return latest.at === expected.at && (!expectedNear || (latest.catchUpAt ?? null) === expected.catchUpAt);
-      };
+      publishProgress();
+
+      let dailyMealSummary: string | null | undefined = undefined;
+      if (deps.readMeal) {
+        const mealWindow = mealNotificationWindow(today, account.preferences.mealTime);
+        const dailyMealDue = Boolean(
+          mealWindow && mealWindow.dueAt >= eligibleSince && now() >= mealWindow.dueAt && now() < mealWindow.expiresAt &&
+          (["native", "telegram"] as const).some(channel => {
+            if (channel === "native" ? !deps.nativeSupported : !credentials) return false;
+            if (!account!.preferences.dailyMeal[channel]) return false;
+            const prev = account!.deliveries[`${today}:daily-meal:${channel}`];
+            return !prev || (prev.state === "failed" && prev.attempts < NOTIFICATION_POLICY.maxAttempts && prev.retryAt <= now());
+          }),
+        );
+        const morningBriefingDue = (["native", "telegram"] as const).some(channel => {
+          if (channel === "native" ? !deps.nativeSupported : !credentials) return false;
+          if (!channelMorningBriefingNotification(goal, null, account!.preferences, channel, today, now(), eligibleSince)) return false;
+          const prev = account!.deliveries[`${today}:morning-briefing:${channel}`];
+          return !prev || (prev.state === "failed" && prev.attempts < NOTIFICATION_POLICY.maxAttempts && prev.retryAt <= now());
+        });
+        if (dailyMealDue || morningBriefingDue) {
+          dailyMealSummary = (await loadTodayMeal(today)).meal?.summary ?? null;
+        }
+      }
+      if (current.generation !== generation || !account || !session || session.expiresAt <= now()) return;
       for (const channel of ["native", "telegram"] as const) {
         if (channel === "native" ? !deps.nativeSupported : !credentials) continue;
-        const candidates = channelMesaiNotifications(goal, account.preferences, channel, dateKey(now()), now(), eligibleSince);
+        const currentToday = dateKey(now());
+        const mealSummaryForToday = currentToday === today ? (dailyMealSummary ?? null) : null;
+        const briefingEvent = channelMorningBriefingNotification(
+          goal,
+          mealSummaryForToday,
+          account.preferences,
+          channel,
+          currentToday,
+          now(),
+          eligibleSince,
+        );
+        const mesaiEvents = channelMesaiNotifications(goal, account.preferences, channel, currentToday, now(), eligibleSince);
+        const mealEvent = mealSummaryForToday
+          ? channelMealNotification(currentToday, mealSummaryForToday, account.preferences, channel, now(), eligibleSince)
+          : null;
+        const candidates = [
+          ...(briefingEvent ? [briefingEvent] : []),
+          ...mesaiEvents,
+          ...(mealEvent ? [mealEvent] : []),
+        ];
         for (const event of candidates) {
           if (current.generation !== generation || !account || !session || session.expiresAt <= now() ||
               (account.preferencesRevision ?? 0) !== current.preferencesRevision) return;
@@ -259,14 +450,68 @@ export function createNotificationRuntime(deps: Dependencies) {
           const attempts = (previous?.attempts ?? 0) + 1;
           await persist(value => {
             if ((value.preferencesRevision ?? 0) !== current.preferencesRevision) return value;
-            const deliveries = Object.fromEntries(Object.entries(value.deliveries).filter(([key]) => key.slice(0, 10) >= dateKey(now() - 7 * 86400_000)));
+            const deliveries = Object.fromEntries(Object.entries(value.deliveries).filter(([entryKey]) => entryKey.slice(0, 10) >= dateKey(now() - 7 * 86400_000)));
             return { ...value, deliveries: { ...deliveries, [key]: { state: "pending", attempts, retryAt: 0 } } };
           }, current);
-          if (current.generation !== generation || now() >= event.expiresAt || session.expiresAt <= now() ||
-              (account!.preferencesRevision ?? 0) !== current.preferencesRevision) return;
-          if (syncing || pendingSync !== null || !account!.preferences[event.kind][channel] || (channel === "telegram" && !credentials) ||
-              !sameEventGoal(goal, notificationGoal(report, plans, now()), event.kind)) {
-            await persist(value => { const deliveries = { ...value.deliveries }; delete deliveries[key]; return { ...value, deliveries }; }, current);
+          if (current.generation !== generation || !session || session.expiresAt <= now() ||
+              !account || (account.preferencesRevision ?? 0) !== current.preferencesRevision) return;
+          const rollbackDelivery = () => persist(value => {
+            if ((value.preferencesRevision ?? 0) !== current.preferencesRevision) return value;
+            const deliveries = { ...value.deliveries };
+            if (previous) deliveries[key] = previous;
+            else delete deliveries[key];
+            return { ...value, deliveries };
+          }, current);
+          if (now() >= event.expiresAt) {
+            await rollbackDelivery();
+            continue;
+          }
+          const latestToday = dateKey(now());
+          const eventDate = event.key.slice(0, 10);
+          let stillValid = false;
+          if (latestToday === eventDate && account.preferences[event.kind][channel] &&
+              !syncing && pendingSync === null && (channel !== "telegram" || !!credentials)) {
+            if (event.kind === "dailyMeal") {
+              stillValid = mealNotificationWindow(eventDate, account.preferences.mealTime)?.dueAt === event.dueAt;
+            } else {
+              const latestGoal = notificationGoal(activeWeekReport(), plans, now());
+              if (event.kind === "morningBriefing") {
+                const latestBriefing = channelMorningBriefingNotification(
+                  latestGoal,
+                  mealSummaryForToday,
+                  account.preferences,
+                  channel,
+                  latestToday,
+                  now(),
+                  eligibleSince,
+                );
+                stillValid = Boolean(
+                  latestBriefing &&
+                  latestBriefing.key === event.key &&
+                  latestBriefing.dueAt === event.dueAt &&
+                  latestBriefing.title === event.title &&
+                  latestBriefing.body === event.body,
+                );
+              } else {
+                const latestEvent = channelMesaiNotifications(
+                  latestGoal,
+                  account.preferences,
+                  channel,
+                  latestToday,
+                  now(),
+                  eligibleSince,
+                ).find(candidate => candidate.kind === event.kind && candidate.key === event.key);
+                stillValid = Boolean(
+                  latestEvent &&
+                  latestEvent.dueAt === event.dueAt &&
+                  latestEvent.title === event.title &&
+                  latestEvent.body === event.body,
+                );
+              }
+            }
+          }
+          if (!stillValid) {
+            await rollbackDelivery();
             continue;
           }
           let result: NotificationAccount["deliveries"][string];
@@ -274,20 +519,27 @@ export function createNotificationRuntime(deps: Dependencies) {
             if (channel === "native") await deps.sendNative(event.title, event.body);
             else await deps.sendTelegram(credentials!, event.title, event.body, controller.signal);
             result = { state: "accepted", attempts, retryAt: 0 };
-            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
+            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision) {
+              if (channel === "telegram") telegramPollError = false;
               delete deliveryErrors[channel];
+            }
           } catch (error) {
             const failure = error instanceof DeliveryError ? error : new DeliveryError(ui.notificationErrors.deliveryFailed, null, true);
             const retryAt = failure.retryAfterMs !== null && Number.isSafeInteger(failure.retryAfterMs) && failure.retryAfterMs >= 0
               ? Math.min(Number.MAX_SAFE_INTEGER, now() + failure.retryAfterMs) : Number.MAX_SAFE_INTEGER;
             result = { state: failure.uncertain ? "unknown" : "failed", attempts, retryAt, error: failure.message };
-            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision)
+            if (current.generation === generation && (account?.preferencesRevision ?? 0) === current.preferencesRevision) {
+              if (channel === "telegram") telegramPollError = false;
               deliveryErrors[channel] = failure.message;
+            }
           }
           // Resolve account ownership and preference revision when the queued write runs.
           await persistDeliveryResult(current, key, result);
           publish();
         }
+      }
+      if (deps.pollTelegram && credentials && account?.preferences.telegramCommands && activePoll === null && now() >= nextTelegramPollAt) {
+        void pollCommands(current, credentials);
       }
     } catch (error) {
       if (tickGeneration !== generation) {
@@ -303,21 +555,46 @@ export function createNotificationRuntime(deps: Dependencies) {
   }
   const implementation = {
     status, sync, pause, refresh, tick,
-    async resume() { eligibleSince = now(); lastHeartbeatAt = 0; void refresh(); await tick(); },
+    async resume() {
+      eligibleSince = now();
+      lastHeartbeatAt = 0;
+      telegramPollOffset = null;
+      nextTelegramPollAt = 0;
+      void refresh();
+      await tick();
+    },
     async save(input: unknown) {
       const current = requireAccount();
       const preferences = readNotificationPreferences(input);
-      let changed = false;
+      let deliveryChanged = false;
+      let commandsChanged = false;
       await persist(value => {
-        changed = value.preferences.leadMinutes !== preferences.leadMinutes ||
-          (["approaching", "reached", "catchUpReached"] as const).some(kind =>
+        deliveryChanged = value.preferences.leadMinutes !== preferences.leadMinutes ||
+          value.preferences.mealTime !== preferences.mealTime ||
+          (["approaching", "reached", "catchUpReached", "weeklyReached", "dailyMeal", "morningBriefing"] as const).some(kind =>
             value.preferences[kind].native !== preferences[kind].native || value.preferences[kind].telegram !== preferences[kind].telegram);
-        if (!changed) return value;
+        commandsChanged = value.preferences.telegramCommands !== preferences.telegramCommands;
+        if (!deliveryChanged && !commandsChanged) return value;
         const today = dateKey(now());
-        return { ...value, preferences, preferencesRevision: (value.preferencesRevision ?? 0) + 1,
-          deliveries: Object.fromEntries(Object.entries(value.deliveries).filter(([key]) => key.slice(0, 10) !== today)) };
+        return {
+          ...value,
+          preferences,
+          preferencesRevision: (value.preferencesRevision ?? 0) + 1,
+          deliveries: deliveryChanged
+            ? Object.fromEntries(Object.entries(value.deliveries).filter(([key]) => key.slice(0, 10) !== today))
+            : value.deliveries,
+        };
       }, current);
-      if (changed) eligibleSince = now();
+      if (deliveryChanged) eligibleSince = now();
+      if (!preferences.telegramCommands) {
+        activePoll = null;
+        telegramPollOffset = null;
+        nextTelegramPollAt = 0;
+        if (telegramPollError) {
+          telegramPollError = false;
+          delete deliveryErrors.telegram;
+        }
+      }
       publish(); return status();
     },
     async connectTelegram(input: unknown) {
@@ -332,13 +609,20 @@ export function createNotificationRuntime(deps: Dependencies) {
         return { ...value, telegram: encrypted };
       }, current);
       if (version !== telegramVersion) return status();
-      credentials = verified; delete deliveryErrors.telegram; publish(); return status();
+      credentials = verified;
+      telegramPollOffset = null;
+      nextTelegramPollAt = 0;
+      telegramPollError = false;
+      delete deliveryErrors.telegram;
+      publish();
+      return status();
     },
     async disconnectTelegram() {
       const current = requireAccount();
       telegramVersion++;
       await persist(value => { const next = { ...value }; delete next.telegram; return next; }, current);
-      credentials = null; delete deliveryErrors.telegram; publish(); return status();
+      credentials = null; activePoll = null; telegramPollOffset = null; nextTelegramPollAt = 0; telegramPollError = false;
+      delete deliveryErrors.telegram; publish(); return status();
     },
     async test(channel: NotificationChannel) {
       requireAccount();
