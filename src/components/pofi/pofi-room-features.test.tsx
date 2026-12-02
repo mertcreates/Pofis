@@ -27,7 +27,7 @@ test("Pofi odası 6 bölümü ve raftaki an sayısını sunar", () => {
     "Ofis ritmi",
   ]);
   const momentsTileDesc = html(".pofi-room-tile").eq(4).find("small").text();
-  expect(momentsTileDesc).toBe("Rafta 3 küçük an birikti");
+  expect(momentsTileDesc).toBe("3 an birikti");
 });
 
 test("Yakalanan anlar boş durumda 90 gün tarama eylemini, dolu durumda kartları gösterir", () => {
@@ -35,6 +35,8 @@ test("Yakalanan anlar boş durumda 90 gün tarama eylemini, dolu durumda kartlar
     <PofiMoments moments={[]} today="2026-10-30" onOpenRhythm={() => {}} />,
   ));
   expect(emptyHtml(".pofi-moments-empty h3").text()).toBe("Raf şimdilik boş.");
+  expect(emptyHtml(".pofi-moments-empty p").text()).not.toContain("Puan yok");
+  expect(emptyHtml(".pofi-moments-empty small")).toHaveLength(0);
   expect(emptyHtml(".pofi-moments-scan").text()).toContain("Son 90 günü tara");
 
   const populatedHtml = load(renderToStaticMarkup(
@@ -57,6 +59,7 @@ test("Yakalanan anlar boş durumda 90 gün tarama eylemini, dolu durumda kartlar
   ]);
   expect(populatedHtml(".pofi-moment-meta").eq(1).text()).toContain("12");
   expect(populatedHtml(".pofi-moment-meta").eq(2).text()).toContain("2 kez");
+  expect(populatedHtml(".pofi-moments-footer span").text()).toBe("3 an rafta");
 });
 
 test("Ofis ritmi yükleme, hata, yetersiz gün ve tam profil görünümlerini doğru sunar", () => {
@@ -162,7 +165,30 @@ test("Ofis ritmi yükleme, hata, yetersiz gün ve tam profil görünümlerini do
   ]);
   expect(loadedHtml(".pofi-rhythm-weekday-row")).toHaveLength(5);
   expect(loadedHtml('.pofi-rhythm-weekday-row[data-longest="true"] .pofi-rhythm-weekday-name').text()).toBe("Sal");
-  expect(loadedHtml(".pofi-rhythm-privacy").text()).toContain("yalnızca cihazında");
+  expect(loadedHtml(".pofi-rhythm-privacy").text()).toBe("Yalnızca cihazında hesaplanır.");
+
+  const zeroSurprisesHtml = load(renderToStaticMarkup(
+    <PofiRhythmView
+      today="2026-10-30"
+      state={{
+        kind: "loaded",
+        report: { person: { id: "self", name: "Mert", unit: "", title: "" }, from: "2026-09-01", to: "2026-10-30", fetchedAt: "2026-10-30T10:00:00.000Z", passages: [] },
+        rangeDays: 90,
+        reducedRange: false,
+        summary: {
+          ...baseSummary,
+          recordedDays: 10,
+          weekdayRecordedDays: 10,
+          weekdays,
+          clockSurpriseCount: 0,
+          mirroredDayCount: 0,
+          steadyDayCount: 0,
+          observationKind: "steady",
+        },
+      }}
+    />,
+  ));
+  expect(zeroSurprisesHtml(".pofi-rhythm-metric").eq(3).find(".pofi-rhythm-metric-sub")).toHaveLength(0);
 
   // Cuma hem en uzun gün hem friday-early gözlemi olduğunda kendiyle çelişmez.
   const fridayAlsoLongestHtml = load(renderToStaticMarkup(

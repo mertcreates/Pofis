@@ -65,19 +65,6 @@ export function CampaignDetailModal({
             <span className="campaign-offer-rate">{ui.campaigns.specialRate}</span>
             <span className="campaign-offer-desc">{ui.campaigns.rateInFileNotice}</span>
           </div>
-          {safePortalUrl && (
-            <div>
-              <a
-                className="campaign-portal-link"
-                href={safePortalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>{ui.campaigns.openPortal}</span>
-                <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            </div>
-          )}
         </div>
       ) : (
         <div className="campaign-offer-box">
@@ -147,24 +134,27 @@ export function CampaignDetailModal({
         <div className="campaign-files-list">
           {campaign.files.map((file) => {
             const sizeLabel = formatFileSize(file.sizeBytes);
-            return (
+            const fileInfo = (
+              <div className="campaign-file-info">
+                <FileText size={15} aria-hidden="true" />
+                <span className="campaign-file-name">{file.name}</span>
+                {sizeLabel && <span className="campaign-file-size">{sizeLabel}</span>}
+              </div>
+            );
+            return safePortalUrl ? (
+              <a
+                className="campaign-file-row campaign-file-row--link"
+                key={file.id}
+                href={safePortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {fileInfo}
+                <ExternalLink size={14} className="campaign-file-external" aria-hidden="true" />
+              </a>
+            ) : (
               <div className="campaign-file-row" key={file.id}>
-                <div className="campaign-file-info">
-                  <FileText size={15} aria-hidden="true" />
-                  <span className="campaign-file-name">{file.name}</span>
-                  {sizeLabel && <span className="campaign-file-size">{sizeLabel}</span>}
-                </div>
-                {safePortalUrl && (
-                  <a
-                    className="campaign-portal-link"
-                    href={safePortalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>{ui.campaigns.openInPortal}</span>
-                    <ExternalLink size={14} aria-hidden="true" />
-                  </a>
-                )}
+                {fileInfo}
               </div>
             );
           })}

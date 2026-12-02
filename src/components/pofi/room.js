@@ -44,7 +44,7 @@ export default function PofiRoom({
   let description = copy.description;
   if (selected) {
     title = selected.heading || selected.title;
-    description = selected.subtitle || selected.description;
+    description = selected.subtitle !== undefined ? selected.subtitle : selected.description;
   }
   if (photo) title = copy.album[photo];
   let laptopNote = copy.brokenLaptopNote;

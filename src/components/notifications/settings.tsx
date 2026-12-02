@@ -167,7 +167,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
               <section className="notification-event" key={kind} aria-labelledby={`notification-${kind}`}>
                 <div className="notification-event-heading">
                   <h2 id={`notification-${kind}`}>{label}</h2>
-                  <p>{description}</p>
+                  {description && <p>{description}</p>}
                 </div>
                 {kind === "dailyMeal" && <div className="notification-lead">
                   <span>{ui.notifications.mealTimeQuestion}</span>
@@ -281,6 +281,9 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                 <h2 id="notification-telegram-commands">{ui.notifications.telegramCommandsTitle}</h2>
                 <p>{ui.notifications.telegramCommandsDescription}</p>
               </div>
+              <div className="notification-command-list">
+                {["/durum", "/hafta", "/yemek"].map(command => <code key={command}>{command}</code>)}
+              </div>
               <div className="notification-event-footer">
                 <label className="notification-channel-switch">
                   <input
@@ -291,7 +294,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                     disabled={!preferences.telegramCommands && !status.telegram.connected}
                     onChange={event => setPreferences(current => ({ ...current, telegramCommands: event.target.checked }))}
                   />
-                  <span className="notification-switch-label">{ui.notifications.telegramCommandsSwitch}</span>
+                  <span className="notification-switch-label">{ui.notifications.telegram}</span>
                   <span className="notification-switch-track" aria-hidden="true" />
                 </label>
               </div>

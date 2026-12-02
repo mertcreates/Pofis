@@ -31,17 +31,14 @@ export function PofiMoments({
           <p>{copy.emptyNote}</p>
         </div>
         {onOpenRhythm && (
-          <div className="pofi-moments-empty-actions">
-            <button
-              type="button"
-              className="pofi-moments-scan"
-              onClick={onOpenRhythm}
-            >
-              <Icon name="bars" />
-              {copy.scanAction}
-            </button>
-            <small>{copy.scanHint}</small>
-          </div>
+          <button
+            type="button"
+            className="pofi-moments-scan"
+            onClick={onOpenRhythm}
+          >
+            <Icon name="bars" />
+            {copy.scanAction}
+          </button>
         )}
       </div>
     );
@@ -75,7 +72,7 @@ export function PofiMoments({
         })}
       </div>
       <div className="pofi-moments-footer">
-        <span>{copy.footerNote(moments.length, Object.keys(copy.items).length)}</span>
+        <span>{copy.footerNote(moments.length)}</span>
         {onOpenRhythm && (
           <button
             type="button"

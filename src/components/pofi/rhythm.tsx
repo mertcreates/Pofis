@@ -197,9 +197,9 @@ export function PofiRhythmView({
         <div className="pofi-rhythm-metric">
           <span className="pofi-rhythm-metric-label">{copy.surprises}</span>
           <strong className="pofi-rhythm-metric-value">{summary.clockSurpriseCount}</strong>
-          <span className="pofi-rhythm-metric-sub">
-            {surpriseParts.length > 0 ? surpriseParts.join(" · ") : copy.surpriseEmpty}
-          </span>
+          {surpriseParts.length > 0 && (
+            <span className="pofi-rhythm-metric-sub">{surpriseParts.join(" · ")}</span>
+          )}
         </div>
       </div>
 

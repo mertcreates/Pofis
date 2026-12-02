@@ -768,6 +768,27 @@
   background: var(--surface-subtle);
 }
 
+a.campaign-file-row--link {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+a.campaign-file-row--link:hover {
+  border-color: var(--control);
+  background: var(--surface-hover);
+}
+
+a.campaign-file-row--link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.campaign-file-external {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
 .campaign-file-info {
   display: flex;
   align-items: center;
@@ -945,7 +966,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .campaign-card,
-  .campaign-copy-btn {
+  .campaign-copy-btn,
+  a.campaign-file-row--link {
     transition: none;
   }
 

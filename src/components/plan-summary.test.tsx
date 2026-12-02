@@ -39,7 +39,7 @@ test("PlanEditor kapsam dışı resmî tatil yılında bilgi notu gösterir, kap
       onClose={() => {}}
     />,
   ));
-  expect(uncovered(".inline-notice-info").text()).toContain("2028 resmî tatil takvimi henüz dahil değil (mevcut kapsam: 2026–2027).");
+  expect(uncovered(".inline-notice-info").text()).toContain("2028 resmî tatilleri henüz eklenmedi;");
 
   const covered = load(renderToStaticMarkup(
     <PlanEditor

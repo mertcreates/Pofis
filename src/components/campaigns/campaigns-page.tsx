@@ -240,7 +240,7 @@ export function CampaignsView({
                 onChange={(event) => setCategory(event.target.value)}
                 aria-label={ui.campaigns.categoryLabel}
               >
-                <option value="all">{ui.campaigns.allCategories(campaigns.length)}</option>
+                <option value="all">{ui.campaigns.allCategories()}</option>
                 {categories.map(([name, count]) => (
                   <option value={name} key={name}>
                     {name} ({count})

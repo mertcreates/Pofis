@@ -67,7 +67,8 @@ test("CampaignDetailModal çoklu kod, PDF eki, telefon ve yalnızca ek dosya sen
   ));
 
   expect(uskudarHtml(".campaign-offer-box--muted")).toHaveLength(1);
-  expect(uskudarHtml(".campaign-offer-box--muted .campaign-portal-link").attr("href")).toBe(uskudar.portalUrl);
+  expect(uskudarHtml(".campaign-offer-box--muted .campaign-portal-link")).toHaveLength(0);
+  expect(uskudarHtml("a.campaign-file-row").attr("href")).toBe(uskudar.portalUrl);
   expect(uskudarHtml(".campaign-phone-btn")).toHaveLength(1);
   expect(uskudarHtml(".campaign-address").text()).toBe("Yamanevler, Site Yolu Caddesi No: 10 Ümraniye/İstanbul");
   expect(uskudarHtml(".campaign-modal-actions a.primary").attr("href")).toBe(uskudar.portalUrl);
@@ -107,7 +108,7 @@ test("CampaignsView yenileme, hızlı filtreler, sıralama, `/` ipucu ve geçerl
   expect(loadedHtml(".campaigns-sort-select option").map((_, el) => loadedHtml(el).val()).get())
     .toEqual(["default", "ending-soon"]);
   expect(loadedHtml(".campaigns-toggle-btn").map((_, el) => loadedHtml(el).text().trim()).get())
-    .toEqual(["Sadece kodlular", "Favoriler (1)"]);
+    .toEqual(["Kodlu", "Favoriler (1)"]);
   expect(loadedHtml("article.campaign-card")).toHaveLength(demoCampaigns.length);
   expect(loadedHtml("article.campaign-card button button")).toHaveLength(0);
   expect(loadedHtml(`article.campaign-card .campaign-fav-btn[data-favorited="true"]`)).toHaveLength(1);

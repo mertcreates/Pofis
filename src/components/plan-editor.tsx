@@ -6,8 +6,6 @@ import {
   completeWeekPlan, editRequiredMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayLeaveMode, setDayMinutes, weekBaselineLeaves, weekBaselinePlan, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type DayLeaveMode, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
 import {
-  PUBLIC_HOLIDAY_MAX_YEAR,
-  PUBLIC_HOLIDAY_MIN_YEAR,
   weekHolidayCoverageIssue,
   weekPublicHolidays,
 } from "@/domain/rules/public-holidays";
@@ -217,7 +215,7 @@ export function PlanEditor({
         </InlineNotice>}
         {uncoveredHolidayYear !== null && (
           <InlineNotice tone="info">
-            {copy.holidayCalendarUncovered(uncoveredHolidayYear, PUBLIC_HOLIDAY_MIN_YEAR, PUBLIC_HOLIDAY_MAX_YEAR)}
+            {copy.holidayCalendarUncovered(uncoveredHolidayYear)}
           </InlineNotice>
         )}
         {scope === "week" && <PlanSummary targetSeconds={defaultTotal} totalSeconds={total} />}

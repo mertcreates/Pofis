@@ -425,16 +425,6 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.pofi-moments-empty-actions {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-.pofi-moments-empty-actions small {
-  color: var(--muted);
-  font-size: 12px;
-}
 .pofi-moments-scan,
 .pofi-rhythm-retry {
   display: inline-flex;
@@ -680,7 +670,7 @@
 }
 .pofi-rhythm-weekday-tag,
 .pofi-rhythm-weekday-tag-spacer {
-  min-width: 96px;
+  min-width: 82px;
   text-align: center;
 }
 .pofi-rhythm-weekday-tag {
