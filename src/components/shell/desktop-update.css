@@ -108,8 +108,10 @@
     display: none;
   }
 }
-.app-modal.desktop-update-modal {
-  max-width: 520px;
+@media (min-width: 700px) {
+  .app-modal.desktop-update-modal {
+    width: min(520px, calc(100% - 48px));
+  }
 }
 .desktop-update-highlights {
   display: grid;
@@ -145,6 +147,7 @@
 }
 .desktop-update-history {
   justify-self: start;
+  margin-inline-start: -12px;
   color: var(--accent);
   font-size: 14px;
 }

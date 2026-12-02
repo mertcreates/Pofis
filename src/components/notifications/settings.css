@@ -80,7 +80,6 @@
 .notification-actions .notification-feedback { flex: 1 1 160px; }
 .notification-settings > .notification-connection-feedback { margin: 0 0 16px; }
 .notification-telegram-setup { margin: 0; min-width: 0; }
-.notification-setup-modal .app-modal-header { align-items: center; }
 .notification-telegram-setup fieldset { display: grid; gap: 24px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .notification-setup-fields { display: grid; gap: 16px; min-width: 0; }
 .notification-setup-field-group { display: grid; gap: 8px; min-width: 0; }

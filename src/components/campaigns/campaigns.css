@@ -874,10 +874,6 @@
   margin-inline: auto;
 }
 
-.campaign-detail-modal .app-modal-header {
-  align-items: flex-start;
-}
-
 .campaign-detail-modal .app-modal-body {
   display: grid;
   gap: 16px;
@@ -1459,7 +1455,7 @@ a.campaign-phone-link:focus-visible {
 
 @media (min-width: 700px) {
   .app-modal.campaign-detail-modal {
-    width: min(540px, calc(100% - 32px));
+    width: min(540px, calc(100% - 48px));
   }
 }
 

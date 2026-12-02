@@ -25,20 +25,10 @@
 @media (max-width: 380px) {
   .week-schedule-clocks > svg { display: none; }
 }
-.work-plan-modal button {
+.work-planner button {
   min-height: var(--plan-control-size);
   appearance: none;
   text-decoration: none !important;
-}
-.work-plan-modal .app-modal-header { align-items: center; }
-.work-plan-modal .app-modal-header h2 { font-size: var(--modal-title-size); font-weight: 600; }
-.work-plan-modal .app-modal-close {
-  flex: 0 0 var(--icon-button-sm);
-  width: var(--icon-button-sm);
-  height: var(--icon-button-sm);
-  min-height: var(--icon-button-sm);
-  border: 0;
-  background: var(--surface-subtle);
 }
 .work-planner { font-variant-numeric: tabular-nums; }
 .work-planner > .inline-notice { margin: 16px 0 0; }
@@ -325,7 +315,6 @@
 }
 @media (min-width: 700px) {
   .work-plan-modal { width: min(640px, calc(100% - 48px)); }
-  .work-plan-modal .app-modal-header { padding: 16px 24px; }
   .work-plan-modal .app-modal-body { padding: 24px; }
 }
 @media (max-width: 480px) {
