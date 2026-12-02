@@ -108,6 +108,8 @@ test("DemoLocalPreview yeni 1.3/1.4 durum ve modal önizlemelerini oluşturur", 
   const updateHtml = load(renderToStaticMarkup(
     <DemoLocalPreview scenario="desktop-update" today="2026-10-16" notes={[]} />,
   ));
+  expect(updateHtml(".desktop-update-banner")).toHaveLength(1);
+  expect(updateHtml(".whats-new-banner")).toHaveLength(1);
   expect(updateHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openUpdate);
 });
 

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { emptyWorkPlans, hasSpecialWeek, changeWeekPlan, changeDefaultPlan, changeWeekLockedDays, changeWeekTime, resolveWeekTimes, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays } from "@/domain/rules/work-plan";
 import { defaultNotebookDate, pofiNotebookDates } from "@/domain/rules/notebook-calendar";
 import type { OfficeRhythmSummary } from "@/domain/rules/office-rhythm";
+import { releaseHighlights } from "@/domain/changelog";
 import { weekStart } from "@/domain/rules/calendar";
 import type { Report } from "@/domain/report";
+import { changelog as bundledChangelog } from "@/data/changelog";
 import type { CampaignsState } from "@/data/use-campaigns";
 import type { OfficeRhythmState } from "@/data/use-office-rhythm";
 import { CampaignsView } from "@/components/campaigns/campaigns-page";
@@ -12,7 +14,12 @@ import { PofiMoments } from "@/components/pofi/moments";
 import { PofiRhythmView } from "@/components/pofi/rhythm";
 import Notebook from "@/components/pofi/notebook.js";
 import Modal from "@/components/modal.js";
-import { DesktopUpdateModal, type DesktopUpdate } from "@/components/shell/desktop-update";
+import {
+  DesktopUpdateBanner,
+  DesktopUpdateModal,
+  WhatsNewBanner,
+  type DesktopUpdate,
+} from "@/components/shell/desktop-update";
 import { demoCampaigns } from "./campaigns";
 import { ui } from "@/lib/ui-text.js";
 import "@/components/pofi/room.css";
@@ -179,8 +186,26 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   }
 
   if (scenario === "desktop-update") {
+    const sampleHighlights = releaseHighlights(bundledChangelog, SAMPLE_DESKTOP_UPDATE.version, 3).items;
     return (
       <>
+        <div className="demo-local-surface">
+          <DesktopUpdateBanner
+            update={SAMPLE_DESKTOP_UPDATE}
+            teaser={sampleHighlights[0]}
+            onOpenUpdate={() => {
+              setChangelogVersion(null);
+              setOpen(true);
+            }}
+            onOpenChangelog={(version) => setChangelogVersion(version)}
+            onDismiss={() => setChangelogVersion(null)}
+          />
+          <WhatsNewBanner
+            version={SAMPLE_DESKTOP_UPDATE.version}
+            onOpenChangelog={(version) => setChangelogVersion(version)}
+            onDismiss={() => setChangelogVersion(null)}
+          />
+        </div>
         <p className="demo-notice-help">{text.localHelp}</p>
         <p className="demo-notice-help">{text.updateHelp}</p>
         <button
@@ -199,6 +224,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
         {open && (
           <DesktopUpdateModal
             update={SAMPLE_DESKTOP_UPDATE}
+            highlights={sampleHighlights}
             onCopyCommand={async () => {
               await navigator.clipboard?.writeText(SAMPLE_DESKTOP_UPDATE.command).catch(() => {});
             }}

@@ -4,7 +4,7 @@ const { join } = require("node:path");
 const { createDesktopServer, ORIGIN } = require("./server.cjs");
 const { startupId, writeStartupResult } = require("./startup.cjs");
 const { platformTarget } = require("./platform.cjs");
-const { checkForUpdates, createUpdateScheduler } = require("./updates.cjs");
+const { checkForUpdates, createUpdateScheduler, createUpdateNotifier } = require("./updates.cjs");
 const { installUpdateBridge } = require("./update-bridge.cjs");
 const { createWindowOpenHandler } = require("./external-links.cjs");
 const { installPermissions } = require("./permissions.cjs");
@@ -37,6 +37,7 @@ let quitting = false;
 let reportingFailure = false;
 let ready = false;
 let updateScheduler;
+let updateNotifier;
 let notifications;
 let background;
 let mini;
@@ -175,9 +176,30 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       stopScenarioClock = require("./scenarios.cjs").installScenarioClock({ ipcMain, runtime: scenario,
         getWindows: () => [window, mini?.getWindow()] });
     }
-    const publishUpdate = installUpdateBridge({ ipcMain, getWindow: () => window,
+    const openUpdateModal = () => {
+      mini?.hide?.();
+      showWindow();
+      publishUpdate?.openModal?.();
+    };
+    updateNotifier = app.isPackaged && !scenarioMode
+      ? createUpdateNotifier({
+          filePath: join(app.getPath("userData"), "notified-update.json"),
+          Notification,
+          onOpen: openUpdateModal,
+        })
+      : null;
+    const publishUpdate = installUpdateBridge({ ipcMain, getWindow: () => window, getMiniWindow: () => mini?.getWindow?.() ?? null,
       isPackaged: app.isPackaged && !scenarioMode, platform: target.platform, writeClipboard: text => clipboard.writeText(text),
+      onOpenUpdate: openUpdateModal,
       checkForUpdate: () => updateScheduler ? updateScheduler.checkNow() : Promise.resolve({ status: "up-to-date", update: null }) });
+    const notifyUpdateAvailable = next => {
+      const published = publishUpdate(next);
+      if (published) {
+        background?.setUpdate(published);
+        updateNotifier?.notify(published);
+      }
+      return published;
+    };
     window = new BrowserWindow({
       icon,
       title: scenarioMode ? `${product.name} · Senaryo` : product.name, width: 1280, height: 900, minWidth: 800, minHeight: 600,
@@ -242,9 +264,10 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
         ...(explicitUserDataDir ? { args: [`--user-data-dir=${explicitUserDataDir}`] } : {}),
       }) : null,
       checkUpdate: app.isPackaged && !scenarioMode
-        ? () => updateScheduler?.checkNow().then(result => { if (result?.status === "available") showWindow(); })
+        ? () => updateScheduler?.checkNow().then(result => { if (result?.status === "available") openUpdateModal(); })
           .catch(() => console.warn(ui.diagnostics.updateCheckFailed))
-        : null });
+        : null,
+      openUpdate: app.isPackaged && !scenarioMode ? openUpdateModal : null });
     registerMiniShortcut(globalShortcut, toggleMini);
     // The packaged-app smoke test drives the real menu action through the main inspector.
     if (process.env.POFIS_TEST_BLOCK_ANALYTICS === "1")
@@ -300,7 +323,7 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
           target, currentVersion: app.getVersion(),
           isActive: () => !quitting && !reportingFailure && !window.isDestroyed() && !window.webContents.isDestroyed(),
         }),
-        onUpdate: publishUpdate,
+        onUpdate: notifyUpdateAvailable,
         onError: () => {
           // Update failures are optional diagnostics and must never fail application startup.
           console.warn(ui.diagnostics.updateCheckFailed);

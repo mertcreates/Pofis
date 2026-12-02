@@ -1,5 +1,9 @@
 const { test, expect } = require("bun:test");
-const { checkForUpdates, createUpdateScheduler, UPDATE_CHECK_INTERVAL_MS } = require("./updates.cjs");
+const { EventEmitter } = require("node:events");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS } = require("./updates.cjs");
 const { platformTarget } = require("./platform.cjs");
 const { installUpdateBridge } = require("./update-bridge.cjs");
 const { ORIGIN } = require("./server.cjs");
@@ -257,4 +261,106 @@ test("createUpdateScheduler açılış, 24 saatlik periyot, uyandırma kısıtı
   clock += UPDATE_CHECK_INTERVAL_MS * 2;
   scheduler.onResume();
   expect(checkCalls).toBe(6);
+});
+
+test("createUpdateNotifier her sürümü yalnız bir kez bildirir, tıklamada onOpen çağırır ve bozuk kaydı toparlar", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pofis-update-notifier-"));
+  try {
+    const filePath = join(dir, "notified-update.json");
+    writeFileSync(filePath, "{bozuk json");
+    const warnings = [];
+    const shown = [];
+    let opens = 0;
+
+    class FakeNotification extends EventEmitter {
+      constructor(options) {
+        super();
+        this.options = options;
+      }
+      static isSupported() {
+        return true;
+      }
+      show() {
+        shown.push(this);
+      }
+    }
+
+    const first = createUpdateNotifier({
+      filePath,
+      Notification: FakeNotification,
+      onOpen: () => opens++,
+      warn: message => warnings.push(message),
+    });
+    expect(warnings).toHaveLength(1);
+    expect(first.notify({ version: "1.4.0" })).toBe(true);
+    expect(shown).toHaveLength(1);
+    expect(shown[0].options.title).toBe("Pofis v1.4.0 hazır");
+    expect(JSON.parse(readFileSync(filePath, "utf8"))).toEqual({ version: "1.4.0" });
+
+    expect(first.notify({ version: "1.4.0" })).toBe(false);
+    expect(shown).toHaveLength(1);
+
+    shown[0].emit("click");
+    expect(opens).toBe(1);
+
+    // Yeniden başlatmada aynı sürüm yinelenmez, yeni sürüm bildirilir.
+    const second = createUpdateNotifier({
+      filePath,
+      Notification: FakeNotification,
+      onOpen: () => opens++,
+      warn: message => warnings.push(message),
+    });
+    expect(second.notify({ version: "1.4.0" })).toBe(false);
+    expect(second.notify({ version: "1.4.1" })).toBe(true);
+    expect(shown).toHaveLength(2);
+
+    const unsupported = createUpdateNotifier({
+      filePath: join(dir, "unsupported.json"),
+      Notification: { isSupported: () => false },
+    });
+    expect(unsupported.notify({ version: "1.4.1" })).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("update-bridge Mini penceresine yalnız okuma, yayın ve açma izni verir; kopyalama ve kontrolü ana pencerede tutar", async () => {
+  const handlers = {};
+  const mainEvents = [];
+  const miniEvents = [];
+  let opened = 0;
+  const mainContents = { isDestroyed: () => false, mainFrame: { url: ORIGIN }, send: (...args) => mainEvents.push(args) };
+  const miniContents = { isDestroyed: () => false, mainFrame: { url: ORIGIN }, send: (...args) => miniEvents.push(args) };
+
+  const publish = installUpdateBridge({
+    ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
+    getWindow: () => ({ isDestroyed: () => false, webContents: mainContents }),
+    getMiniWindow: () => ({ isDestroyed: () => false, webContents: miniContents }),
+    isPackaged: true,
+    platform: "win32",
+    writeClipboard: () => {},
+    checkForUpdate: async () => ({ status: "up-to-date", update: null }),
+    onOpenUpdate: () => opened++,
+  });
+
+  const miniEvent = { sender: miniContents, senderFrame: miniContents.mainFrame };
+  const mainEvent = { sender: mainContents, senderFrame: mainContents.mainFrame };
+
+  expect(handlers["pofis:update:open"](miniEvent)).toBe(false);
+  expect(publish.openModal()).toBe(false);
+
+  publish({ currentVersion: "1.3.0", version: "1.4.0", platform: "win32" });
+  expect(mainEvents).toHaveLength(1);
+  expect(miniEvents).toHaveLength(1);
+  expect(handlers["pofis:update:get"](miniEvent).version).toBe("1.4.0");
+  expect(handlers["pofis:update:open"](miniEvent)).toBe(true);
+  expect(opened).toBe(1);
+
+  expect(() => handlers["pofis:update:copy"](miniEvent)).toThrow();
+  expect(() => handlers["pofis:update:check"](miniEvent)).toThrow();
+
+  expect(publish.openModal()).toBe(true);
+  expect(mainEvents.at(-1)).toEqual(["pofis:update:open"]);
+  expect(miniEvents).toHaveLength(1);
+  expect(handlers["pofis:update:get"](mainEvent).version).toBe("1.4.0");
 });

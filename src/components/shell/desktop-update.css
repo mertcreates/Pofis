@@ -11,8 +11,117 @@
   padding: 4px 8px;
   font-size: inherit;
 }
+.desktop-update-banner,
+.whats-new-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 40px;
+  margin-bottom: 16px;
+  padding: 6px 10px 6px 14px;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+}
+.desktop-update-banner {
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.whats-new-banner {
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.desktop-update-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.desktop-update-banner-copy svg {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+.desktop-update-banner-copy strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.desktop-update-banner-teaser {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+.desktop-update-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.desktop-update-banner-link {
+  min-height: var(--control-sm);
+  padding: 4px 8px;
+  font-size: 13px;
+  color: var(--accent-text);
+}
+.desktop-update-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-sm);
+  padding: 4px 12px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--accent);
+  color: var(--accent-content);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.desktop-update-banner-cta:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.desktop-update-banner-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  min-height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.desktop-update-banner-dismiss:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .desktop-update-banner-teaser {
+    display: none;
+  }
+}
 .app-modal.desktop-update-modal {
   max-width: 520px;
+}
+.desktop-update-highlights {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px 12px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 .desktop-update-command {
   padding: 12px;

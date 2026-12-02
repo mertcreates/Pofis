@@ -316,3 +316,58 @@ test("görev çubuğu ilerleme alt menüsü seçili moda göre setProgressBar de
   window.emit("show");
   expect(progressBars.at(-1)).toBe(-1);
 });
+
+test.each(["win32", "darwin"])("%s tepsisi yeni sürüm geldiğinde Güncelleme hazır öğesiyle modalı açar ve sıfırlayınca eski öğeye döner", platform => {
+  const window = new EventEmitter();
+  window.hide = () => {};
+  const menus = [];
+  let checks = 0;
+  let opens = 0;
+  let tray;
+  class Tray extends EventEmitter {
+    constructor() { super(); tray = this; }
+    setToolTip() {}
+    setTitle() {}
+    setIgnoreDoubleClickEvents() {}
+    getBounds() { return { x: 0, y: 0, width: 16, height: 16 }; }
+    setContextMenu(value) { menus.push(value); }
+    popUpContextMenu(value) { menus.push(value); }
+    destroy() {}
+  }
+
+  const readMenu = () => {
+    if (platform === "darwin") tray.emit("right-click");
+    return menus.at(-1);
+  };
+
+  const background = installBackground({
+    app: { quit() {} },
+    window,
+    Tray,
+    Menu: { buildFromTemplate: value => value },
+    nativeImage: { createFromPath: fixtureImage },
+    icon: "fixture",
+    platform,
+    showWindow() {},
+    isQuitting: () => false,
+    checkUpdate: () => checks++,
+    openUpdate: () => opens++,
+  });
+
+  const checkItem = readMenu().find(item => item.label === "Güncellemeleri denetle");
+  expect(checkItem).toBeDefined();
+  checkItem.click();
+  expect(checks).toBe(1);
+
+  background.setUpdate({ version: "1.4.0" });
+  const readyMenu = readMenu();
+  expect(readyMenu.find(item => item.label === "Güncellemeleri denetle")).toBeUndefined();
+  const readyItem = readyMenu.find(item => item.label === "Güncelleme hazır (v1.4.0)");
+  expect(readyItem).toBeDefined();
+  readyItem.click();
+  expect(opens).toBe(1);
+
+  background.setUpdate(null);
+  expect(readMenu().find(item => item.label === "Güncellemeleri denetle")).toBeDefined();
+  background.stop();
+});

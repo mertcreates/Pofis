@@ -1,3 +1,5 @@
+const { readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } = require("node:fs");
+const { dirname } = require("node:path");
 const { ui } = require("./ui-text.cjs");
 const { versionParts, validReleaseManifest, archiveName } = require("./release-manifest.cjs");
 
@@ -137,4 +139,61 @@ function createUpdateScheduler({
   };
 }
 
-module.exports = { checkForUpdates, createUpdateScheduler, UPDATE_CHECK_INTERVAL_MS, FAILURE_COOLDOWN_MS };
+function createUpdateNotifier({
+  filePath,
+  Notification,
+  onOpen = () => {},
+  warn = console.warn,
+}) {
+  let lastVersion = null;
+  if (filePath) {
+    try {
+      const saved = JSON.parse(readFileSync(filePath, "utf8"));
+      if (typeof saved?.version === "string" && saved.version.trim()) {
+        lastVersion = saved.version.trim();
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") warn("Pofis güncelleme bildirim kaydı okunamadı.");
+    }
+  }
+
+  return {
+    notify(update) {
+      const version = typeof update?.version === "string" ? update.version.trim() : "";
+      if (!version || lastVersion === version || !Notification?.isSupported?.()) return false;
+      try {
+        const notification = new Notification({
+          title: ui.desktopUpdate.notificationTitle(version),
+          body: ui.desktopUpdate.notificationBody,
+        });
+        notification.on?.("click", () => {
+          try {
+            onOpen();
+          } catch (error) {
+            warn(ui.diagnostics.updateCheckFailed, error?.message || "");
+          }
+        });
+        notification.show();
+      } catch {
+        warn(ui.diagnostics.updateCheckFailed);
+        return false;
+      }
+
+      lastVersion = version;
+      if (filePath) {
+        const temp = `${filePath}.${process.pid}.tmp`;
+        try {
+          mkdirSync(dirname(filePath), { recursive: true });
+          writeFileSync(temp, JSON.stringify({ version }), { mode: 0o600 });
+          renameSync(temp, filePath);
+        } catch {
+          try { rmSync(temp, { force: true }); } catch {}
+          warn("Pofis güncelleme bildirim kaydı yazılamadı.");
+        }
+      }
+      return true;
+    },
+  };
+}
+
+module.exports = { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS, FAILURE_COOLDOWN_MS };

@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { compareChangelogVersions, parseChangelog } from "./changelog";
+import {
+  compareChangelogVersions,
+  parseChangelog,
+  releaseHighlights,
+  shouldShowWhatsNew,
+} from "./changelog";
 
 const entry = { version: "0.8.0", publishedOn: "2026-10-23", features: ["Yeni görünüm"] };
 
@@ -19,4 +24,41 @@ test("geçerli takvim tarihi gerekir; artık gün yalnız artık yılda kabul ed
   for (const publishedOn of ["2026-02-29", "2026-02-31", "2026-13-01", "2026-00-01", "2026-10-00", "2026-1-01"]) {
     expect(() => parseChangelog([{ ...entry, publishedOn }])).toThrow();
   }
+});
+
+test("releaseHighlights maddeleri features → fixes → maintenance sırasıyla sınırlar", () => {
+  const releases = parseChangelog([
+    {
+      version: "1.4.0",
+      publishedOn: "2026-12-01",
+      features: ["Özellik 1", "Özellik 2"],
+      fixes: ["Düzeltme 1"],
+      maintenance: ["Bakım 1"],
+    },
+  ]);
+
+  expect(releaseHighlights(releases, "1.4.0", 3)).toEqual({
+    items: ["Özellik 1", "Özellik 2", "Düzeltme 1"],
+    totalCount: 4,
+    hasMore: true,
+  });
+  expect(releaseHighlights(releases, "1.4.0", 4)).toEqual({
+    items: ["Özellik 1", "Özellik 2", "Düzeltme 1", "Bakım 1"],
+    totalCount: 4,
+    hasMore: false,
+  });
+  expect(releaseHighlights(releases, "9.9.9")).toEqual({
+    items: [],
+    totalCount: 0,
+    hasMore: false,
+  });
+});
+
+test("shouldShowWhatsNew yalnızca kayıtlı eski sürümden yükseltmede true döner", () => {
+  expect(shouldShowWhatsNew("1.4.0", null)).toBe(false);
+  expect(shouldShowWhatsNew("1.4.0", "")).toBe(false);
+  expect(shouldShowWhatsNew("1.4.0", "invalid")).toBe(false);
+  expect(shouldShowWhatsNew("1.4.0", "1.4.0")).toBe(false);
+  expect(shouldShowWhatsNew("1.4.0", "1.5.0")).toBe(false);
+  expect(shouldShowWhatsNew("1.4.0", "1.3.0")).toBe(true);
 });

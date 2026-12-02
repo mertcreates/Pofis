@@ -66,9 +66,15 @@ contextBridge.exposeInMainWorld("pofisUpdates", {
   get: () => ipcRenderer.invoke("pofis:update:get"),
   copyCommand: () => ipcRenderer.invoke("pofis:update:copy"),
   check: () => ipcRenderer.invoke("pofis:update:check"),
+  open: () => ipcRenderer.invoke("pofis:update:open"),
   subscribe: callback => {
     const listener = (_event, update) => callback(update);
     ipcRenderer.on("pofis:update:available", listener);
     return () => ipcRenderer.removeListener("pofis:update:available", listener);
+  },
+  onOpen: callback => {
+    const listener = () => callback();
+    ipcRenderer.on("pofis:update:open", listener);
+    return () => ipcRenderer.removeListener("pofis:update:open", listener);
   },
 });

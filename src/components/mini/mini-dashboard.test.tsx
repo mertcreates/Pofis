@@ -13,6 +13,8 @@ function renderMini({
   refreshing = false,
   showMeal = false,
   mealLine = null,
+  updateVersion = null,
+  onOpenUpdate,
   onToggleMeal,
   onRefresh,
 }: {
@@ -23,6 +25,8 @@ function renderMini({
   refreshing?: boolean;
   showMeal?: boolean;
   mealLine?: MiniMealLine | null;
+  updateVersion?: string | null;
+  onOpenUpdate?: () => void;
   onToggleMeal?: () => void;
   onRefresh?: () => void;
 }) {
@@ -53,6 +57,8 @@ function renderMini({
       pinned={false}
       showMeal={showMeal}
       mealLine={mealLine}
+      updateVersion={updateVersion}
+      onOpenUpdate={onOpenUpdate}
       onToggleMeal={onToggleMeal}
       onTogglePin={() => {}}
       onRefresh={onRefresh}
@@ -143,4 +149,9 @@ test("Mini kartta isteğe bağlı yemek satırı tercihe ve menü durumuna göre
 
   const errorShown = renderMini({ passages, showMeal: true, mealLine: { kind: "error", text: "Menü alınamadı" } });
   expect(errorShown(".pofi-mini-meal.is-error").text()).toBe("Menü alınamadı");
+
+  expect(renderMini({ passages })(".pofi-mini-update")).toHaveLength(0);
+  const withUpdate = renderMini({ passages, updateVersion: "1.4.0", onOpenUpdate: () => {} });
+  expect(withUpdate(".pofi-mini-update")).toHaveLength(1);
+  expect(withUpdate(".pofi-mini-update").attr("aria-label")).toBe("Yeni sürüm: v1.4.0");
 });

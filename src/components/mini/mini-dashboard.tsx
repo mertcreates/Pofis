@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw, Utensils } from "lucide-react";
+import { ArrowUpCircle, ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw, Utensils } from "lucide-react";
+import { useDesktopUpdate } from "../shell/desktop-update";
 import { shortRecordIssueLabel } from "../attendance/labels";
 import { useClock } from "@/data/use-clock";
 import { usePdks } from "@/data/use-pdks";
@@ -72,6 +73,7 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
   const [showMeal, setShowMeal] = useState(false);
   const [mealAttempt, setMealAttempt] = useState(0);
   const [mealLine, setMealLine] = useState<MiniMealLine | null>(null);
+  const { update } = useDesktopUpdate();
   useEffect(() => { setWeek(weekStart(today)); }, [today]);
   useEffect(() => {
     void window.pofisMini?.get().then(value => setPinned(value.pinned))
@@ -143,6 +145,10 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
       pinned={pinned}
       showMeal={showMeal}
       mealLine={mealLine}
+      updateVersion={update?.version ?? null}
+      onOpenUpdate={update ? () => {
+        void window.pofisUpdates?.open?.().catch(() => console.warn(ui.diagnostics.updateLoadFailed));
+      } : undefined}
       onToggleMeal={toggleMeal}
       onTogglePin={togglePin}
       onRefresh={() => {
@@ -174,6 +180,8 @@ export function MiniDashboardCard({
   pinned,
   showMeal = false,
   mealLine = null,
+  updateVersion = null,
+  onOpenUpdate,
   onToggleMeal,
   onTogglePin,
   onRefresh,
@@ -198,6 +206,8 @@ export function MiniDashboardCard({
   pinned: boolean;
   showMeal?: boolean;
   mealLine?: MiniMealLine | null;
+  updateVersion?: string | null;
+  onOpenUpdate?: () => void;
   onToggleMeal?: () => void;
   onTogglePin: () => void;
   onRefresh?: () => void;
@@ -239,6 +249,17 @@ export function MiniDashboardCard({
           <span><strong>{product.name}</strong><small>{product.tagline}</small></span>
         </div>
         <div className="pofi-mini-actions">
+          {updateVersion && onOpenUpdate && (
+            <button
+              className="pofi-mini-action pofi-mini-update"
+              type="button"
+              onClick={onOpenUpdate}
+              title={ui.desktopUpdate.miniAction(updateVersion)}
+              aria-label={ui.desktopUpdate.miniAction(updateVersion)}
+            >
+              <ArrowUpCircle size={16} aria-hidden="true" />
+            </button>
+          )}
           {onRefresh && (
             <button
               className="pofi-mini-action"

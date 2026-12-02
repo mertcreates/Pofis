@@ -1,4 +1,5 @@
 export const CHANGELOG_SEEN_KEY = "pofis:changelog-seen";
+export const UPDATE_DISMISSED_KEY = "pofis:update-dismissed:v1";
 
 export type ChangelogRelease = {
   version: string;
@@ -63,4 +64,32 @@ export function parseChangelog(value: unknown): readonly ChangelogRelease[] {
     }
   }
   return releases;
+}
+
+export function releaseHighlights(
+  releases: readonly ChangelogRelease[],
+  version: string,
+  limit = 3,
+): { items: string[]; totalCount: number; hasMore: boolean } {
+  const release = releases.find(entry => entry.version === version);
+  if (!release || limit <= 0) {
+    return { items: [], totalCount: 0, hasMore: false };
+  }
+  const all = [
+    ...(release.features ?? []),
+    ...(release.fixes ?? []),
+    ...(release.maintenance ?? []),
+  ];
+  return {
+    items: all.slice(0, limit),
+    totalCount: all.length,
+    hasMore: all.length > limit,
+  };
+}
+
+export function shouldShowWhatsNew(currentVersion: string, seenVersion: string | null): boolean {
+  if (typeof seenVersion !== "string" || !VERSION_PATTERN.test(seenVersion) || !VERSION_PATTERN.test(currentVersion)) {
+    return false;
+  }
+  return compareChangelogVersions(currentVersion, seenVersion) > 0;
 }

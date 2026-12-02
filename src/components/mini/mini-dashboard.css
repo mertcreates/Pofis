@@ -30,6 +30,8 @@
 .pofi-mini-pin.is-pinned:focus:not(:focus-visible):not(:disabled),
 .pofi-mini-meal-toggle.is-active,
 .pofi-mini-meal-toggle.is-active:focus:not(:focus-visible):not(:disabled) { color: var(--accent-text); }
+.pofi-mini-update { background: var(--accent-soft); color: var(--accent-text); }
+.pofi-mini-update:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 18%, var(--accent-soft)); color: var(--accent-text); }
 .pofi-mini-action .is-spinning { animation: pofiMiniSpin 700ms linear infinite; }
 @keyframes pofiMiniSpin { to { transform: rotate(360deg); } }
 .pofi-mini-catchup { display: grid; gap: 6px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-variant-numeric: tabular-nums; }

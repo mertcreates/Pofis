@@ -10,7 +10,7 @@ function showWindow({ app, window, platform }) {
 }
 
 function installBackground({ app, window, Tray, Menu, nativeImage, icon, platform, showWindow,
-  toggleMini = showWindow, isQuitting, login = null, menuClock = null, taskbarProgress = null, checkUpdate = null, now = Date.now,
+  toggleMini = showWindow, isQuitting, login = null, menuClock = null, taskbarProgress = null, checkUpdate = null, openUpdate = null, now = Date.now,
   interval = setInterval, cancelInterval = clearInterval, extraMenu = () => [] }) {
   const source = nativeImage.createFromPath(icon);
   const image = platform === "win32" ? source : source.resize({ width: platform === "darwin" ? 18 : 24 });
@@ -24,6 +24,7 @@ function installBackground({ app, window, Tray, Menu, nativeImage, icon, platfor
   let stopped = false;
   let goal = null;
   let progress = null;
+  let availableUpdate = null;
   let lastTitle;
   let lastTooltip;
   let lastProgressBar = -1;
@@ -90,7 +91,10 @@ function installBackground({ app, window, Tray, Menu, nativeImage, icon, platfor
         } },
     ] : []),
     ...extraMenu(),
-    ...(checkUpdate ? [
+    ...(availableUpdate && openUpdate ? [
+      { type: "separator" },
+      { label: ui.desktopUpdate.trayAvailable(availableUpdate.version), click: () => void openUpdate() },
+    ] : checkUpdate ? [
       { type: "separator" },
       { label: ui.desktopUpdate.check, click: () => void checkUpdate() },
     ] : []),
@@ -119,6 +123,11 @@ function installBackground({ app, window, Tray, Menu, nativeImage, icon, platfor
     },
     setGoal(value) { if (stopped) return; goal = value; updateStatus(); },
     setProgress(value) { if (stopped) return; progress = value; updateStatus(); },
+    setUpdate(value) {
+      if (stopped) return;
+      availableUpdate = value?.version ? value : null;
+      if (platform !== "darwin") tray.setContextMenu(menu());
+    },
     stop() {
       if (stopped) return;
       stopped = true;

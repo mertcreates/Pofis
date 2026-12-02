@@ -11,6 +11,7 @@ export default function AppFooter({
   updateAvailable = false,
   canCheckUpdate = false,
   updateCheckState = "idle",
+  changelogSeen = false,
   onCheckUpdate,
   onOpenUpdate,
   onOpenChangelog,
@@ -77,7 +78,7 @@ export default function AppFooter({
           type="button"
           ref={versionButton}
           className="app-version"
-          data-new={isNew || undefined}
+          data-new={(isNew && !changelogSeen) || undefined}
           aria-label={ui.changelog.openVersion(version)}
           onClick={tapVersion}
           onBlur={(event) => {

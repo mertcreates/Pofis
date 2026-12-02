@@ -8,7 +8,8 @@
       "Bildirimlere giriş alındığında günün özeti, haftalık hedef tamamlandığında hatırlatma ve seçtiğin saatte günün yemek menüsü bildirimi eklendi. Bağlı Telegram sohbetinden /durum, /hafta ve /yemek komutlarıyla anlık özet isteyebilirsin.",
       "Pofi’nin odasına özel saat ve günleri saklayan “Yakalanan anlar” rafı ile son 90 günün özetini cihazında hazırlayan “Ofis ritmi” kartı eklendi.",
       "Pofi Mini’de isteğe bağlı tek satır öğle yemeği özeti ve her yerden açıp kapatmak için Command+Alt+P / Ctrl+Alt+P kısayolu eklendi.",
-      "Windows ve Linux’ta oturum açılışında başlatma, tüm masaüstü sürümlerinde tepsi ipucunda canlı çıkış bilgisi, isteğe bağlı görev çubuğu ilerleme çubuğu ve düzenli/elle güncelleme denetimi eklendi."
+      "Windows ve Linux’ta oturum açılışında başlatma, tüm masaüstü sürümlerinde tepsi ipucunda canlı çıkış bilgisi ve isteğe bağlı görev çubuğu ilerleme çubuğu eklendi.",
+      "Masaüstü güncelleme akışı yenilendi: düzenli veya elle denetimle yeni sürüm bulunduğunda tek seferlik bildirim alabilir, tepsi menüsü, Pofi Mini ve üst şeritten öne çıkan yenilikleri görüp güncelleyebilirsin. Yeni sürüme geçtiğinde “Neler yeni?” şeridiyle değişikliklere doğrudan ulaşabilirsin."
     ],
     "maintenance": [
       "Geçmiş haftalara geçişler hızlandırıldı."
