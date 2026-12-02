@@ -1,12 +1,10 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile: execute } = require("./exec-file.cjs");
 const { unixInstaller } = require("./unix-installer.cjs");
 const { mkdtemp, writeFile, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const bash = process.platform === "win32" ? process.env.POFIS_TEST_BASH : "/bin/bash";
-const execute = promisify(execFile);
 
 (bash ? test : test.skip)("tek Unix installer iki platformda yalnız doğru gövdeyi çalıştırır; argüman ve hata kodu korunur", async () => {
   const script = await unixInstaller({ darwin: '#!/bin/bash\nprintf "mac:%s" "$1"; exit 23\n',

@@ -48,3 +48,5 @@ Test veya otomasyon akışı yavaşladığında darboğazı ölçüp kalıcı ol
 - Zaman aşımı ve hazır olma kontrollerinde üretim koduna geçirilen kısa test süreleri ile durum bekleyen (`until`) koşullar kullanın.
 - Test durumunu geçici dizin ve alt süreç `env` nesnesiyle yalıtarak `test.concurrent` ve `--parallel` ile eşzamanlı çalıştırın; salt-okunur büyük ikilileri aynı birimde hardlink ile paylaşın, değiştirilen ikilileri kopyalayın.
 - Bağımsız kabul hazırlıklarını önceki doğrulama adımlarıyla eşzamanlı başlatın.
+- `bun test` paketlerinde alt süreçleri `node:child_process` çıkış dinleyicileri yerine `Bun.spawn` (`proc.exited` / [alt süreç yardımcısı](../scripts/electron/exec-file.cjs)) üzerinden başlatın; hızlı çıkan süreçlerde macOS yükü altında çıkış olayının kaybolmasını önler.
+- CI `--parallel` değerini runner çekirdek sayısıyla sınırlayın; test başına birden çok Chromium/Electron süreci açan gerçek Electron testlerinde `test.concurrent` kullanmayın.

@@ -1,6 +1,5 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("./exec-file.cjs");
 const { mkdtemp, mkdir, copyFile, writeFile, readFile, readdir, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -29,7 +28,7 @@ test("standalone build aynı Bun mimarisini korur ve eski çıktıyı temizleyer
       writeFileSync(".next/standalone/server.js", JSON.stringify({ arch: process.arch, bun: process.versions.bun }));
       writeFileSync(".next/static/chunk.js", "static asset");
     `);
-    await promisify(execFile)(process.execPath, [join(root, "scripts/electron/build.cjs")], {
+    await execFile(process.execPath, [join(root, "scripts/electron/build.cjs")], {
       cwd: root,
       env: { ...process.env, NATIVE_BUN_PATH: join(root, "wrong-architecture-bun") },
       timeout: 10000,

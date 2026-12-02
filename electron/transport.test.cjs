@@ -1,8 +1,7 @@
 const { test, expect } = require("bun:test");
 const { createDesktopTransport } = require("./transport.cjs");
 const { ORIGIN } = require("./server.cjs");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("../scripts/electron/exec-file.cjs");
 const { mkdtemp, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
@@ -43,7 +42,7 @@ test("gerçek Electron farklı portta fontu yükler; sabit origin ve HttpOnly ot
   } });
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   try {
-    const result = await promisify(execFile)(require("electron"), [join(__dirname, "fixtures/transport.cjs"),
+    const result = await execFile(require("electron"), [join(__dirname, "fixtures/transport.cjs"),
       `--user-data-dir=${profile}`, `--fixture-origin=http://127.0.0.1:${server.port}`], { env, windowsHide: true, timeout: 20000 });
     expect(result.stdout).toContain("PASS: mapped font, fixed origin, HttpOnly cookie and POST body");
     expect(origins).toContain(`http://127.0.0.1:${server.port}`);

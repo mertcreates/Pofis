@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import { execFile } from "node:child_process";
 import { mkdtemp, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
+const { execFile } = require("../../scripts/electron/exec-file.cjs") as typeof import("../../scripts/electron/exec-file.cjs");
 
 test("gerçek Electron'da hatırla, geçici giriş hatası, arka plan yenileme, yeniden açılış, parola hatası ve çıkış", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-remember-electron-"));
@@ -16,13 +15,13 @@ test("gerçek Electron'da hatırla, geçici giriş hatası, arka plan yenileme, 
     const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
     const args = [resolve(import.meta.dir, "fixtures/remembered-electron.cjs"), `--fixture=${directory}`,
       `--profile=${join(directory, "profile")}`];
-    const first = await promisify(execFile)(require("electron"), [...args, "--stage=first",
+    const first = await execFile(require("electron"), [...args, "--stage=first",
       ...(process.env.POFIS_REMEMBER_SCREENSHOT ? [`--screenshot=${process.env.POFIS_REMEMBER_SCREENSHOT}`] : [])],
     { env, windowsHide: true, timeout: 30000 });
     const firstLine = first.stdout.split(/\r?\n/).find(line => line.startsWith("RESULT:"));
     expect(firstLine, first.stderr).toBeDefined();
     expect(JSON.parse(firstLine!.slice(7))).toEqual({ stage: "first", logins: 6, connected: true });
-    const second = await promisify(execFile)(require("electron"), [...args, "--stage=second"],
+    const second = await execFile(require("electron"), [...args, "--stage=second"],
       { env, windowsHide: true, timeout: 30000 });
     const secondLine = second.stdout.split(/\r?\n/).find(line => line.startsWith("RESULT:"));
     expect(secondLine, second.stderr).toBeDefined();

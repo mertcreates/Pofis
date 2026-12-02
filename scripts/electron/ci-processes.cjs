@@ -1,9 +1,8 @@
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("./exec-file.cjs");
 const { setTimeout: delay } = require("node:timers/promises");
 
 async function stopCIProcesses(child, { processGroup = false, timeoutMs = 15000,
-  execute = promisify(execFile), kill = process.kill } = {}) {
+  execute = execFile, kill = process.kill } = {}) {
   // detached does not prove that Bun created a group whose ID is child.pid.
   // Capture ancestry before signalling so reparented children remain owned.
   const owned = new Set(child.exitCode == null && child.signalCode == null ? [child.pid] : []);

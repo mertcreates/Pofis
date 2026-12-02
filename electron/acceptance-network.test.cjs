@@ -1,6 +1,5 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("../scripts/electron/exec-file.cjs");
 const { mkdtemp, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -15,11 +14,11 @@ test("real Electron blocks acceptance analytics before network and keeps loopbac
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   try {
-    const { stdout } = await promisify(execFile)(require("electron"), [
+    const { stdout } = await execFile(require("electron"), [
       join(__dirname, "fixtures/acceptance-network.cjs"), `--user-data-dir=${profile}`,
-    ], { env, windowsHide: true, timeout: 15000 });
+    ], { env, windowsHide: true, timeout: 20000 });
     expect(stdout).toContain("PASS: analytics blocked; loopback available");
   } finally {
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
-}, 20000);
+}, 25000);

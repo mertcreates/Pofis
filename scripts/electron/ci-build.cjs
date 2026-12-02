@@ -1,11 +1,9 @@
-const { execFile } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { promisify } = require("node:util");
 const { readFile, appendFile, rm } = require("node:fs/promises");
+const { availableParallelism } = require("node:os");
 const { join, resolve } = require("node:path");
 const { platformTarget } = require("../../electron/platform.cjs");
 const { versionParts, archiveName } = require("../../electron/release-manifest.cjs");
-const execute = promisify(execFile);
 const root = resolve(__dirname, "../..");
 
 function assertVersion(version, actual) {
@@ -27,25 +25,56 @@ function handleCancellation() {
   process.once("SIGINT", stop);
 }
 
-async function run(command, args, cwd = root, env = process.env, { timeoutMs = 600000, signal = cancellation.signal } = {}) {
+async function streamOutput(stream, sink, capture = false) {
+  if (!stream) return "";
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of stream) {
+    sink.write(chunk);
+    if (!capture) continue;
+    bytes += chunk.byteLength;
+    if (bytes > 16 * 1024 * 1024) {
+      throw Object.assign(new Error("CI komutu stdout arabellek sınırını aştı."), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" });
+    }
+    chunks.push(Buffer.from(chunk));
+  }
+  return capture ? Buffer.concat(chunks).toString("utf8") : "";
+}
+
+async function run(command, args, cwd = root, env = process.env, { timeoutMs = 600000, signal = cancellation.signal, spawn = Bun.spawn } = {}) {
   signal = AbortSignal.any([signal, cancellation.signal]);
   signal.throwIfAborted();
-  let timer, stopping, expired = false, pending, abort;
+  let timer, stopping, expired = false, proc, abort;
   // Nested CI commands inherit their owner's group. Otherwise each detached
   // Bun invocation would escape cancellation of the outer command.
   const processGroup = process.platform !== "win32" && process.env.POFIS_CI_PROCESS_GROUP !== "1";
   const stop = () => stopping ||= process.platform === "win32"
-    ? require("../../electron/server.cjs").stopProcessTree(pending.child)
-    : require("./ci-processes.cjs").stopCIProcesses(pending.child, { processGroup });
+    ? require("../../electron/server.cjs").stopProcessTree(proc)
+    : require("./ci-processes.cjs").stopCIProcesses(proc, { processGroup });
   let done;
   const completion = new Promise(resolve => { done = resolve; });
   running.add(completion);
   try {
-    pending = execute(command, args, { cwd, env: { ...env,
-      ...(process.platform !== "win32" ? { POFIS_CI_PROCESS_GROUP: "1" } : {}) }, windowsHide: true,
-      detached: processGroup, maxBuffer: 16 * 1024 * 1024 });
-    pending.child.stdout.on("data", chunk => process.stdout.write(chunk));
-    pending.child.stderr.on("data", chunk => process.stderr.write(chunk));
+    proc = spawn([command, ...args], {
+      cwd,
+      env: { ...env, ...(process.platform !== "win32" ? { POFIS_CI_PROCESS_GROUP: "1" } : {}) },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+      detached: processGroup,
+    });
+    const stdoutTask = streamOutput(proc.stdout, process.stdout, true);
+    const stderrTask = streamOutput(proc.stderr, process.stderr, false);
+    stdoutTask.catch(() => "");
+    stderrTask.catch(() => "");
+    const pending = Promise.all([proc.exited, stdoutTask, stderrTask]).then(([code, stdout]) => {
+      if (code !== 0 || proc.signalCode !== null) {
+        throw Object.assign(new Error("command failed"), { code: code ?? proc.signalCode });
+      }
+      return { stdout };
+    });
+    pending.catch(() => {});
     const deadline = new Promise((_, reject) => {
       abort = () => reject(signal.reason);
       signal.addEventListener("abort", abort, { once: true });
@@ -61,7 +90,7 @@ async function run(command, args, cwd = root, env = process.env, { timeoutMs = 6
     return result.stdout.trim();
   } catch (error) {
     // Also reclaim descendants when the command failed after its leader exited.
-    if (pending) {
+    if (proc) {
       try { await stop(); }
       catch (cleanup) { throw new AggregateError([error, cleanup], `${error.message}\nTemizlik: ${cleanup.message}`); }
     }
@@ -97,7 +126,11 @@ async function timed(label, task, summary = process.env.GITHUB_STEP_SUMMARY) {
   }
 }
 
-async function preflight(target, acceptance, execute, summary) {
+function testParallelism(cpus = availableParallelism()) {
+  return Math.max(1, Math.min(4, Math.floor(cpus) || 1));
+}
+
+async function preflight(target, acceptance, execute, summary, cpus = availableParallelism()) {
   const electronDist = join(root, "node_modules", "electron", "dist");
   if (target.id === "darwin-x64") {
     const binary = join(electronDist, target.electronExecutable);
@@ -119,18 +152,16 @@ async function preflight(target, acceptance, execute, summary) {
     await timed("Intel Electron mimarisi", () => execute("/usr/bin/lipo", [binary, "-verify_arch", "x86_64"]), summary);
   }
   if (acceptance) {
-    const results = await Promise.allSettled([
-      timed("Uygulama testleri", () => execute(process.execPath, ["test", "--parallel=4", "./src"]), summary),
-      timed("Masaüstü birim testleri", () => execute(process.execPath, ["test", "--parallel=4", "./electron", "./scripts/electron"]), summary),
-    ]);
-    const failures = results.filter(result => result.status === "rejected").map(result => result.reason);
-    if (failures.length === 1) throw failures[0];
-    if (failures.length) throw new AggregateError(failures, "Derleme öncesi doğrulamaları kontrol et.");
+    const parallel = testParallelism(cpus);
+    const args = parallel > 1
+      ? ["test", `--parallel=${parallel}`, "./src", "./electron", "./scripts/electron"]
+      : ["test", "./src", "./electron", "./scripts/electron"];
+    await timed("Uygulama ve masaüstü testleri", () => execute(process.execPath, args), summary);
   }
 }
 
 async function build(version, siteDirectory, { execute = run, summary = process.env.GITHUB_STEP_SUMMARY, distribution = true,
-  isolatedDesktop = process.env.POFIS_ISOLATED_DESKTOP === "1" } = {}) {
+  isolatedDesktop = process.env.POFIS_ISOLATED_DESKTOP === "1", cpus = availableParallelism() } = {}) {
   await checkVersion(version);
   const [platform, arch] = process.env.RELEASE_TARGET?.split("-") || [process.platform, process.arch];
   const target = platformTarget(platform, arch);
@@ -151,7 +182,7 @@ async function build(version, siteDirectory, { execute = run, summary = process.
   if (summary) await appendFile(summary,
     `\n## ${target.id} aşama süreleri\n\n| Aşama | Sonuç | Saniye |\n| --- | --- | --- |\n`);
   // Next and native process tests saturate small Windows runners when overlapped.
-  await preflight(target, acceptance, execute, summary);
+  await preflight(target, acceptance, execute, summary, cpus);
   if (process.env.POFIS_SHARED_STANDALONE) {
     if (target.id !== "darwin-x64" && !crossLinux) throw new Error("Ortak standalone çıktısı Intel macOS ve çapraz Linux paketleri içindir.");
     console.log(`${target.id} paketi ARM64 kabulüyle aynı Next çıktısını kullanıyor.`);
@@ -204,4 +235,4 @@ if (require.main === module) {
     : Promise.reject(new Error("Kullanım: RELEASE_VERSION=x.y.z bun scripts/electron/ci-build.cjs check|build|package|accept")))
     .catch(error => { console.error(error.message); process.exitCode = 1; });
 }
-module.exports = { assertVersion, run, checkVersion, timed, build, accept, handleCancellation };
+module.exports = { assertVersion, run, checkVersion, timed, testParallelism, build, accept, handleCancellation };

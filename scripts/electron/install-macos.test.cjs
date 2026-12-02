@@ -1,10 +1,8 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile: execute } = require("./exec-file.cjs");
 const { mkdtemp, writeFile, readFile, rm } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 const { tmpdir } = require("node:os");
-const execute = promisify(execFile);
 const { UNIX_INSTALL_COMMAND } = require("./install-command.cjs");
 const bash = process.platform === "darwin" ? "/bin/bash" : process.env.POFIS_TEST_BASH;
 const shellTest = bash ? test : test.skip;

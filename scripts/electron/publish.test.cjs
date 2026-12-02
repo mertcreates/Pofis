@@ -1,6 +1,5 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("./exec-file.cjs");
 const { createHash } = require("node:crypto");
 const { mkdtemp, mkdir, writeFile, readFile, access, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
@@ -147,7 +146,7 @@ test("yeni taslak katalog notlarını kullanır; tekrar çalıştırmada notlar 
   const previousFetch = globalThis.fetch;
   const token = process.env.GH_TOKEN;
   const sha = process.env.GITHUB_SHA;
-  const { stdout } = await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd: join(__dirname, "../.."), windowsHide: true });
+  const { stdout } = await execFile("git", ["rev-parse", "HEAD"], { cwd: join(__dirname, "../.."), windowsHide: true });
   process.env.GH_TOKEN = "isolated-test-token";
   process.env.GITHUB_SHA = stdout.trim();
   const entry = (await readChangelog(version))[0];

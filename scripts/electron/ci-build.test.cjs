@@ -1,16 +1,15 @@
 const { test, expect, spyOn } = require("bun:test");
 const { mkdtemp, readFile, rm, mkdir, copyFile, writeFile, realpath } = require("node:fs/promises");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("./exec-file.cjs");
 const { tmpdir } = require("node:os");
 const { join, basename } = require("node:path");
-const { timed, build, accept, run } = require("./ci-build.cjs");
+const { timed, build, accept, run, testParallelism } = require("./ci-build.cjs");
 const { finishMacBuild, stageMacBuild } = require("./macos-ci.cjs");
 const { version } = require("../../package.json");
 const { until } = require("./acceptance-wait.cjs");
 const intel = process.platform === "darwin" && process.arch === "x64";
 
-async function runningPids(pids, { platform = process.platform, execute = promisify(execFile) } = {}) {
+async function runningPids(pids, { platform = process.platform, execute = execFile } = {}) {
   if (platform !== "darwin") return pids.filter(pid => {
     try { process.kill(pid, 0); return true; }
     catch (error) { if (error.code === "ESRCH") return false; throw error; }
@@ -57,27 +56,34 @@ test("CI çalıştırıcısı miras alınan süreç grubunu sinyal kurulumu gere
   ];
   await Promise.all(cases.map(async ({ platform, inherited, initialize, detached }) => {
     const script = `
-      const { EventEmitter } = require('node:events');
-      const childProcess = require('node:child_process');
-      const { promisify } = require('node:util');
-      const fakeExecFile = () => { throw new Error('unexpected direct call'); };
-      fakeExecFile[promisify.custom] = (_command, _args, options) => {
-        const result = Promise.resolve({ stdout: JSON.stringify({ detached: options.detached,
-          childGroup: options.env.POFIS_CI_PROCESS_GROUP ?? null }), stderr: '' });
-        result.child = { stdout: new EventEmitter(), stderr: new EventEmitter() };
-        return result;
-      };
-      childProcess.execFile = fakeExecFile;
       Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
       const { run, handleCancellation } = require(${JSON.stringify(join(__dirname, "ci-build.cjs"))});
       if (${initialize}) handleCancellation();
-      console.log(await run('fixture', []));
+      const fakeSpawn = (_command, options) => ({
+        pid: 4242,
+        exitCode: 0,
+        signalCode: null,
+        stdout: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(JSON.stringify({
+              detached: options.detached,
+              childGroup: options.env.POFIS_CI_PROCESS_GROUP ?? null,
+            })));
+            controller.close();
+          },
+        }),
+        stderr: new ReadableStream({ start(controller) { controller.close(); } }),
+        exited: Promise.resolve(0),
+      });
+      console.log('\\nRESULT:' + await run('fixture', [], undefined, process.env, { spawn: fakeSpawn }));
     `;
     const env = { ...process.env };
     if (inherited) env.POFIS_CI_PROCESS_GROUP = "1";
     else delete env.POFIS_CI_PROCESS_GROUP;
-    const { stdout } = await promisify(execFile)(process.execPath, ["-e", script], { env, windowsHide: true });
-    expect(JSON.parse(stdout.trim())).toEqual({ detached, childGroup: platform !== "win32" || inherited ? "1" : null });
+    const { stdout } = await execFile(process.execPath, ["-e", script], { env, windowsHide: true });
+    const line = stdout.split(/\r?\n/).find(value => value.startsWith("RESULT:"));
+    expect(line).toBeDefined();
+    expect(JSON.parse(line.slice(7))).toEqual({ detached, childGroup: platform !== "win32" || inherited ? "1" : null });
   }));
 });
 
@@ -151,14 +157,13 @@ test.skipIf(intel)("CI derlemesi pano kabulü için açık masaüstü izolasyonu
 });
 
 test("gerçek CI build'i kontrol veya Next hatasında paketleme başlatmaz", async () => {
-  for (const failedStep of intel ? ["desktop:install"] : ["desktop:install", "application-tests", "desktop-tests", "clipboard-smoke.cjs", "build.cjs"]) {
+  for (const failedStep of intel ? ["desktop:install"] : ["desktop:install", "tests", "clipboard-smoke.cjs", "build.cjs"]) {
     const commands = [];
     const failure = new Error(`${failedStep} başarısız`);
     await expect(build(version, "unused-site", {
       summary: null, isolatedDesktop: true,
       execute: async (_command, args) => {
-        const step = args[0] === "run" ? args[1] : args[0] === "test"
-          ? args.includes("./src") ? "application-tests" : "desktop-tests" : basename(args[0]);
+        const step = args[0] === "run" ? args[1] : args[0] === "test" ? "tests" : basename(args[0]);
         commands.push(step);
         if (step === failedStep) throw failure;
         if (step === "package.cjs") throw new Error("Paketleme erken başladı.");
@@ -172,40 +177,47 @@ test("gerçek CI build'i kontrol veya Next hatasında paketleme başlatmaz", asy
   }
 });
 
-test("derleme iki test grubunu bekler; test hatası panoyu ve paketlemeyi durdurur", async () => {
+test("test paralelliği CPU sayısına göre sınırlanır; test hatası Next, pano ve paketlemeyi durdurur", async () => {
+  expect(testParallelism(1)).toBe(1);
+  expect(testParallelism(2)).toBe(2);
+  expect(testParallelism(3)).toBe(3);
+  expect(testParallelism(4)).toBe(4);
+  expect(testParallelism(8)).toBe(4);
   if (intel) return;
-  for (const failApplication of [false, true]) {
-    const calls = [];
-    const failure = new Error("uygulama testleri başarısız");
-    const stop = new Error("pano sınırında dur");
-    let finishApplication, finishDesktop, gatesStarted;
-    const ready = new Promise(done => { gatesStarted = done; });
-    let settled = false;
-    const pending = build(version, "unused-site", { summary: null, isolatedDesktop: true,
-      execute: async (_command, args) => {
-        calls.push(args);
-        if (args[0] === "test" && args.includes("./src")) {
-          expect(args).toEqual(["test", "--parallel=4", "./src"]);
-          if (failApplication) throw failure;
-          return new Promise(done => { finishApplication = done; });
-        }
-        if (args[0] === "test" && args.includes("./electron")) {
-          expect(args).toEqual(["test", "--parallel=4", "./electron", "./scripts/electron"]);
-          gatesStarted();
-          return new Promise(done => { finishDesktop = done; });
-        }
-        if (basename(args[0]) === "clipboard-smoke.cjs") throw stop;
-      },
-    }).finally(() => { settled = true; });
-    await ready;
-    finishApplication?.();
-    await Promise.resolve();
-    expect(settled).toBe(false);
-    expect(calls.some(args => /clipboard-smoke|package\.cjs/.test(args[0]))).toBe(false);
-    expect(calls.some(args => basename(args[0]) === "build.cjs")).toBe(false);
-    finishDesktop();
-    await expect(pending).rejects.toBe(failApplication ? failure : stop);
-    expect(calls.some(args => basename(args[0]) === "clipboard-smoke.cjs")).toBe(!failApplication);
+  for (const [cpus, expectedArgs] of [
+    [3, ["test", "--parallel=3", "./src", "./electron", "./scripts/electron"]],
+    [1, ["test", "./src", "./electron", "./scripts/electron"]],
+  ]) {
+    for (const failTests of [false, true]) {
+      const calls = [];
+      const failure = new Error("testler başarısız");
+      const stop = new Error("pano sınırında dur");
+      let finishTests, testsStarted;
+      const ready = new Promise(done => { testsStarted = done; });
+      let settled = false;
+      const pending = build(version, "unused-site", { summary: null, isolatedDesktop: true, cpus,
+        execute: async (_command, args) => {
+          calls.push(args);
+          if (args[0] === "test") {
+            expect(args).toEqual(expectedArgs);
+            testsStarted();
+            if (failTests) throw failure;
+            return new Promise(done => { finishTests = done; });
+          }
+          if (basename(args[0]) === "clipboard-smoke.cjs") throw stop;
+        },
+      }).finally(() => { settled = true; });
+      await ready;
+      if (!failTests) {
+        await Promise.resolve();
+        expect(settled).toBe(false);
+        expect(calls.some(args => /clipboard-smoke|package\.cjs/.test(args[0]))).toBe(false);
+        expect(calls.some(args => basename(args[0]) === "build.cjs")).toBe(false);
+        finishTests();
+      }
+      await expect(pending).rejects.toBe(failTests ? failure : stop);
+      expect(calls.some(args => basename(args[0]) === "clipboard-smoke.cjs")).toBe(!failTests);
+    }
   }
 });
 
@@ -387,7 +399,7 @@ test.concurrent.each(["darwin-x64", "linux-x64"])("%s ARM çıktısını yeniden
       electronExecutable: 'Electron.app/Contents/MacOS/Electron', archiveExtension: '${linux ? 'tar.gz' : 'zip'}'
     }; };`);
     await writeFile(join(directory, "scripts/electron/prepare-site.cjs"), "module.exports.prepareSite = async () => {};");
-    await promisify(execFile)(process.execPath, ["-e", `
+    await execFile(process.execPath, ["-e", `
       Object.defineProperty(process, 'platform', { value: 'darwin' });
       Object.defineProperty(process, 'arch', { value: 'arm64' });
       const { build } = require('./scripts/electron/ci-build.cjs');

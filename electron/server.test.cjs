@@ -1,9 +1,9 @@
 const { test, expect } = require("bun:test");
+const { EventEmitter } = require("node:events");
 const { mkdtemp, copyFile, rm } = require("node:fs/promises");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const { createServer } = require("node:net");
-const { spawn } = require("node:child_process");
 const { createDesktopServer } = require("./server.cjs");
 
 async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200 } = {}) {
@@ -15,11 +15,16 @@ async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200 } = {}
   await new Promise(resolve => probe.close(resolve));
   const exits = [];
   const fork = (_entry, args, options) => {
-    const child = spawn(process.execPath, [join(root, "server.js"), ...args], {
-      cwd: options.cwd, env: { ...options.env, POFIS_DESKTOP_TEST_MODE: mode }, windowsHide: true, stdio: ["ignore", "ignore", "ignore", "ipc"],
+    const emitter = new EventEmitter();
+    const proc = Bun.spawn([process.execPath, join(root, "server.js"), ...args], {
+      cwd: options.cwd, env: { ...options.env, POFIS_DESKTOP_TEST_MODE: mode },
+      stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, ipc() {},
     });
-    child.postMessage = message => child.send(message);
-    return child;
+    emitter.pid = proc.pid;
+    emitter.postMessage = message => { try { proc.send(message); } catch {} };
+    emitter.kill = signal => { try { proc.kill(signal); } catch {} };
+    proc.exited.then(code => emitter.emit("exit", code));
+    return emitter;
   };
   const options = { root, fork, sessionDirectory: join(root, "sessions"), planDirectory: join(root, "work-plans"), port,
     timeoutMs, stopTimeoutMs, onUnexpectedExit: error => exits.push(error) };
