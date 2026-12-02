@@ -1,6 +1,8 @@
 const { ui } = require("./ui-text.cjs");
 const { ORIGIN } = require("./server.cjs");
 
+const UPDATE_BRIDGE_KEYS = ["check", "copyCommand", "get", "onOpen", "open", "subscribe"];
+
 function safeOrigin(url) {
   if (typeof url !== "string" || !URL.canParse(url)) return "";
   try {
@@ -92,4 +94,4 @@ function installUpdateBridge({
   return publish;
 }
 
-module.exports = { installUpdateBridge };
+module.exports = { installUpdateBridge, UPDATE_BRIDGE_KEYS };

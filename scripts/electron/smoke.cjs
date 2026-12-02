@@ -7,6 +7,7 @@ const { join, resolve } = require("node:path");
 const assert = require("node:assert/strict");
 const { stopProcessTree, ORIGIN } = require("../../electron/server.cjs");
 const { platformTarget } = require("../../electron/platform.cjs");
+const { UPDATE_BRIDGE_KEYS } = require("../../electron/update-bridge.cjs");
 const { connect } = require("./cdp.cjs");
 const { readStoredPlans } = require("../../src/lib/plan-storage.js");
 const { createSessionStorage } = require("../../src/server/session-storage.js");
@@ -276,7 +277,7 @@ async function run() {
     assert.equal(await evaluate("typeof window.pofisNotifications"), "object");
     assert.equal((await evaluate("window.pofisNotifications.get()")).active, false);
     if (!sourceMode) {
-      assert.deepEqual(await evaluate("Object.keys(window.pofisUpdates).sort()"), ["check", "copyCommand", "get", "subscribe"]);
+      assert.deepEqual(await evaluate("Object.keys(window.pofisUpdates).sort()"), UPDATE_BRIDGE_KEYS);
       // Read through the real packaged authorization gate without changing the system clipboard.
       assert.equal(await evaluate("window.pofisUpdates.get().then(() => true)"), true);
     }

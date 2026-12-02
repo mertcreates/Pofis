@@ -2,10 +2,11 @@ const { test, expect } = require("bun:test");
 const { EventEmitter } = require("node:events");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
-const { join } = require("node:path");
+const { join, resolve } = require("node:path");
 const { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS } = require("./updates.cjs");
 const { platformTarget } = require("./platform.cjs");
-const { installUpdateBridge } = require("./update-bridge.cjs");
+const { installUpdateBridge, UPDATE_BRIDGE_KEYS } = require("./update-bridge.cjs");
+const { execFile } = require("../scripts/electron/exec-file.cjs");
 const { ORIGIN } = require("./server.cjs");
 
 function fixture(platform = "win32", arch = "x64", version = "0.1.1") {
@@ -363,4 +364,18 @@ test("update-bridge Mini penceresine yalnız okuma, yayın ve açma izni verir; 
   expect(mainEvents.at(-1)).toEqual(["pofis:update:open"]);
   expect(miniEvents).toHaveLength(1);
   expect(handlers["pofis:update:get"](mainEvent).version).toBe("1.4.0");
+});
+
+test("preload pofisUpdates köprüsü UPDATE_BRIDGE_KEYS sözleşmesiyle eşleşir", async () => {
+  const { stdout } = await execFile(process.execPath, ["-e", `
+    const { mock } = require("bun:test");
+    const exposed = {};
+    mock.module("electron", () => ({
+      contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
+      ipcRenderer: { invoke: () => {}, on: () => {}, removeListener: () => {}, sendSync: () => ({}) },
+    }));
+    require(${JSON.stringify(resolve(__dirname, "preload.cjs"))});
+    console.log(JSON.stringify(Object.keys(exposed.pofisUpdates).sort()));
+  `], { windowsHide: true });
+  expect(JSON.parse(stdout.trim())).toEqual(UPDATE_BRIDGE_KEYS);
 });
