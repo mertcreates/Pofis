@@ -238,7 +238,6 @@ jobs:
     timeout-minutes: 10
     env:
       SITE_DIRECTORY: ${{ github.workspace }}/site
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/pofis-site-bun
     # Landing dependencies and scripts never share a runner with the publishing token.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -264,6 +263,8 @@ jobs:
           path: ${{ env.SITE_DIRECTORY }}/public
       - name: Site çıktısını doğrula
         working-directory: ${{ env.SITE_DIRECTORY }}
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/pofis-site-bun
         shell: bash
         run: |
           set -euo pipefail

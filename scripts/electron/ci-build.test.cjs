@@ -459,9 +459,14 @@ test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; y
   for (const result of ["success", "failure", "cancelled"]) {
     expect(active(workflow.jobs.cleanup.if, true, "Windows", {}, result)).toBe(result !== "success");
   }
+  for (const job of Object.values(workflow.jobs)) {
+    expect(JSON.stringify(job.env || {})).not.toMatch(/\$\{\{[^}]*\b(?:runner|steps|job)\./);
+  }
   const validation = workflow.jobs.validate_site;
+  const siteCache = validation.steps.find(step => step.uses?.startsWith("actions/cache@"));
   expect(validation.steps.find(step => step.uses?.startsWith("actions/checkout@")).with.repository).toBe("mertcreates/pofis-landing");
-  expect(validation.steps.find(step => step.uses?.startsWith("actions/cache@")).with.key).toContain("site/bun.lock");
+  expect(siteCache.with.key).toContain("site/bun.lock");
+  expect(validation.steps.find(step => step.run?.includes("bun install --frozen-lockfile")).env?.BUN_INSTALL_CACHE_DIR).toBe(siteCache.with.path);
   expect(validation.steps.find(step => step.uses?.startsWith("oven-sh/setup-bun@")).with["bun-version"]).toBe("1.4.3");
   expect(validation.steps.some(step => JSON.stringify(step).includes("secrets."))).toBe(false);
   expect(workflow.jobs.publish.needs).toContain("validate_site");
