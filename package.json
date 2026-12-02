@@ -1,6 +1,6 @@
 {
   "name": "pofis",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "main": "electron/main.cjs",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
@@ -18,7 +18,8 @@
     "desktop:package": "bun run desktop:prepare && bun scripts/electron/package.cjs",
     "test:desktop": "bun test ./electron ./src/desktop",
     "test:desktop:distribution": "bun scripts/electron/distribution-test.cjs",
-    "test:desktop:smoke": "bun scripts/electron/smoke.cjs"
+    "test:desktop:smoke": "bun scripts/electron/smoke.cjs",
+    "clean:work": "bun -e \"const fs=require('node:fs'); for (const d of ['work','output']) fs.rmSync(d,{recursive:true,force:true});\""
   },
   "dependencies": {
     "cheerio": "1.1.2",

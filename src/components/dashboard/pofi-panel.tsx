@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { clockSurpriseAt } from "@/domain/rules/pofi-surprises";
+import { discoverClockSurpriseMoment, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
 import { product, ui } from "@/lib/ui-text.js";
 import { type DayReport } from "@/domain/attendance";
 import { formatClock } from "@/domain/time";
@@ -7,10 +9,21 @@ type Props = {
   day: DayReport;
   now: number;
   onOpen: () => void;
+  onMomentDiscovered?: (moments: PofiMomentRecord[]) => void;
 };
-export function PofiPanel({ day, now, onOpen }: Props) {
+export function PofiPanel({ day, now, onOpen, onMomentDiscovered }: Props) {
   const pofiText = day.source.pofi;
   const surprise = clockSurpriseAt(now);
+  const lastSurpriseKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!onMomentDiscovered || pofiText.state === "error") return;
+    const moment = discoverClockSurpriseMoment(now);
+    if (!moment) return;
+    const key = moment.occurrences[0] ?? `${moment.date}:${moment.detail}`;
+    if (lastSurpriseKey.current === key) return;
+    lastSurpriseKey.current = key;
+    onMomentDiscovered([moment]);
+  }, [now, pofiText.state, onMomentDiscovered]);
   const surpriseMessage = surprise === "sequence"
     ? ui.pofi.clockSurprises.sequence(formatClock(now, false))
     : surprise ? ui.pofi.clockSurprises[surprise] : null;

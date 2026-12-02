@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.4.0",
+    "publishedOn": "2026-12-02",
+    "features": [
+      "“Bize Özel” bölümü eklendi; kurum çalışanlarına özel indirim ve kampanyaları arayabilir, şehir veya indirim koduna göre süzebilir, favorilerine ekleyebilir ve yeni eklenen fırsatları rozetle görebilirsin.",
+      "2026 ve 2027 Türkiye resmî tatil ve yarım gün arife takvimi mesai planına eklendi.",
+      "Bildirimlere giriş alındığında günün özeti, haftalık hedef tamamlandığında hatırlatma ve seçtiğin saatte günün yemek menüsü bildirimi eklendi. Bağlı Telegram sohbetinden /durum, /hafta ve /yemek komutlarıyla anlık özet isteyebilirsin.",
+      "Pofi’nin odasına özel saat ve günleri saklayan “Yakalanan anlar” rafı ile son 90 günün özetini cihazında hazırlayan “Ofis ritmi” kartı eklendi.",
+      "Pofi Mini’de isteğe bağlı tek satır öğle yemeği özeti ve her yerden açıp kapatmak için Command+Alt+P / Ctrl+Alt+P kısayolu eklendi.",
+      "Windows ve Linux’ta oturum açılışında başlatma, tüm masaüstü sürümlerinde tepsi ipucunda canlı çıkış bilgisi, isteğe bağlı görev çubuğu ilerleme çubuğu ve düzenli/elle güncelleme denetimi eklendi."
+    ],
+    "maintenance": [
+      "Geçmiş haftalara geçişler hızlandırıldı."
+    ]
+  },
+  {
     "version": "1.3.0",
     "publishedOn": "2026-11-26",
     "features": [

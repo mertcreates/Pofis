@@ -4,6 +4,7 @@ import { useCallback, useMemo, useReducer, useState, type ReactNode } from "reac
 import { DashboardView } from "@/components/dashboard/view";
 import { MiniDashboardCard } from "@/components/mini/mini-dashboard";
 import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
+import { clearPofiMoments } from "@/data/pofi-moments";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import type { demoData } from "./report";
@@ -95,6 +96,7 @@ export function DemoDashboard({
     setExtraMinutes(0);
     setOmittedDates([]);
     clearPromptedMissingDates("demo");
+    clearPofiMoments("demo");
     setPromptReset(value => value + 1);
     setHistorical(false);
     setErrorPreview(initialErrorPreview);
@@ -155,6 +157,7 @@ export function DemoDashboard({
       data={{
         kind: "demo",
         report: report.report,
+        reports,
         refresh,
         firstWeek,
         capturedDate: dateKey(capturedAt),

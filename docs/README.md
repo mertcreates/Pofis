@@ -22,6 +22,7 @@ Her konu aşağıdaki sahibinde güncellenir; diğer belgeler ayrıntıyı bağl
 | GA4 akışı ve kullanım ölçümünün veri sınırları | [Kullanım ölçümü](analytics.md) |
 | Pofi not defteri ve odadaki günlük faaliyetler | [Pofi içeriği](pofi-notes.md) |
 | Yemek kaynağı, menü ayrıştırma ve Pofi yemek yorumları | [Yemek menüsü](rules/meal-menu.md) |
+| Bize Özel avantajlar, kaynak temizliği ve dinamik yükleme | [Bize Özel](rules/campaigns.md) |
 | Pofi dili ve görselleri | [Ton rehberi](brand/pofi-tone-guide.md), [görsel kaynaklar](brand/assets.md) |
 | Arayüz bileşenleri ve sorumlulukları | [Arayüz sahipleri](architecture/ui-components.md) |
 | Açık geliştirme işleri | [Görev listesi](../tasks/todo.md) |

@@ -2,13 +2,14 @@ import { useRef } from "react";
 import { useClock } from "@/data/use-clock";
 import { dateKey } from "@/domain/rules/calendar";
 import type { prepareReport } from "@/domain/report";
+import type { PofiMomentRecord } from "@/domain/rules/pofi-moments";
 import { ui } from "@/lib/ui-text.js";
 import { ReportTable, type ReportTableHandle } from "../attendance/report-table";
 import { WeekChart } from "../attendance/week-chart";
 import { DashboardMetrics } from "./metrics";
 import { PofiPanel } from "./pofi-panel";
 
-export function ReportContent({ prepared, initialNow, today, isCurrent, liveClock, week, owner, targetSeconds, leaveDays, halfLeaveDays = [], lockedDays, userLockedDays = [], planBusy = false, onOpenRoom, onEditPlan, onToggleLeave }: {
+export function ReportContent({ prepared, initialNow, today, isCurrent, liveClock, week, owner, targetSeconds, leaveDays, halfLeaveDays = [], lockedDays, userLockedDays = [], planBusy = false, onOpenRoom, onEditPlan, onToggleLeave, onMomentDiscovered }: {
   prepared: ReturnType<typeof prepareReport>;
   initialNow: number;
   today: string;
@@ -25,6 +26,7 @@ export function ReportContent({ prepared, initialNow, today, isCurrent, liveCloc
   onOpenRoom: () => void;
   onEditPlan: (date: string) => void;
   onToggleLeave?: (date: string, leave: boolean) => void;
+  onMomentDiscovered?: (moments: PofiMomentRecord[]) => void;
 }) {
   const report = useRef<ReportTableHandle>(null);
   const clock = useClock(initialNow, liveClock && isCurrent ? "second" : false);
@@ -40,7 +42,7 @@ export function ReportContent({ prepared, initialNow, today, isCurrent, liveCloc
     <DashboardMetrics targetSeconds={targetSeconds} days={days} today={today} isCurrent={isCurrent} week={week} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} onSelectDay={selectDay} onOpenRecords={() => report.current?.openDay(today)} />
     {isCurrent && <div className="middle-grid">
       <WeekChart days={days} today={today} start={week} current />
-      {todayReport && <PofiPanel key={today} day={todayReport} now={now} onOpen={onOpenRoom} />}
+      {todayReport && <PofiPanel key={today} day={todayReport} now={now} onOpen={onOpenRoom} onMomentDiscovered={onMomentDiscovered} />}
     </div>}
     <ReportTable ref={report} days={days} today={today} compact={!isCurrent || !!todayReport} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} lockedDays={lockedDays} userLockedDays={userLockedDays} planBusy={planBusy} onToggleLeave={onToggleLeave} />
   </section>;

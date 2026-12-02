@@ -17,12 +17,15 @@ Her kuralın bir kod sahibi vardır. Görünümler, route'lar ve depolama adapt�
 | [Anlık tahmin ve süre bölümleri](duration.md)      | [duration.js](../../src/domain/rules/duration.js)                   |
 | [Hedef ilerlemesi ve grafik ölçeği](progress.md)   | [progress.js](../../src/domain/rules/progress.js)                   |
 | [Mesai planı ve çıkış hedefi](work-plan.md)        | [work-plan.ts](../../src/domain/rules/work-plan.ts)                 |
+| [Resmî tatiller ve arife günleri](public-holidays.md) | [public-holidays.ts](../../src/domain/rules/public-holidays.ts)     |
 | [Haftalık saat denemesi](week-schedule.md) | [week-schedule.ts](../../src/domain/rules/week-schedule.ts) |
 | [Plan süresi girişi](plan-duration.md)            | [plan-duration.ts](../../src/domain/rules/plan-duration.ts)         |
 | [Görünen haftalık toplam](week.md)                 | [week.ts](../../src/domain/rules/week.ts)                           |
 | [Pofi durum seçimi](pofi.md)                       | [pofi.js](../../src/domain/rules/pofi.js)                           |
 | [Not defteri takvimi](notebook-calendar.md)        | [notebook-calendar.ts](../../src/domain/rules/notebook-calendar.ts) |
 | [Pofi sürprizleri](pofi-surprises.md)              | [pofi-surprises.ts](../../src/domain/rules/pofi-surprises.ts)       |
+| [Yakalanan anlar](pofi-moments.md)                 | [pofi-moments.ts](../../src/domain/rules/pofi-moments.ts)           |
+| [Ofis ritmi](office-rhythm.md)                     | [office-rhythm.ts](../../src/domain/rules/office-rhythm.ts)         |
 | [Oturum politikası](session-policy.md)             | [session-policy.ts](../../src/domain/rules/session-policy.ts); masaüstü hatırlama [remembered-session.ts](../../src/desktop/remembered-session.ts) |
 | [Kendi raporu ve tarih aralığı](report-access.md)  | [report-access.ts](../../src/domain/rules/report-access.ts)         |
 | [PDKS erişimi ve HTTP sınırları](source-policy.md) | [source-policy.ts](../../src/domain/rules/source-policy.ts)         |
@@ -37,17 +40,20 @@ Turnike hareketleri ve takvim, günlük özet ile geçişleri belirler. Bu sonu�
 | --- | --- |
 | Rapor hazırlığı ve saat izdüşümü | [report.ts](../../src/domain/report.ts): kaynak ve planı ekran modeline uyarlar; hesapları ilgili kurallardan alır |
 | Pofi notları | [İçerik yönetim rehberi](../pofi-notes.md): not defteri ve odadaki günlük faaliyet kayıtlarının içerik/seçim sahipleri; [sunucu](../../src/server/pofi-notes.js) ortak hesap anahtarını defter seçimine bağlar |
+| Yakalanan anlar depolaması | [pofi-moments.ts](../../src/data/pofi-moments.ts): `pofis:pofi-moments:v1` yerel hatıra rafı depolaması; [sözleşme](pofi-moments.md) |
+| Ofis ritmi adaptörü | [use-office-rhythm.ts](../../src/data/use-office-rhythm.ts) isteğe bağlı 90 günlük rapor yükleme, `60/30` aralık düşürme ve oturum önbelleği; [demo](../../src/demo/rhythm.ts), [sözleşme](office-rhythm.md) |
 | Plan kalıcılığı | [work-plan](../../src/domain/rules/work-plan.ts) plan bütünlüğü; [plan-storage](../../src/lib/plan-storage.js) JSON ve depolama sınırı; [work-plans](../../src/data/work-plans.ts) web/demo, [work-plan-storage](../../src/server/work-plan-storage.js) Electron hesap dosyaları; [work-plan-identity](../../src/server/work-plan-identity.js) oturum bağlayıcısı; [desktop-work-plans](../../src/data/desktop-work-plans.ts) ve [use-work-plans](../../src/data/use-work-plans.ts) oturuma bağlı istemci durumu; [sözleşme](work-plan.md#kalıcılık-ve-navigasyon) |
 | Kayıtsız gün izin istemi | [missing-leave-prompt](../../src/data/missing-leave-prompt.ts): güncel haftada sorulan kayıtsız önceki günlerin `pofis:missing-leave-prompt:v1` (`demo:` önekli) depolaması; [sözleşme](work-plan.md#güncel-haftada-kayıtsız-önceki-günler-için-izin-önerisi) |
 | Sürüm geçmişi takibi | [changelog.ts](../../src/domain/changelog.ts) uygulama ve yayın için katalog doğrulama, sıralama ve `pofis:changelog-seen` depolama anahtarı; [app-footer.js](../../src/components/shell/app-footer.js) okundu durumunu günceller |
 | Tema | [theme](../../src/lib/theme.js) tercih değerleri ve `pofis:theme:v1` depolama anahtarı; [use-appearance](../../src/data/use-appearance.ts) işletim sistemi ve depolama olayları |
 | Kullanım ölçümü | [analytics](../../src/lib/analytics.ts): sabit GA4 alanları ve başlangıç; [ölçüm sözleşmesi](../analytics.md) akış ayarlarını ve veri sınırlarını yönetir |
 | Metin ve marka | [ui-text](../../src/lib/ui-text.js), [ton rehberi](../brand/pofi-tone-guide.md) ve [görsel kaynaklar](../brand/assets.md) |
-| Kaynak tazeliği ve istek yaşamı | [pdks-lifecycle](../../src/data/pdks-lifecycle.ts) istek paylaşımı ve geç yanıtların elenmesi; [pdks-state](../../src/data/pdks-state.ts) rapor tazeliği ve oturum durumları; [hata sözleşmesi](../pdks-errors.md#kullanıcı-davranışı) |
+| Kaynak tazeliği ve istek yaşamı | [pdks-lifecycle](../../src/data/pdks-lifecycle.ts) istek paylaşımı, geç yanıtların elenmesi ve [kapanmış hafta önbelleği](../../src/data/closed-week-cache.ts); [pdks-state](../../src/data/pdks-state.ts) rapor tazeliği ve oturum durumları; [hata sözleşmesi](../pdks-errors.md#kullanıcı-davranışı) |
 | PDKS hata sözleşmesi | [pdks-failure](../../src/lib/pdks-failure.ts): ortak sınıflandırma ve toparlanma; [hata sözleşmesi](../pdks-errors.md) taşıma, durum ve sunum sahiplerini açıklar |
 | Telegram girdileri | [telegram-input](../../src/lib/telegram-input.ts): token ve kişisel sohbet kimliği biçimi; form, keşif ve sağlayıcı adaptörü aynı sahibi kullanır |
 | Demo verisi ve saati | [Demo rehberi](../demo.md): veri, gezinti ve istemci sahipleri; canlı görünümle ortak hesaplar |
 | Yemek menüsü | [Menü sözleşmesi](meal-menu.md): TRT kaynağı, tarih sınırı, önbellek ve kategori ayrıştırma; [sunucu](../../src/server/meals.ts), [sunum](../../src/lib/meals/presentation.ts) ve [modal](../../src/components/meals/menu-modal.tsx) |
+| Bize Özel avantajlar | [Avantaj sözleşmesi](campaigns.md): TRT kampanya kaynağı, HTML temizleme, saatlik önbellek ve dinamik yükleme; [sunucu](../../src/server/campaigns.ts), [ayrıştırıcı](../../src/lib/campaigns/parser.ts) ve [sayfa/modal](../../src/components/campaigns/campaigns-page.tsx) |
 
 `prepareReport` günlük özetleri, hedefleri ve geçiş analizini bir kez hazırlar; dönen fonksiyon saat değişiminde bugünün süre/Pofi sonucunu günceller. [DashboardView](../../src/components/dashboard/view.tsx), rapor/plan/İstanbul tarihi/tazelik değiştiğinde hazırlığı yeniler. [ReportContent](../../src/components/dashboard/report-content.tsx) canlı güncel haftanın saniyelik saatini, [Dashboard](../../src/components/dashboard.tsx) İstanbul gün değişimini yönetir; demo kendi sanal saatini sağlar. `presentReport` tek çağrıda aynı yolu kullanır. Sabit alanların korunması [rapor testleriyle](../../src/domain/report.test.ts) denetlenir.
 

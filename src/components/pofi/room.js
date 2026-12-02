@@ -8,7 +8,24 @@ import { POFI_ASSETS } from "@/domain/rules/pofi.js";
 import { product, ui } from "@/lib/ui-text.js";
 import PofiIdle from "./idle";
 
-export default function PofiRoom({ onClose, children, work }) {
+/**
+ * @param {{
+ *   onClose: () => void,
+ *   children: import('react').ReactNode,
+ *   work: any,
+ *   momentsCount?: number,
+ *   renderMoments?: (openRhythm: () => void) => import('react').ReactNode,
+ *   rhythmContent?: import('react').ReactNode,
+ * }} props
+ */
+export default function PofiRoom({
+  onClose,
+  children,
+  work,
+  momentsCount = 0,
+  renderMoments,
+  rhythmContent,
+}) {
   const [section, setSection] = useState(null);
   const [photo, setPhoto] = useState(null);
   const [laptopTaps, setLaptopTaps] = useState(0);
@@ -145,7 +162,11 @@ export default function PofiRoom({ onClose, children, work }) {
                 <Icon name={item.icon} />
                 <span>
                   <strong>{item.title}</strong>
-                  <small>{item.description}</small>
+                  <small>
+                    {item.id === "moments" && momentsCount > 0
+                      ? copy.moments.tileCount(momentsCount)
+                      : item.description}
+                  </small>
                 </span>
                 <Icon name="arrow" className="pofi-room-arrow" />
               </button>
@@ -303,6 +324,9 @@ export default function PofiRoom({ onClose, children, work }) {
           )}
         </>
       )}
+      {section === "moments" &&
+        (renderMoments ? renderMoments(() => setSection("rhythm")) : null)}
+      {section === "rhythm" && rhythmContent}
     </Modal>
   );
 }

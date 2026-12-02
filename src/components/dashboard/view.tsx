@@ -1,12 +1,18 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { usePdks } from "@/data/use-pdks";
 import type { useWorkPlans } from "@/data/use-work-plans";
 import { markPromptedMissingDates, readPromptedMissingDates } from "@/data/missing-leave-prompt";
+import { readPofiMoments, writePofiMoments } from "@/data/pofi-moments";
+import { readAnalyticsUserId } from "@/lib/analytics-identity";
 import { prepareReport, type Report } from "@/domain/report";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
-import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode } from "@/domain/rules/work-plan";
+import { discoverMomentsFromPassages, mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
+import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
 import { createDemoMealLoader } from "@/demo/meals";
+import { createDemoCampaignLoader } from "@/demo/campaigns";
+import { createDemoRhythmLoader } from "@/demo/rhythm";
+import { clearOfficeRhythmCache } from "@/data/use-office-rhythm";
 import { Connection } from "../connection";
 import AppShell from "../shell/app-shell.js";
 import LoadingState from "../loading-state.js";
@@ -29,6 +35,7 @@ type Source =
   | {
       kind: "demo";
       report: Report;
+      reports?: readonly Report[];
       refresh: () => void;
       firstWeek: string;
       capturedDate: string;
@@ -39,6 +46,7 @@ type DashboardDialog =
   | { kind: "missing-leave"; dates: string[] }
   | { kind: "room" | "meals" }
   | null;
+const noopSessionExpired = async () => {};
 export function DashboardView({
   now,
   week,
@@ -93,6 +101,56 @@ export function DashboardView({
     () => (data.kind === "demo" ? createDemoMealLoader(navigationDate) : undefined),
     [data.kind, navigationDate],
   );
+  const demoCampaignLoader = useMemo(
+    () => (data.kind === "demo" ? createDemoCampaignLoader() : undefined),
+    [data.kind],
+  );
+  const demoReports = data.kind === "demo" ? data.reports : undefined;
+  const demoRhythmLoader = useMemo(
+    () => (demoReports?.length ? createDemoRhythmLoader(demoReports, navigationDate) : undefined),
+    [demoReports, navigationDate],
+  );
+  const momentScope = promptScope;
+  const accountKey = data.kind === "pdks" && source ? readAnalyticsUserId(source) : null;
+  const momentsStorageKey = `${momentScope}:${accountKey ?? ""}:${promptReset}`;
+  const [moments, setMoments] = useState<PofiMomentRecord[]>([]);
+  const momentsRef = useRef<PofiMomentRecord[]>([]);
+  const loadedMomentsKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const loaded = readPofiMoments(momentScope, accountKey);
+    loadedMomentsKeyRef.current = momentsStorageKey;
+    momentsRef.current = loaded;
+    setMoments(loaded);
+  }, [momentScope, accountKey, promptReset, momentsStorageKey]);
+  const handleMomentsDiscovered = useCallback((incoming: readonly PofiMomentRecord[]) => {
+    if (incoming.length === 0) return;
+    const stored = readPofiMoments(momentScope, accountKey);
+    const seed = loadedMomentsKeyRef.current === momentsStorageKey
+      ? mergePofiMoments(stored, momentsRef.current)
+      : stored;
+    const merged = mergePofiMoments(seed, incoming);
+    if (loadedMomentsKeyRef.current === momentsStorageKey &&
+        JSON.stringify(merged) === JSON.stringify(momentsRef.current)) return;
+    loadedMomentsKeyRef.current = momentsStorageKey;
+    momentsRef.current = merged;
+    writePofiMoments(merged, momentScope, accountKey);
+    setMoments(merged);
+  }, [momentScope, accountKey, momentsStorageKey]);
+  const resolveWeekMomentsTarget = useMemo(() => {
+    if (data.kind === "demo") return workPlans.targetSeconds;
+    return (targetWeek: string) => weeklyTarget(weekBaselinePlan(workPlans.defaultPlan, targetWeek));
+  }, [data.kind, workPlans.defaultPlan, workPlans.targetSeconds]);
+  useEffect(() => {
+    if (connected !== true || !source || stale || !workPlans.ready) return;
+    const discovered = discoverMomentsFromPassages(
+      source.passages,
+      source.from,
+      source.to,
+      today,
+      workPlans.targetSeconds,
+    );
+    if (discovered.length > 0) handleMomentsDiscovered(discovered);
+  }, [connected, source, stale, workPlans.ready, workPlans.targetSeconds, today, handleMomentsDiscovered]);
   const missingPastDates = useMemo(
     () => missingPastWorkdays(days, week, today, workPlans.leaveDays, workPlans.userLockedDays),
     [days, week, today, workPlans.leaveDays, workPlans.userLockedDays],
@@ -125,6 +183,7 @@ export function DashboardView({
     if (pdks?.busy === "connect" || pdks?.busy === "disconnect") setDialog(null);
     if (!connected) {
       setDialog(null);
+      clearOfficeRhythmCache();
       onWeekChange(weekStart(today));
     }
   }, [connected, pdks?.busy, today, onWeekChange]);
@@ -207,6 +266,12 @@ export function DashboardView({
         busy={busy}
         appearance={appearance}
         notifications={data.kind === "demo" ? data.notifications : { ...notifications, mode: notifications.available ? "desktop" : "web" }}
+        campaigns={connected === true ? {
+          onSessionExpired: pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired,
+          loader: demoCampaignLoader,
+          today: navigationDate,
+          accountKey,
+        } : null}
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}
         showMeals={connected === true}
@@ -290,6 +355,7 @@ export function DashboardView({
                   planBusy={!workPlans.ready || workPlans.saving}
                   onOpenRoom={() => setDialog({ kind: "room" })}
                   onEditPlan={date => setDialog({ kind: "plan", initialDate: date })}
+                  onMomentDiscovered={handleMomentsDiscovered}
                   onToggleLeave={workPlans.ready && source.from === week ? (async (date, leave) => {
                     const dayIndex = weekday(date);
                     const next = leave
@@ -443,7 +509,15 @@ export function DashboardView({
         {connected && dialog?.kind === "room" && (
           <PofiRoom
             today={today}
+            rhythmToday={navigationDate}
             notes={source?.pofiNotes}
+            moments={moments}
+            scope={momentScope}
+            accountKey={accountKey}
+            weeklyTargetSeconds={resolveWeekMomentsTarget}
+            onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired}
+            rhythmLoader={demoRhythmLoader}
+            onMomentsDiscovered={handleMomentsDiscovered}
             onClose={() => setDialog(null)}
           />
         )}

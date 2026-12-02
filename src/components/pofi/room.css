@@ -385,6 +385,369 @@
 .pofi-room-work dd {
   font-weight: 500;
 }
+.pofi-moments-view,
+.pofi-rhythm-view,
+.pofi-rhythm-skeleton,
+.pofi-rhythm-error {
+  display: grid;
+  gap: 16px;
+  max-width: 840px;
+  margin: 0 auto;
+}
+.pofi-moments-empty,
+.pofi-rhythm-insufficient {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+.pofi-moments-empty-copy,
+.pofi-rhythm-insufficient-copy {
+  display: grid;
+  gap: 4px;
+}
+.pofi-moments-empty-copy h3,
+.pofi-rhythm-insufficient-copy h3 {
+  margin: 0;
+  font-size: var(--section-title-size);
+  font-weight: 600;
+}
+.pofi-moments-empty-copy p,
+.pofi-rhythm-insufficient-copy p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pofi-moments-empty-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.pofi-moments-empty-actions small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pofi-moments-scan,
+.pofi-rhythm-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-compact);
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pofi-moments-scan .ui-icon,
+.pofi-rhythm-retry .ui-icon,
+.pofi-rhythm-refresh .ui-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-text);
+}
+.pofi-moments-grid {
+  display: grid;
+  gap: 12px;
+}
+.pofi-moment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pofi-moment-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pofi-moment-top h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pofi-moment-detail {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pofi-moment-note {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pofi-moment-meta {
+  margin: auto 0 0;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pofi-moments-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pofi-moments-scan-link,
+.pofi-rhythm-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-compact);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pofi-moments-scan-link:hover:not(:disabled),
+.pofi-rhythm-refresh:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.pofi-moments-scan-link:focus-visible,
+.pofi-rhythm-refresh:focus-visible,
+.pofi-moments-scan:focus-visible,
+.pofi-rhythm-retry:focus-visible {
+  background: var(--accent-soft);
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.pofi-rhythm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.pofi-rhythm-range {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-range small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pofi-rhythm-pofi {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.pofi-rhythm-pofi > .pofi-idle {
+  flex: 0 0 auto;
+}
+.pofi-rhythm-pofi p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 65ch;
+}
+.pofi-rhythm-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pofi-rhythm-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pofi-rhythm-metric-label {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pofi-rhythm-metric-value {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-metric-sub {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-weekdays {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pofi-rhythm-weekdays-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.pofi-rhythm-weekdays-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pofi-rhythm-weekdays-header span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pofi-rhythm-weekday-list {
+  display: grid;
+  gap: 10px;
+}
+.pofi-rhythm-weekday-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-weekday-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+.pofi-rhythm-weekday-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.pofi-rhythm-weekday-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-visual);
+}
+.pofi-rhythm-weekday-row[data-longest="true"] .pofi-rhythm-weekday-fill {
+  background: var(--duration-recorded);
+}
+.pofi-rhythm-weekday-duration {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pofi-rhythm-weekday-clock {
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.pofi-rhythm-weekday-tag,
+.pofi-rhythm-weekday-tag-spacer {
+  min-width: 96px;
+  text-align: center;
+}
+.pofi-rhythm-weekday-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pofi-rhythm-weekday-tag.is-subtle {
+  background: var(--surface-subtle);
+  color: var(--secondary);
+}
+.pofi-rhythm-privacy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pofi-rhythm-skeleton-bar,
+.pofi-rhythm-skeleton-line,
+.pofi-rhythm-weekday-skeleton {
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+.pofi-rhythm-skeleton-lead {
+  height: 84px;
+}
+.pofi-rhythm-skeleton-line {
+  display: block;
+  height: 12px;
+}
+.pofi-rhythm-skeleton-line.is-short {
+  width: 55%;
+}
+.pofi-rhythm-skeleton-line.is-value {
+  width: 72%;
+  height: 24px;
+}
+.pofi-rhythm-skeleton-line.is-sub {
+  width: 80%;
+}
+.pofi-rhythm-weekday-skeleton {
+  height: 20px;
+}
+@media (max-width: 540px) {
+  .pofi-rhythm-pofi {
+    flex-direction: column;
+    text-align: center;
+  }
+  .pofi-rhythm-weekday-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .pofi-rhythm-weekday-clock {
+    grid-column: 2;
+    font-size: 12px;
+  }
+  .pofi-rhythm-weekday-tag {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .pofi-rhythm-weekday-tag-spacer {
+    display: none;
+  }
+}
 @media (min-width: 500px) {
   .pofi-room-sections {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -403,6 +766,11 @@
     grid-column: 1 / -1;
   }
 }
+@media (min-width: 600px) {
+  .pofi-moments-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (min-width: 700px) {
   .pofi-room-modal {
     width: min(1000px, calc(100% - 48px));
@@ -413,6 +781,11 @@
   }
   .pofi-room-modal .app-modal-body {
     padding: 16px 24px 24px;
+  }
+}
+@media (min-width: 820px) {
+  .pofi-rhythm-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (min-width: 900px) {
