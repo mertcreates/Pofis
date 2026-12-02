@@ -25,6 +25,7 @@ test("yalnız geçerli ve herkese açık HTTPS bağlantılarına izin verir", ()
   expect(extractSafeHttpsUrl("https://sub.test/")).toBeNull();
   expect(extractSafeHttpsUrl("https://.example.com/")).toBeNull();
   expect(extractSafeHttpsUrl("https://kurumsal.trt.net.tr/birimler/insankaynaklari/Documents/ek.pdf")).toBeNull();
+  expect(extractSafeHttpsUrl("https://kurumsal2022.trt.net.tr/birimler/insankaynaklari/Documents/ek.pdf")).toBeNull();
 });
 
 test("aktif ve geçerli kampanyaları ayrıştırır; sahte kod URL'lerini eler ve öne çıkanları başa alır", () => {
@@ -185,4 +186,367 @@ test("aktif ve geçerli kampanyaları ayrıştırır; sahte kod URL'lerini eler 
   const uskudar = items[3];
   expect(uskudar.rateInFile).toBe(true);
   expect(uskudar.rateSummary).toBeNull();
+});
+
+test("canlı veri uç durumlarını doğru ayrıştırır: oran, kod, telefon/e-posta, kanal, tekrar temizliği ve özet", () => {
+  const payload = [
+    {
+      id: "live-tabii",
+      title: "tabii'den Bize Özel İndirim",
+      rewrite: "tabii",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>Ayda 99 TL yerine 50 TL (1 yıl boyunca)</p>
+        <p>Anlaşma Detayları:</p>
+        <p>Üyelik adımlarını ekte görüntüleyebilirsiniz.</p>
+        <p>Kod kullanımı için videoyu <a href="https://trt.sh/tabii-premium-kod">tıklayınız.</a></p>
+        <p>İndirim Kodu:</p>
+        <p>size özel indirim koduna linkten ulaşabilirsiniz.</p>
+        <p>Kod dağıtım sitesinde problem olursa iciletisim@trt.net.tr adresine eposta iletebilirsiniz.</p>
+      `,
+      contact: "kurumsal.destek@tabii.com",
+      address: "iciletisim@trt.net.tr",
+      web_site: "https://tabiipremium.trt.net.tr/giris",
+      created_at: "2026-04-01T08:00:00.000Z",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "TRT Markaları" },
+      files: [{ id: "f-tabii", file_name: "tabii Adımlar.pdf", size: 1024 }],
+    },
+    {
+      id: "live-yolcu",
+      title: "Yolcu360'dan Bize Özel İndirim",
+      rewrite: "yolcu360",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>% 17,5 indirim (Yurt içi ve yurt dışı araç kiralama)</p>
+        <p>Promosyon Kodu: TRT360</p>
+        <p>Anlaşma Detayları:</p>
+        <p>Promosyon Kodu: TRT360 kodu ile https://yolcu360.com/adresinden de faydalanabilirsiniz.</p>
+        <p>Kampanya sunumu için <a href="https://kurumsal.trt.net.tr/birimler/insankaynaklari/Documents/sunum.pdf">tıklayınız.</a></p>
+      `,
+      contact: "0 850 360 5 360",
+      address: "https://yolcu360.com/kampanya/trt",
+      web_site: "https://yolcu360.com/kampanya/trt",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Araç Hizmetleri" },
+      files: [],
+    },
+    {
+      id: "live-big-thermal",
+      title: "Big Thermal Spa Hotel Resort'dan Bize Özel İndirim",
+      rewrite: "big-thermal",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>Tek kişilik oda : 4.500 TL</p>
+        <p>Çift kişilik oda : 6.500 TL</p>
+        <p>Anlaşma Detayları:</p>
+        <p>Yarım pansiyon hizmetinde geçerlidir.</p>
+        <p>TRT Kurum kimlik kartınızı ibraz etmeniz yeterlidir.</p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Konaklama" },
+      files: [],
+    },
+    {
+      id: "live-maya",
+      title: "Maya Okulları'ndan Bize Özel İndirim",
+      rewrite: "maya",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>Eğitimlerde %20 indirim</p>
+        <p>Yaz Okulu %10 indirim uygulanacaktır. (Kod: trt10)</p>
+        <p>Anlaşma Detayları:</p>
+        <p>https://yazokulu.maya.k12.tr/ üzerinden kayıt yapılabilir.</p>
+      `,
+      web_site: "https://yazokulu.maya.k12.tr/",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: "Ankara",
+      category: { title: "Eğitim" },
+      files: [],
+    },
+    {
+      id: "live-vizyon",
+      title: "Vizyon Sigorta'dan Bize Özel İndirim",
+      rewrite: "vizyon",
+      description: `
+        <p>Sağlık Sigortası İndirim Oranları:</p>
+        <p>Allianz Sigorta: %20 indirim</p>
+        <p>Mapfre TSS: %10 indirim</p>
+        <p>Ray Kasko: %18 indirim</p>
+        <p>İletişim:</p>
+        <p>Telefon ve WhatsApp Hattı: 0530 740 16 45</p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Sigorta" },
+      files: [],
+    },
+    {
+      id: "live-acibadem",
+      title: "Acıbadem Sağlık Grubu'ndan Bize Özel İndirim",
+      rewrite: "acibadem",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>Acıbadem Fiyat Listesi ektedir.</p>
+        <p>Anlaşma Detayları:</p>
+        <p>İndirimden faydalanabilmeniz için TRT Kurum kimlik kartınızı ibraz etmeniz yeterlidir.</p>
+      `,
+      contact: "Ekin Erol: ekin.erol@acibadem.com  Emine Toklu: emine.toklu@acibadem.com (Ankara)",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Sağlık" },
+      files: [{ id: "f-aci", file_name: "ACIBADEM.pdf", size: 2048 }],
+    },
+    {
+      id: "live-alty",
+      title: "Altınyıldız Classics'den Bize Özel İndirim",
+      rewrite: "altinyildiz",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>%15 indirim</p>
+        <p>Anlaşma Detayları:</p>
+        <p>İndirimden faydalanabilmeniz için TRT Kurum kimlik kartınızı ibraz etmeniz yeterlidir.</p>
+        <p>İndirim, Altınyıldız Classics mağazalarında geçerlidir. Online mağazada indirim geçerli değildir.</p>
+      `,
+      web_site: "https://www.altinyildizclassics.com/magazalar-s",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Giyim" },
+      files: [],
+    },
+    {
+      id: "live-thy",
+      title: "Turkish Airlines Official Store'dan Bize Özel İndirim",
+      rewrite: "thy-store",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>İnternet mağazacılık için İndirim Kodu: TKTRT20</p>
+        <p>Anlaşma Detayları:</p>
+        <p>İndirim, https://store.turkishairlines.com/ internet sitesinde geçerlidir.</p>
+      `,
+      web_site: "https://store.turkishairlines.com/",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Market" },
+      files: [],
+    },
+    {
+      id: "live-inter-camlica",
+      title: "Çamlıca Kulesi'nden Bize Özel İndirim",
+      rewrite: "camlica",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>%35 indirim</p>
+        <p>Anlaşma Detayları:</p>
+        <p>Seyir Terası biletlerinde geçerlidir.</p>
+        <p>İletişim:</p>
+        <p>444 61 85</p>
+        <p>Güzelyalı Mah. Erdil Sok. No:34 Pendik / İstanbul</p>
+      `,
+      contact: "kuleas@hs01.kep.tr  Merve ALKAN: 0 (530) 171 26 49",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: "İstanbul",
+      category: { title: "Yeme & İçme" },
+      files: [],
+    },
+    {
+      id: "live-akademi",
+      title: "TRT Akademi'den Bize Özel İndirim",
+      rewrite: "trt-akademi",
+      description: `
+        <p>Eğitim sektöründe hizmet veren TRT Akademi. İndirim Oranı:</p>
+        <p>%50 indirim</p>
+        <p>Anlaşma Detayları:</p>
+        <p>İndirimden yararlanabilmek için trt.net.tr uzantılı e-posta adresiyle üye olunması gerekmektedir.</p>
+        <p><a href="https://www.dermokilshop.com/"></a><a href="https://www.trtakademi.com/tr">trtakademi.com</a></p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "TRT Markaları" },
+      files: [],
+    },
+    {
+      id: "edge-headingless-table",
+      title: "Başlıksız Poliklinik'ten Bize Özel İndirim",
+      rewrite: "basliksiz-poliklinik",
+      description: `
+        <p>Sağlık sektöründe hizmet veren Başlıksız Poliklinik, TRT çalışanlarına özel fırsatlar sunmaktadır.</p>
+        <table><tr><td>Muayene</td><td>%25</td></tr></table>
+        <p>TRT Kurum kimlik kartınızı ibraz etmeniz yeterlidir.</p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Sağlık" },
+      files: [],
+    },
+    {
+      id: "edge-threshold-and-address",
+      title: "Radisson Blu Hotel'den Bize Özel İndirim",
+      rewrite: "radisson-blu",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>İndirim, 2.000 TL ve üzeri alışverişlerde ekteki tarifeye göre geçerlidir.</p>
+        <p>İletişim:</p>
+        <p>Istiklal Cad. No:20 Ulus Ankara 0312 310 48 48</p>
+        <p>Çankaya Mah. Atatürk Blv. No:5 Çankaya/Ankara</p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: "Ankara",
+      category: { title: "Konaklama" },
+      files: [],
+    },
+    {
+      id: "edge-kafes-online",
+      title: "PetSepeti'nden Bize Özel İndirim",
+      rewrite: "petsepeti",
+      description: `
+        <p>İndirim Oranı:</p>
+        <p>%15 indirim</p>
+        <p>Anlaşma Detayları:</p>
+        <p>Kedi kafes ürünlerinde ve müşteri servisi destekli online mağazada geçerlidir.</p>
+      `,
+      web_site: "https://www.petsepeti.example.com/",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Evcil Hayvan" },
+      files: [],
+    },
+    {
+      id: "edge-empty-banner",
+      title: "Bize Özel Manşet Görseli",
+      rewrite: "manset-gorseli",
+      description: "",
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2099-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: null,
+      category: { title: "Diğer" },
+      files: [],
+    },
+  ];
+
+  const items = parseCampaignsPayload(payload, "2026-12-01");
+  const byId = new Map(items.map((item) => [item.id, item]));
+
+  const tabii = byId.get("live-tabii")!;
+  expect(tabii.rateSummary).toBe("50 TL/ay");
+  expect(tabii.createdAt).toBe("2026-04-01T08:00:00.000Z");
+  expect(tabii.address).toBeNull();
+  expect(tabii.emails.map((e) => e.value)).toEqual(["kurumsal.destek@tabii.com", "iciletisim@trt.net.tr"]);
+  expect(tabii.details.some((d) => d.includes("https://trt.sh/tabii-premium-kod"))).toBe(true);
+  expect(tabii.details.some((d) => d.includes("iciletisim@trt.net.tr"))).toBe(true);
+  expect(tabii.details.some((d) => d.includes("görüntüleyebilirsiniz"))).toBe(false);
+
+  const yolcu = byId.get("live-yolcu")!;
+  expect(yolcu.rateSummary).toBe("%17,5");
+  expect(yolcu.codes).toEqual([{ code: "TRT360", note: null }]);
+  expect(yolcu.phones).toEqual([{ label: null, value: "0 850 360 5 360" }]);
+  expect(yolcu.address).toBeNull();
+  expect(yolcu.details[0]).toContain("https://yolcu360.com/ adresinden");
+  expect(yolcu.details.some((d) => /tıklayınız/i.test(d))).toBe(false);
+
+  const thermal = byId.get("live-big-thermal")!;
+  expect(thermal.rateSummary).toBeNull();
+  expect(thermal.rateInFile).toBe(false);
+  expect(thermal.cardSummary).toBe("Tek kişilik oda : 4.500 TL, Çift kişilik oda : 6.500 TL");
+
+  const maya = byId.get("live-maya")!;
+  expect(maya.codes).toEqual([{ code: "trt10", note: "Yaz Okulu %10 indirim uygulanacaktır." }]);
+  expect(maya.channel).toBe("Online ve şubeler");
+
+  const vizyon = byId.get("live-vizyon")!;
+  expect(vizyon.rateSummary).toBe("%10–%20");
+  expect(vizyon.details).toEqual([]);
+  expect(vizyon.requirement).toBeNull();
+  expect(vizyon.channel).toBeNull();
+  expect(vizyon.phones).toEqual([{ label: "WhatsApp Hattı", value: "0530 740 16 45" }]);
+
+  const acibadem = byId.get("live-acibadem")!;
+  expect(acibadem.emails).toEqual([
+    { label: "Ekin Erol", value: "ekin.erol@acibadem.com" },
+    { label: "Emine Toklu (Ankara)", value: "emine.toklu@acibadem.com" },
+  ]);
+
+  const alty = byId.get("live-alty")!;
+  expect(alty.channel).toBe("Türkiye geneli");
+  expect(alty.cardSummary).toBe("İndirim, Altınyıldız Classics mağazalarında geçerlidir. Online mağazada indirim geçerli değildir.");
+
+  const thy = byId.get("live-thy")!;
+  expect(thy.rateInFile).toBe(false);
+  expect(thy.channel).toBe("Online");
+  expect(thy.codes).toEqual([{ code: "TKTRT20", note: "İnternet mağazacılık için" }]);
+
+  const camlica = byId.get("live-inter-camlica")!;
+  expect(camlica.cardSummary).toBe("Seyir Terası biletlerinde geçerlidir.");
+  expect(camlica.emails).toEqual([{ label: null, value: "kuleas@hs01.kep.tr" }]);
+  expect(camlica.phones).toEqual([
+    { label: "Merve ALKAN", value: "0 (530) 171 26 49" },
+    { label: null, value: "444 61 85" },
+  ]);
+  expect(camlica.address).toBe("Güzelyalı Mah. Erdil Sok. No:34 Pendik / İstanbul");
+
+  const akademi = byId.get("live-akademi")!;
+  expect(akademi.rateSummary).toBe("%50");
+  expect(akademi.requirement).toBe("Kurumsal e-posta ile üyelik");
+  expect(akademi.website).toBe("https://www.trtakademi.com/tr");
+
+  const headingless = byId.get("edge-headingless-table")!;
+  expect(headingless.rateSummary).toBe("%25");
+  expect(headingless.offers).toEqual([{ rate: "%25", text: "Muayene %25" }]);
+  expect(headingless.details).toEqual(["TRT Kurum kimlik kartınızı ibraz etmeniz yeterlidir."]);
+
+  const radisson = byId.get("edge-threshold-and-address")!;
+  expect(radisson.rateSummary).toBeNull();
+  expect(radisson.phones).toEqual([{ label: null, value: "0312 310 48 48" }]);
+  expect(radisson.address).toBe(
+    "Istiklal Cad. No:20 Ulus Ankara\nÇankaya Mah. Atatürk Blv. No:5 Çankaya/Ankara",
+  );
+
+  const kafes = byId.get("edge-kafes-online")!;
+  expect(kafes.channel).toBe("Online");
+
+  expect(byId.has("edge-empty-banner")).toBe(false);
 });

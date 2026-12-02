@@ -5,11 +5,41 @@ import Icon from "./ui-icon.js";
 import { ui } from "@/lib/ui-text.js";
 
 /**
+ * Yalnızca gerçekten kapanmış ve unmount edilmeyen dialog close olaylarını ilet.
+ * React Strict Mode yeniden kurulumunda ilk temizliğin kuyrukladığı gecikmeli close
+ * olayını yok sayar.
+ *
+ * @param {{ open: boolean, unmounting: boolean }} state
+ * @returns {boolean}
+ */
+export function shouldForwardDialogClose({ open, unmounting }) {
+  return !open && !unmounting;
+}
+
+/**
+ * İşaretçi konumunun dialog içerik kutusu dışında kalıp kalmadığını döndür.
+ *
+ * @param {{ left: number, right: number, top: number, bottom: number }} rect
+ * @param {number} clientX
+ * @param {number} clientY
+ * @returns {boolean}
+ */
+export function isOutsideDialogRect(rect, clientX, clientY) {
+  return (
+    clientX < rect.left ||
+    clientX > rect.right ||
+    clientY < rect.top ||
+    clientY > rect.bottom
+  );
+}
+
+/**
  * @param {{
  *   title: string,
  *   description?: import('react').ReactNode,
  *   className?: string,
  *   initialFocus?: 'close' | 'title',
+ *   dismissOnBackdrop?: boolean,
  *   onClose: () => void,
  *   onBack?: () => void,
  *   backLabel?: string,
@@ -26,6 +56,7 @@ export default function Modal({
   backLabel,
   className = "",
   initialFocus = "close",
+  dismissOnBackdrop = true,
   children,
 }) {
   const dialogRef = useRef(null);
@@ -35,12 +66,15 @@ export default function Modal({
   const previousTitle = useRef(title);
   const gesture = useRef(null);
   const dragMoved = useRef(false);
+  const backdropPointerDown = useRef(false);
+  const unmounting = useRef(false);
   const [dragOffset, setDragOffset] = useState(0);
   const titleId = useId();
   const descriptionId = useId();
   const hasPlainDescription = typeof description === "string" || typeof description === "number";
 
   useEffect(() => {
+    unmounting.current = false;
     const dialog = dialogRef.current;
     previousTitle.current = title;
     const opener = document.activeElement;
@@ -54,10 +88,11 @@ export default function Modal({
     if (window.innerWidth > root.clientWidth)
       root.style.scrollbarGutter = "stable";
     root.style.overflow = "hidden";
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     (initialFocus === "title" ? titleRef : closeRef).current.focus({ preventScroll: true });
     return () => {
-      dialog.close();
+      unmounting.current = true;
+      if (dialog.open) dialog.close();
       Object.assign(root.style, previous);
       window.scrollTo(scrollX, scrollY);
       if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -75,6 +110,7 @@ export default function Modal({
     <dialog
       ref={dialogRef}
       className={`app-modal ${className}`}
+      closedby={dismissOnBackdrop ? "any" : "closerequest"}
       data-dragging={dragOffset > 0}
       style={
         dragOffset > 0
@@ -83,6 +119,40 @@ export default function Modal({
       }
       aria-labelledby={titleId}
       aria-describedby={description && hasPlainDescription ? descriptionId : undefined}
+      onPointerDown={(event) => {
+        if ("closedBy" in HTMLDialogElement.prototype) return;
+        if (!dismissOnBackdrop || event.target !== dialogRef.current) {
+          backdropPointerDown.current = false;
+          return;
+        }
+        backdropPointerDown.current = isOutsideDialogRect(
+          event.currentTarget.getBoundingClientRect(),
+          event.clientX,
+          event.clientY,
+        );
+      }}
+      onClick={(event) => {
+        if ("closedBy" in HTMLDialogElement.prototype) return;
+        const shouldClose =
+          backdropPointerDown.current &&
+          dismissOnBackdrop &&
+          event.target === dialogRef.current &&
+          isOutsideDialogRect(
+            event.currentTarget.getBoundingClientRect(),
+            event.clientX,
+            event.clientY,
+          );
+        backdropPointerDown.current = false;
+        if (shouldClose) onClose();
+      }}
+      onClose={(event) => {
+        if (shouldForwardDialogClose({
+          open: event.currentTarget.open,
+          unmounting: unmounting.current,
+        })) {
+          onClose();
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
         const controls = [
@@ -116,7 +186,8 @@ export default function Modal({
       <button
         type="button"
         className="app-modal-handle"
-        aria-label={ui.close}
+        tabIndex={-1}
+        aria-hidden="true"
         onClick={(event) => {
           if (event.detail === 0 || !dragMoved.current) onClose();
           dragMoved.current = false;

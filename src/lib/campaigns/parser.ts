@@ -3,19 +3,29 @@ import { isDateKey } from "@/domain/rules/calendar";
 import { ui } from "../ui-text.js";
 import type {
   CampaignCode,
+  CampaignEmail,
   CampaignFile,
   CampaignItem,
   CampaignOffer,
   CampaignPhone,
 } from "./types";
-import { buildCampaignPortalUrl, extractSafeHttpsUrl } from "./urls";
+import { buildCampaignPortalUrl, extractSafeHttpsUrl, formatDisplayUrl } from "./urls";
 
 export { extractSafeHttpsUrl };
 
+const MAX_RAW_CAMPAIGN_ENTRIES = 5000;
 const MAX_CAMPAIGN_ITEMS = 1000;
 const MAX_DESCRIPTION_CHARS = 200_000;
 const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
 const NBSP_RE = /\u00A0/g;
+const INLINE_SECTION_SPLIT_RE =
+  /\s+(?=(?:[İIıi]ndirim\s+Oran(?:ı|ları)|(?:Anlaşma|Kampanya|Fırsat)\s+(?:Detay(?:ı|ları)|Koşul(?:u|ları))|(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya|[Pp]romosyon)\s+[Kk]odu|[İIıi]letişim)\s*:\s*$)/iu;
+const EMAIL_TOKEN_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
+const HAS_EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
+const CONTACT_LABEL_PREFIX_RE =
+  /^(?:telefon|tel|[İIıi]letişim|rezervasyon|e[\s-]*posta|eposta|mail|bilgi)(?:\s+ve)?\s*[:：]?\s*/iu;
+const PHONE_NUMBER_RE =
+  /(?:\+?90\s*)?(?:\b0\s*(?:\([2358]\d{2}\)|[2358]\d{2})[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}|\b0\s*850[\s.-]*\d{3}[\s.-]*\d[\s.-]*\d{3}|\b444(?:[\s.-]*\d){4}\b)/g;
 
 export function cleanText(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -63,6 +73,15 @@ function toDatePrefix(raw: unknown): string | null {
   return isDateKey(match[1]) ? match[1] : null;
 }
 
+function toIsoTimestamp(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isFinite(parsed)) return null;
+  return new Date(parsed).toISOString();
+}
+
 function extractLinesFromHtml(html: string): { lines: string[]; links: string[] } {
   const boundedHtml = html.length > MAX_DESCRIPTION_CHARS ? html.slice(0, MAX_DESCRIPTION_CHARS) : html;
   const $ = load(boundedHtml || "");
@@ -71,23 +90,42 @@ function extractLinesFromHtml(html: string): { lines: string[]; links: string[] 
   const links: string[] = [];
   const seenLinks = new Set<string>();
   $("a[href]").each((_, element) => {
+    const visibleText = cleanText($(element).text());
+    if (!visibleText) return;
     const safeUrl = extractSafeHttpsUrl($(element).attr("href"));
-    if (safeUrl && !seenLinks.has(safeUrl)) {
+    if (!safeUrl) return;
+    if (!seenLinks.has(safeUrl)) {
       seenLinks.add(safeUrl);
       links.push(safeUrl);
+    }
+    if (/^(?:tıklayınız\.?|linkten|buraya\s+tıklayınız\.?)$/iu.test(visibleText)) {
+      $(element).text(` ${safeUrl} `);
     }
   });
 
   $("br").replaceWith("\n");
+  $("td, th").each((_, element) => {
+    $(element).append(" ");
+  });
   $("p, div, li, h1, h2, h3, h4, h5, h6, tr").each((_, element) => {
     $(element).append("\n");
   });
 
-  const lines = $.root()
+  const rawLines = $.root()
     .text()
     .split("\n")
-    .map(cleanText)
+    .map((raw) =>
+      cleanText(raw).replace(/(https?:\/\/[^\s/]+)\/(adres(?:inde|inden|ine))\b/gi, "$1/ $2"),
+    )
     .filter((line) => line && !/^TRT\s+[İI]nsan\s+Kaynakları\s+Dairesi\s+Başkanlığı/iu.test(line));
+
+  const lines: string[] = [];
+  for (const line of rawLines) {
+    for (const part of line.split(INLINE_SECTION_SPLIT_RE)) {
+      const cleanedPart = cleanText(part);
+      if (cleanedPart) lines.push(cleanedPart);
+    }
+  }
 
   if (lines[0] && /^Detaylar:?$/iu.test(lines[0])) lines.shift();
   return { lines, links };
@@ -95,16 +133,25 @@ function extractLinesFromHtml(html: string): { lines: string[]; links: string[] 
 
 type SectionKind = "intro" | "offers" | "details" | "contact" | "code";
 
+function isGenericIntroSentence(line: string): boolean {
+  const lower = cleanText(line).toLocaleLowerCase("tr-TR").replace(/\.+$/, "").trim();
+  return lower.endsWith("özel fırsatlar sunmaktadır");
+}
+
 function classifySectionHeading(line: string): SectionKind | null {
   if (/\d|%/.test(line)) return null;
   if (line.includes(":") && !line.endsWith(":")) return null;
   const trimmed = line.replace(/:+$/, "").trim();
   if (trimmed.length > 48) return null;
   const lower = trimmed.toLocaleLowerCase("tr-TR");
-  if (/^(?:.*?\s+)?indirim\s+oran(?:ı|ları)$/.test(lower)) return "offers";
-  if (/^anlaşma\s+detay(?:ı|ları)$/.test(lower)) return "details";
-  if (/^indirim\s+kodu$/.test(lower)) return "code";
-  if (/^(?:(?:iletişim|adres)(?:\s+ve\s+(?:iletişim|adres))?(?:\s+bilgileri|\s+detayları)?|şube\s+bilgileri)$/.test(lower)) {
+  if (/^(?:.*?\s+)?(?:indirim\s+oran(?:ı|ları)|avantaj(?:ı|ları)|fırsat(?:ı|ları))$/.test(lower)) {
+    return "offers";
+  }
+  if (/^(?:anlaşma|kampanya|fırsat|katılım|kullanım)\s+(?:detay(?:ı|ları)|koşul(?:u|ları)|şart(?:ı|ları))$/.test(lower)) {
+    return "details";
+  }
+  if (/^(?:indirim|kupon|kampanya|promosyon)\s+kodu$/.test(lower)) return "code";
+  if (/^(?:(?:iletişim|adres)(?:\s+ve\s+(?:iletişim|adres))?(?:\s+bilgileri|\s+detayları)?|şube\s+bilgileri|geçerli\s+şubeler)$/.test(lower)) {
     return "contact";
   }
   return null;
@@ -124,10 +171,16 @@ function extractCodes(
 ): CampaignCode[] {
   const codes: CampaignCode[] = [];
   const seen = new Set<string>();
-  const codePattern = /(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya)\s*[Kk]odu\s*[:：]\s*([^\n.,;)]+)/g;
+  const codePatterns = [
+    /(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya|[Pp]romosyon)\s*[Kk]odu\s*[:：]\s*([^\n.,;)]+)/gu,
+    /(?:^|[\s(])[Kk]od\s*[:：]\s*([^\n.,;)]+)/gu,
+  ];
 
   const pushCode = (rawToken: string, note: string | null) => {
-    const trimmedRaw = cleanText(rawToken);
+    const trimmedRaw = cleanText(rawToken).replace(
+      /\s+(?:kodu|kodunu|kodlarıyla|ile|olarak|girilerek|kullanarak|kullanılarak|yazılarak)\b.*$/iu,
+      "",
+    );
     if (!trimmedRaw || /https?:\/\/|^www\./i.test(trimmedRaw)) return;
     for (const part of trimmedRaw.split(/\s*[&/]\s*/)) {
       const candidate = cleanText(part).replace(/^["'“”]+|["'“”]+$/g, "");
@@ -140,53 +193,121 @@ function extractCodes(
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    let match: RegExpExecArray | null;
-    codePattern.lastIndex = 0;
-    while ((match = codePattern.exec(line)) !== null) {
-      const before = cleanText(line.slice(0, match.index).replace(/\($/, ""));
-      const previous = i > 0 ? lines[i - 1] : "";
-      const note = before
-        ? before
-        : (previous && !classifySectionHeading(previous) && previous.length <= 50 && /%|indirim/i.test(previous)
-          ? previous
-          : null);
-      pushCode(match[1], note);
+    for (const codePattern of codePatterns) {
+      let match: RegExpExecArray | null;
+      codePattern.lastIndex = 0;
+      while ((match = codePattern.exec(line)) !== null) {
+        const before = cleanText(line.slice(0, match.index).replace(/[(\s]+$/, ""));
+        const previous = i > 0 ? lines[i - 1] : "";
+        const note = before
+          ? before
+          : (previous && !classifySectionHeading(previous) && previous.length <= 50 && /%|indirim/i.test(previous)
+            ? previous
+            : null);
+        pushCode(match[1], note);
+      }
     }
   }
 
   for (const line of codeSectionLines) {
-    if (!codePattern.test(line) && isValidCodeToken(line)) {
+    if (!codePatterns.some((pattern) => {
+      pattern.lastIndex = 0;
+      return pattern.test(line);
+    }) && isValidCodeToken(line)) {
       pushCode(line, null);
     }
-    codePattern.lastIndex = 0;
   }
 
   return codes;
 }
 
-function extractFirstRateToken(line: string): { rate: string | null; text: string } {
+function formatPercent(value: number): string {
+  return `%${String(value).replace(".", ",")}`;
+}
+
+function normalizePercentNumber(raw: string): number {
+  return Number(raw.replace(",", "."));
+}
+
+function extractReplacementPrice(line: string): { rate: string; text: string } | null {
+  const match = line.match(
+    /((?:ayda|aylık)\s+)?\d[\d.]*(?:,\d+)?\s*TL\s+yerine\s+(\d[\d.]*(?:,\d+)?)\s*TL/iu,
+  );
+  if (!match) return null;
+  const suffix = match[1] ? "/ay" : "";
+  return { rate: `${match[2]} TL${suffix}`, text: line };
+}
+
+function extractDiscountTlRate(line: string): string | null {
+  const lower = line.toLocaleLowerCase("tr-TR");
+  const suffixMatch = lower.match(/(\d[\d.]*(?:,\d+)?)\s*tl(?:'lik|\s+değerinde)?\s+indirim/);
+  if (suffixMatch) return `${suffixMatch[1]} TL`;
+  const prefixMatch = lower.match(
+    /indirim(?:\s+tutar[ıi])?\s*[:：]\s*(\d[\d.]*(?:,\d+)?)\s*tl(?!\s*ve\s+üzeri)/,
+  );
+  if (prefixMatch) return `${prefixMatch[1]} TL`;
+  return null;
+}
+
+function extractFirstRateToken(line: string): { rate: string | null; text: string; ratePromotable: boolean } {
   const percentMatch = line.match(/(?:%\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*%)/);
   if (percentMatch) {
-    const num = (percentMatch[1] || percentMatch[2]).replace(",", ".");
-    return { rate: `%${num}`, text: line };
+    const num = normalizePercentNumber(percentMatch[1] || percentMatch[2]);
+    return {
+      rate: Number.isFinite(num) ? formatPercent(num) : `%${percentMatch[1] || percentMatch[2]}`,
+      text: line,
+      ratePromotable: true,
+    };
   }
-  const tlMatch = line.match(/(\d[\d.]*)\s*TL(?:\s+indirim)?/i);
-  if (tlMatch) {
-    return { rate: `${tlMatch[1]} TL`, text: line };
+  const replacement = extractReplacementPrice(line);
+  if (replacement) {
+    return { rate: replacement.rate, text: line, ratePromotable: true };
+  }
+  const explicitDiscountTl = extractDiscountTlRate(line);
+  if (explicitDiscountTl) {
+    return { rate: explicitDiscountTl, text: line, ratePromotable: true };
+  }
+  const generalTlMatch = line.match(/(\d[\d.]*(?:,\d+)?)\s*TL\b/iu);
+  if (generalTlMatch) {
+    return { rate: `${generalTlMatch[1]} TL`, text: line, ratePromotable: false };
   }
   if (/ücretsiz/i.test(line.toLocaleLowerCase("tr-TR"))) {
-    return { rate: "Ücretsiz", text: line };
+    return { rate: "Ücretsiz", text: line, ratePromotable: true };
   }
-  return { rate: null, text: line };
+  return { rate: null, text: line, ratePromotable: false };
 }
 
 function isBoilerplateFileReference(line: string): boolean {
+  if (line.length > 260) return false;
   const lower = line.toLocaleLowerCase("tr-TR");
-  return /^(?:indirim\s+oranları|detaylar|mağaza\s+bilgileri)?.*?(?:ekte\s+yer\s+almakta|ektedir|tıklayınız)\.?$/i.test(lower);
+  return /\b(?:ekte(?:\s+yer\s+almakta(?:dır)?|\s+bulabilirsiniz|\s+görüntüleyebilirsiniz)?|ektedir|tıklayınız)\.?$/.test(
+    lower,
+  );
+}
+
+function isStandaloneFileBoilerplate(line: string): boolean {
+  if (line.length > 260) return false;
+  const lower = line.toLocaleLowerCase("tr-TR").replace(/\.+$/, "").trim();
+  if (lower.includes(".")) return false;
+  const endsWithAttachmentPhrase =
+    /(?:ekte|ektedir|ekte\s+yer\s+almakta(?:dır)?|ekte\s+görüntüleyebilirsiniz|ekte\s+bulabilirsiniz)$/.test(
+      lower,
+    );
+  if (!endsWithAttachmentPhrase) return false;
+  return /^(?:indirim\s+oranlar[ıi]|detaylar|mağaza\s+bilgileri|şube\s+bilgileri|adres\s+bilgileri|fiyat\s+listesi|ücret\s+tarifesi|üyelik\s+adımlar[ıi](?:n[ıi])?|yetkili\s+kişilerin\s+iletişim\s+bilgileri|randevu\b)/.test(
+    lower,
+  );
 }
 
 function isPureCodeLine(line: string): boolean {
-  return /^(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya)\s*[Kk]odu\s*[:：]/u.test(line);
+  if (/https?:\/\//i.test(line)) return false;
+  if (/^(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya|[Pp]romosyon)\s*[Kk]odu\s*[:：]/u.test(line)) {
+    return line.length <= 48;
+  }
+  return (
+    /(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya|[Pp]romosyon)\s*[Kk]odu\s*[:：]/u.test(line)
+    && !extractFirstRateToken(line).rate
+  );
 }
 
 function buildOffersAndSummary(
@@ -195,146 +316,358 @@ function buildOffersAndSummary(
   fileCount: number,
 ): { offers: CampaignOffer[]; rateSummary: string | null; rateInFile: boolean } {
   const cleanedOfferLines = offerLines.filter(
-    (line) => !isPureCodeLine(line) && !/tıklayınız/i.test(line.toLocaleLowerCase("tr-TR")),
+    (line) => !isPureCodeLine(line) && !/\btıklayınız\b/iu.test(line),
   );
 
-  let offers: CampaignOffer[] = cleanedOfferLines
+  let offerEntries = cleanedOfferLines
     .filter((line) => !isBoilerplateFileReference(line))
     .map((line) => extractFirstRateToken(line));
 
-  if (offers.length === 0) {
+  if (offerEntries.length === 0) {
     const detailRateCandidates = detailLines
+      .filter((line) => !isPureCodeLine(line))
       .map((line) => extractFirstRateToken(line))
       .filter((entry) => entry.rate !== null);
     if (detailRateCandidates.length > 0) {
-      offers = [detailRateCandidates[0]];
+      offerEntries = [detailRateCandidates[0]];
     }
   }
 
+  const offers: CampaignOffer[] = offerEntries.map(({ rate, text }) => ({ rate, text }));
   const percentValues: number[] = [];
   let hasExtraPercent = false;
-  const tlValues: string[] = [];
+  const promotableTlValues: string[] = [];
   let hasFree = false;
 
-  for (const offer of offers) {
-    const lower = offer.text.toLocaleLowerCase("tr-TR");
+  for (const entry of offerEntries) {
+    const lower = entry.text.toLocaleLowerCase("tr-TR");
     if (/\bek\s*%/.test(lower)) hasExtraPercent = true;
-    for (const m of offer.text.matchAll(/%\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*%/g)) {
-      const n = Number((m[1] || m[2]).replace(",", "."));
+    for (const m of entry.text.matchAll(/%\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*%/g)) {
+      const n = normalizePercentNumber(m[1] || m[2]);
       if (Number.isFinite(n) && !percentValues.includes(n)) percentValues.push(n);
     }
-    const tlMatch = offer.text.match(/(\d[\d.]*)\s*TL\s+indirim/i) || offer.text.match(/(\d[\d.]*)\s*TL/i);
-    if (tlMatch && !tlValues.includes(`${tlMatch[1]} TL`)) tlValues.push(`${tlMatch[1]} TL`);
-    if (offer.rate === "Ücretsiz") hasFree = true;
+    if (entry.ratePromotable && entry.rate && entry.rate.includes("TL")) {
+      if (!promotableTlValues.includes(entry.rate)) promotableTlValues.push(entry.rate);
+    }
+    if (entry.rate === "Ücretsiz") hasFree = true;
   }
 
   let rateSummary: string | null = null;
   if (percentValues.length === 1) {
-    rateSummary = `%${percentValues[0]}`;
-  } else if (percentValues.length >= 2) {
+    rateSummary = formatPercent(percentValues[0]);
+  } else if (percentValues.length === 2) {
     if (hasExtraPercent) {
-      rateSummary = `%${percentValues[0]} + %${percentValues[1]}`;
+      rateSummary = `${formatPercent(percentValues[0])} + ${formatPercent(percentValues[1])}`;
     } else {
       const sorted = [...percentValues].sort((a, b) => b - a);
-      rateSummary = `%${sorted[0]} / %${sorted[1]}`;
+      rateSummary = `${formatPercent(sorted[0])} / ${formatPercent(sorted[1])}`;
     }
-  } else if (tlValues.length > 0) {
-    rateSummary = tlValues[0];
+  } else if (percentValues.length >= 3) {
+    const min = Math.min(...percentValues);
+    const max = Math.max(...percentValues);
+    rateSummary = `${formatPercent(min)}–${formatPercent(max)}`;
+  } else if (promotableTlValues.length > 0) {
+    rateSummary = promotableTlValues[0];
   } else if (hasFree) {
     rateSummary = "Ücretsiz";
   }
 
   const mentionsFileInOffers = offerLines.some((line) => isBoilerplateFileReference(line));
-  const rateInFile = rateSummary === null && (mentionsFileInOffers || fileCount > 0);
+  const rateInFile = rateSummary === null && offers.length === 0 && (mentionsFileInOffers || fileCount > 0);
 
   return { offers, rateSummary, rateInFile };
 }
 
-function extractPhonesAndAddress(
+function cleanContactLabel(raw: string): string | null {
+  let stripped = cleanText(raw.replace(EMAIL_TOKEN_RE, " "));
+  for (let step = 0; step < 4; step++) {
+    const next = stripped.replace(CONTACT_LABEL_PREFIX_RE, "");
+    if (next === stripped) break;
+    stripped = next;
+  }
+  stripped = stripped
+    .replace(/^ve\s+/iu, "")
+    .replace(/\s+(?:telefon|tel|[İIıi]letişim|rezervasyon)$/iu, "")
+    .replace(/[:：\-\/|]+$/g, "")
+    .trim();
+  if (!stripped || stripped.length > 36) return null;
+  if (
+    /\b(?:için|durumunda|adresinden|üzerinden|iletebilirsiniz|oluşturabilirsiniz|yapmanız|gerekmektedir|faydalanabilirsiniz)\b/.test(
+      stripped.toLocaleLowerCase("tr-TR"),
+    )
+  ) {
+    return null;
+  }
+  return stripped;
+}
+
+function looksLikePhysicalAddress(line: string): boolean {
+  if (!line || line.length < 12 || extractSafeHttpsUrl(line) || HAS_EMAIL_RE.test(line)) {
+    return false;
+  }
+  const lower = line.toLocaleLowerCase("tr-TR");
+  return /\b(?:mah\.?|mahallesi|cad\.?|caddesi|sok\.?|sokak|blv\.?|bulvar[ıi]|no\s*:)/.test(lower)
+    || /\/\s*(?:istanbul|ankara|izmir|antalya|bursa)\b/.test(lower);
+}
+
+function extractContactInfo(
   rawContact: string,
   rawAddress: string,
   contactLines: readonly string[],
-): { phones: CampaignPhone[]; address: string | null } {
+  detailLines: readonly string[],
+): { phones: CampaignPhone[]; emails: CampaignEmail[]; address: string | null; contactWebsite: string | null } {
   const phones: CampaignPhone[] = [];
+  const emails: CampaignEmail[] = [];
   const seenDigits = new Set<string>();
+  const seenEmails = new Set<string>();
   const addressParts: string[] = [];
+  const seenAddresses = new Set<string>();
+  let contactWebsite: string | null = null;
 
-  const phoneRegex = /(?:\+?90\s*)?(?:\b0\s*[2358]\d{2}[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}|\b444[\s.-]*\d[\s.-]*\d{3})\b/g;
+  const pushAddress = (candidate: string) => {
+    const cleaned = cleanText(candidate);
+    if (!cleaned || addressParts.length >= 4) return;
+    const key = cleaned.toLocaleLowerCase("tr-TR");
+    if (seenAddresses.has(key)) return;
+    for (const existing of seenAddresses) {
+      if (existing.includes(key)) return;
+    }
+    seenAddresses.add(key);
+    addressParts.push(cleaned);
+  };
 
-  const inspectLine = (line: string, isAddressField = false) => {
-    if (!line || extractSafeHttpsUrl(line)) return;
-    const matches = [...line.matchAll(phoneRegex)];
+  const collectEmails = (line: string, allowLabel: boolean) => {
+    let cursor = 0;
+    for (const match of line.matchAll(EMAIL_TOKEN_RE)) {
+      const value = cleanText(match[0]);
+      const lower = value.toLocaleLowerCase("en-US");
+      const matchEnd = (match.index ?? 0) + match[0].length;
+      if (seenEmails.has(lower)) {
+        cursor = matchEnd;
+        continue;
+      }
+      seenEmails.add(lower);
+
+      let label: string | null = null;
+      if (allowLabel) {
+        const beforeRaw = line.slice(cursor, match.index).replace(PHONE_NUMBER_RE, " ");
+        label = cleanContactLabel(beforeRaw);
+        const afterParen = line.slice(matchEnd).match(/^\s*(\([^)]{2,24}\))/);
+        if (label && afterParen) {
+          label = `${label} ${cleanText(afterParen[1])}`;
+        }
+      }
+
+      emails.push({ label, value });
+      cursor = matchEnd;
+    }
+  };
+
+  const inspectContactLine = (line: string, source: "rawContact" | "rawAddress" | "contactSection") => {
+    if (!line) return;
+    const maybeUrl = extractSafeHttpsUrl(line);
+    if (maybeUrl) {
+      if (source === "contactSection" && !contactWebsite) {
+        const host = new URL(maybeUrl).hostname.toLowerCase();
+        if (!/^kurumsal\d*\.trt\.net\.tr$/i.test(host)) contactWebsite = maybeUrl;
+      }
+      return;
+    }
+
+    collectEmails(line, source !== "rawAddress");
+
+    PHONE_NUMBER_RE.lastIndex = 0;
+    const matches = [...line.matchAll(PHONE_NUMBER_RE)];
     if (matches.length > 0) {
+      const hasAdresPrefix = /^adres\s*[:：]/iu.test(line);
+      if (hasAdresPrefix) {
+        const withoutPhones = cleanText(line.replace(PHONE_NUMBER_RE, "").replace(/^adres\s*[:：]\s*/iu, ""));
+        if (withoutPhones.length > 8 && !HAS_EMAIL_RE.test(withoutPhones)) {
+          pushAddress(withoutPhones);
+        }
+      }
+
       let cursor = 0;
-      for (const match of matches) {
+      for (let i = 0; i < matches.length; i++) {
+        const match = matches[i]!;
         const value = cleanText(match[0]);
         const digits = value.replace(/\D/g, "");
+        const matchEnd = (match.index ?? 0) + match[0].length;
         if (digits.length < 7 || seenDigits.has(digits)) {
-          cursor = (match.index ?? 0) + match[0].length;
+          cursor = matchEnd;
           continue;
         }
         seenDigits.add(digits);
-        const beforeRaw = cleanText(line.slice(cursor, match.index));
-        const label = beforeRaw
-          .replace(/^(?:telefon|tel|iletişim)\s*[:：]?\s*/iu, "")
-          .replace(/[:：\-\/|]+$/, "")
-          .trim() || null;
-        phones.push({ label: label && label.length <= 40 ? label : null, value });
-        cursor = (match.index ?? 0) + match[0].length;
-      }
-      if (/^adres\s*[:：]/iu.test(line)) {
-        const withoutPhones = cleanText(line.replace(phoneRegex, "").replace(/^adres\s*[:：]\s*/iu, ""));
-        if (withoutPhones.length > 8) addressParts.push(withoutPhones);
+        const beforeSlice = cleanText(line.slice(cursor, match.index));
+        let label: string | null = null;
+        if (i === 0 && !hasAdresPrefix && looksLikePhysicalAddress(beforeSlice)) {
+          const strippedAddress = cleanText(
+            beforeSlice.replace(/^adres\s*[:：]\s*/iu, "").replace(EMAIL_TOKEN_RE, ""),
+          );
+          if (strippedAddress && !extractSafeHttpsUrl(strippedAddress)) {
+            pushAddress(strippedAddress);
+          }
+        } else {
+          label = cleanContactLabel(beforeSlice);
+        }
+        phones.push({ label, value });
+        cursor = matchEnd;
       }
       return;
     }
 
+    const strippedLine = cleanText(line.replace(/^adres\s*[:：]\s*/iu, ""));
+    if (!strippedLine) return;
+
+    const lineWithoutEmails = cleanText(strippedLine.replace(EMAIL_TOKEN_RE, ""));
     if (/^adres\s*[:：]/iu.test(line)) {
-      const stripped = cleanText(line.replace(/^adres\s*[:：]\s*/iu, ""));
-      if (stripped) addressParts.push(stripped);
+      if (lineWithoutEmails && !extractSafeHttpsUrl(lineWithoutEmails)) {
+        pushAddress(strippedLine);
+      }
       return;
     }
 
-    if (isAddressField && !isBoilerplateFileReference(line)) {
-      addressParts.push(line);
+    if (source === "rawAddress") {
+      if (!isBoilerplateFileReference(strippedLine) && lineWithoutEmails && !extractSafeHttpsUrl(lineWithoutEmails)) {
+        pushAddress(strippedLine);
+      }
+      return;
+    }
+
+    if (source === "contactSection" && looksLikePhysicalAddress(strippedLine)) {
+      pushAddress(strippedLine);
     }
   };
 
-  inspectLine(rawContact, false);
-  inspectLine(rawAddress, true);
-  for (const line of contactLines) inspectLine(line, false);
+  inspectContactLine(rawContact, "rawContact");
+  inspectContactLine(rawAddress, "rawAddress");
+  for (const line of contactLines) inspectContactLine(line, "contactSection");
+  for (const line of detailLines) collectEmails(line, false);
 
   return {
     phones,
-    address: addressParts[0] ?? null,
+    emails,
+    address: addressParts.length > 0 ? addressParts.join("\n") : null,
+    contactWebsite,
   };
 }
 
-function deriveQuickFacts(
-  allText: string,
-  codes: readonly CampaignCode[],
-  city: string | null,
-  website: string | null,
-): { eligibility: string; requirement: string; channel: string } {
-  const lower = allText.toLocaleLowerCase("tr-TR");
-  const eligibility = /1\.\s*derece\s+yakın/i.test(lower)
-    ? "TRT çalışanları ve 1. derece yakınları"
-    : "TRT çalışanları";
+function normalizeOfferSummaryLine(line: string, rateSummary: string | null): string | null {
+  const cleaned = cleanText(line);
+  if (!cleaned) return null;
+  const lower = cleaned.toLocaleLowerCase("tr-TR");
+  const normalizedRate = rateSummary?.replace(/\s+/g, "").toLocaleLowerCase("tr-TR") ?? "";
+  const compactLine = lower.replace(/\s+/g, "").replace(/[.:]/g, "");
+  if (
+    normalizedRate &&
+    (compactLine === `${normalizedRate}indirim`
+      || compactLine === `indirim${normalizedRate}`
+      || compactLine === `indirimoranı${normalizedRate}`
+      || compactLine === `indirimorani${normalizedRate}`)
+  ) {
+    return null;
+  }
+  if (/^(?:%?\s*\d+(?:[.,]\d+)?%?\s*indirim\.?|indirim\s*(?:oranı)?\s*[:：]?\s*%?\s*\d+(?:[.,]\d+)?%?\.?)$/iu.test(cleaned)) {
+    return null;
+  }
+  return cleaned.replace(/%\s+(\d)/g, "%$1");
+}
 
-  const hasIdCard = /kimlik\s*kart/i.test(lower);
-  const hasCorpMail = /kurumsal\s+e-?posta/i.test(lower);
-  let requirement = "TRT Kurum kimlik kartı";
-  if (hasIdCard && codes.length > 0) requirement = "Kurum kimliği · İndirim kodu";
-  else if (hasCorpMail && codes.length > 0) requirement = "Kurumsal e-posta · İndirim kodu";
+function isGenericIdCardReminder(line: string): boolean {
+  const lower = cleanText(line).toLocaleLowerCase("tr-TR");
+  return /^(?:indirimden\s+faydalanabilmeniz\s+için\s+)?trt\s+kurum\s+kimlik\s+kartınızı\s+ibraz\s+etmeniz\s+yeterlidir\.?$/.test(
+    lower,
+  );
+}
+
+function shortenSummaryUrls(line: string): string {
+  return cleanText(
+    line
+      .replace(/https?:\/\/[^\s)]+/gi, (rawUrl) => {
+        const trailing = rawUrl.match(/[.,;:!?]+$/)?.[0] ?? "";
+        const core = trailing ? rawUrl.slice(0, -trailing.length) : rawUrl;
+        return `${formatDisplayUrl(core)}${trailing}`;
+      })
+      .replace(/%\s+(\d)/g, "%$1"),
+  );
+}
+
+function deriveQuickFacts(options: {
+  allText: string;
+  bodyText: string;
+  category: string;
+  codes: readonly CampaignCode[];
+  city: string | null;
+  address: string | null;
+  website: string | null;
+}): { eligibility: string; requirement: string | null; channel: string | null } {
+  const lowerAll = options.allText.toLocaleLowerCase("tr-TR");
+  const lowerBody = options.bodyText.toLocaleLowerCase("tr-TR");
+
+  let eligibility = "TRT çalışanları";
+  if (/1\.\s*derece\s+yakın/.test(lowerAll)) {
+    eligibility = "TRT çalışanları ve 1. derece yakınları";
+  } else if (/\b(?:aile\w*|eş\s+ve\s+çocuk\w*|yakınlar\w*)\b/.test(lowerAll)) {
+    eligibility = "TRT çalışanları ve yakınları";
+  }
+
+  const hasIdCard = /kimlik\s*kart/.test(lowerBody);
+  const hasCorpMail =
+    /(?:kurumsal|kurum|resmi\s+domain)\s*(?:\([^)]+\)\s*)?(?:e-?posta|uzantılı\s+(?:e-?posta|mail))|trt\.net\.tr\s+uzantılı/iu.test(
+      lowerBody,
+    );
+  const hasMembershipSignup = /üyelik\s+(?:kaydı|adımlar|işlem|oluştur)|üye\s+olunması\s+gerekmektedir/iu.test(lowerBody);
+
+  let requirement: string | null = null;
+  if (hasIdCard && options.codes.length > 0) requirement = "Kurum kimliği · İndirim kodu";
+  else if (hasCorpMail && options.codes.length > 0) requirement = "Kurumsal e-posta · İndirim kodu";
+  else if (hasIdCard && hasCorpMail) requirement = "Kurum kimliği · Kurumsal e-posta";
+  else if (hasIdCard) requirement = "TRT Kurum kimlik kartı";
   else if (hasCorpMail) requirement = "Kurumsal e-posta ile üyelik";
-  else if (codes.length > 0) requirement = "İndirim kodu";
+  else if (options.codes.length > 0) requirement = "İndirim kodu";
+  else if (hasMembershipSignup) requirement = "Üyelik kaydı";
 
-  const hasWeb = Boolean(website) || /\b(?:online|internet\s+mağaza)\b/i.test(lower);
-  const hasStore = /\b(?:mağaza|şube|klinik|hastane|merkez|otel|restoran|kafe)\b/i.test(lower);
-  let channel = city ? `${city} şubeleri` : ui.campaigns.cityGeneral;
-  if (hasWeb && hasStore) channel = "Online ve mağazalar";
-  else if (hasWeb && !hasStore) channel = "Online";
-  else if (/tüm\s+şube/i.test(lower)) channel = "Tüm şubeler";
+  const lowerStoreText = `${options.category} ${options.allText}`
+    .toLocaleLowerCase("tr-TR")
+    .replace(/(?:online|internet)\s+mağaza\w*/g, " ")
+    .replace(/(?:müşteri|web|online|çağrı)\s+servis\w*/g, " ");
+  const hasStoreSignal =
+    Boolean(options.address)
+    || options.city !== null
+    || /(?:^|[\s.,;(\/'’"-])(?:mağaza|şube|klinik|poliklini|hastane|tıp\s+merkez|göz\s+merkez|sağlık\s+merkez|otel|hotel|resort|palace|restoran|steakhouse|kebap|pizza|kafe(?![sş])|coffee|okul|kolej|üniversite|eğitim\s+kurum|dil\s+kurs|veteriner|kuru\s+temizleme|servis|sports?\s*club|spor\s+salon|kasada|yüz\s+yüze)/.test(
+      lowerStoreText,
+    );
+
+  const onlineNegated = /\bonline\b[^\n.]*\bgeçerli\s+değil/.test(lowerBody);
+  const explicitOnlineOnly = /(?:yalnızca|sadece)\s+(?:[a-z0-9çğıöşü.-]+\s+){0,2}(?:online|internet\s+(?:mağaza|site))/i.test(lowerBody);
+  const hasOnlineKeyword =
+    (!onlineNegated && (/\bonline\b/.test(lowerBody) || /\binternet\s+(?:mağaza|mağazacılık|site|alışveriş)/.test(lowerBody)))
+    || /\bmobil\s+uygulama/.test(lowerBody)
+    || /\bweb\s+sitesi\w*/.test(lowerBody)
+    || /\bsepet(?:te|lerde)?\b/.test(lowerBody)
+    || /(?:adresinde|adresinden)\s+[^\n.]*(?:geçerli|alışveriş|üye|yapılacak)/.test(lowerBody);
+  const hasOnlineSignal =
+    !onlineNegated
+    && (hasOnlineKeyword
+      || options.codes.length > 0
+      || options.category === "TRT Markaları"
+      || (Boolean(options.website) && !hasStoreSignal));
+
+  const isRetailCategory = ["Giyim", "Kozmetik", "Mobilya", "Market", "TRT Markaları"].includes(options.category);
+  let channel: string | null = null;
+  if (explicitOnlineOnly) {
+    channel = "Online";
+  } else if (hasOnlineSignal && hasStoreSignal) {
+    channel = isRetailCategory ? "Online ve mağazalar" : "Online ve şubeler";
+  } else if (hasOnlineSignal) {
+    channel = "Online";
+  } else if (/tüm\s+şube/i.test(lowerBody)) {
+    channel = "Tüm şubeler";
+  } else if (options.city) {
+    channel = /şube/i.test(lowerBody) ? `${options.city} şubeleri` : options.city;
+  } else if (hasStoreSignal) {
+    channel = ui.campaigns.cityGeneral;
+  }
 
   return { eligibility, requirement, channel };
 }
@@ -356,16 +689,35 @@ function parseFiles(rawFiles: unknown): CampaignFile[] {
   return files;
 }
 
-function buildCardSummary(
-  offers: readonly CampaignOffer[],
-  details: readonly string[],
-  files: readonly CampaignFile[],
-  rateInFile: boolean,
-): string {
-  if (offers.length > 0) return offers[0].text;
-  const meaningfulDetail = details.find((line) => !isBoilerplateFileReference(line));
-  if (meaningfulDetail) return meaningfulDetail;
-  if (rateInFile && files.length > 0) return ui.campaigns.rateInFileNotice;
+function buildCardSummary(options: {
+  offers: readonly CampaignOffer[];
+  details: readonly string[];
+  files: readonly CampaignFile[];
+  rateSummary: string | null;
+  rateInFile: boolean;
+}): string {
+  const usefulOffers = options.offers
+    .map((offer) => normalizeOfferSummaryLine(offer.text, options.rateSummary))
+    .filter((text): text is string => Boolean(text));
+
+  if (usefulOffers.length >= 2) {
+    const joined = `${usefulOffers[0]}, ${usefulOffers[1]}`;
+    if (joined.length <= 90) return joined;
+  }
+  if (usefulOffers.length > 0) {
+    return shortenSummaryUrls(usefulOffers[0]);
+  }
+
+  const informativeDetail = options.details.find(
+    (line) => !isBoilerplateFileReference(line) && !isGenericIdCardReminder(line),
+  );
+  if (informativeDetail) return shortenSummaryUrls(informativeDetail);
+
+  const nonBoilerplateDetail = options.details.find((line) => !isBoilerplateFileReference(line));
+  if (nonBoilerplateDetail) return shortenSummaryUrls(nonBoilerplateDetail);
+
+  if (options.rateInFile && options.files.length > 0) return ui.campaigns.rateInFileNotice;
+  if (options.offers.length > 0) return shortenSummaryUrls(options.offers[0].text);
   return "";
 }
 
@@ -376,7 +728,8 @@ export function parseCampaignsPayload(value: unknown, todayKey: string): Campaig
 
   const items: CampaignItem[] = [];
 
-  for (const entry of value.slice(0, MAX_CAMPAIGN_ITEMS)) {
+  for (const entry of value.slice(0, MAX_RAW_CAMPAIGN_ENTRIES)) {
+    if (items.length >= MAX_CAMPAIGN_ITEMS) break;
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const raw = entry as Record<string, unknown>;
     if (raw.is_active !== true) continue;
@@ -397,6 +750,7 @@ export function parseCampaignsPayload(value: unknown, todayKey: string): Campaig
     const category = cleanText(categoryObj?.title) || cleanText(raw.category) || ui.campaigns.otherCategory;
     const city = cleanText(raw.city) || null;
     const featured = raw.featured === true;
+    const createdAt = toIsoTimestamp(raw.created_at) ?? toIsoTimestamp(raw.start_date);
     const brand = extractBrandName(rawTitle);
 
     const description = typeof raw.description === "string" ? raw.description : "";
@@ -417,32 +771,87 @@ export function parseCampaignsPayload(value: unknown, todayKey: string): Campaig
         continue;
       }
       sections[currentSection].push(line);
+      if (currentSection === "code" && !isPureCodeLine(line) && !isValidCodeToken(line)) {
+        sections.details.push(line);
+      }
     }
+
+    const introFallbackLines =
+      sections.offers.length === 0 && sections.details.length === 0
+        ? sections.intro.filter((line) => !isGenericIntroSentence(line))
+        : [];
+    const detailCandidateLines =
+      sections.details.length > 0 ? sections.details : introFallbackLines;
 
     const files = parseFiles(raw.files);
     const codes = extractCodes(lines, sections.code);
     const { offers, rateSummary, rateInFile } = buildOffersAndSummary(
       sections.offers,
-      sections.details,
+      detailCandidateLines,
       files.length,
     );
 
-    const detailLines = (sections.details.length > 0 ? sections.details : sections.offers)
-      .filter((line) => !isPureCodeLine(line));
+    const offerTexts = new Set(offers.map((offer) => offer.text));
+    const detailLines = (
+      detailCandidateLines.length > 0
+        ? detailCandidateLines
+        : sections.offers.filter((line) => !offerTexts.has(line))
+    ).filter((line) => {
+      if (isPureCodeLine(line)) return false;
+      if (offerTexts.has(line)) return false;
+      if (/\btıklayınız\b/iu.test(line) && !/https:\/\//i.test(line)) return false;
+      if (files.length > 0 && isStandaloneFileBoilerplate(line)) return false;
+      return true;
+    });
 
-    const explicitWebsite = extractSafeHttpsUrl(raw.web_site);
-    const fallbackWebsite = links.find((href) => new URL(href).hostname.toLowerCase() !== "kurumsal.trt.net.tr") ?? null;
-    const website = explicitWebsite ?? fallbackWebsite;
-
-    const { phones, address } = extractPhonesAndAddress(
+    const { phones, emails, address, contactWebsite } = extractContactInfo(
       cleanText(raw.contact),
       cleanText(raw.address),
       sections.contact,
+      detailLines,
     );
 
+    const explicitWebsite = extractSafeHttpsUrl(raw.web_site);
+    const candidateLinks = links.filter((href) => {
+      const host = new URL(href).hostname.toLowerCase();
+      return !/^kurumsal\d*\.trt\.net\.tr$/i.test(host);
+    });
+    const fallbackWebsite =
+      candidateLinks.find((href) => new URL(href).hostname.toLowerCase() !== "trt.sh")
+      ?? contactWebsite
+      ?? candidateLinks[0]
+      ?? null;
+    const website = explicitWebsite ?? fallbackWebsite;
+
+    const hasMeaningfulContent =
+      offers.length > 0
+      || detailLines.length > 0
+      || codes.length > 0
+      || files.length > 0
+      || phones.length > 0
+      || emails.length > 0
+      || Boolean(address)
+      || Boolean(website);
+    if (!hasMeaningfulContent) continue;
+
     const allText = [rawTitle, ...lines].join(" ");
-    const { eligibility, requirement, channel } = deriveQuickFacts(allText, codes, city, website);
-    const cardSummary = buildCardSummary(offers, detailLines, files, rateInFile);
+    const bodyText = lines.join(" ");
+    const { eligibility, requirement, channel } = deriveQuickFacts({
+      allText,
+      bodyText,
+      category,
+      codes,
+      city,
+      address,
+      website,
+    });
+    const cardSummary = buildCardSummary({
+      offers,
+      details: detailLines,
+      files,
+      rateSummary,
+      rateInFile,
+    });
 
     items.push({
       id,
@@ -454,6 +863,7 @@ export function parseCampaignsPayload(value: unknown, todayKey: string): Campaig
       featured,
       startDate,
       endDate,
+      createdAt,
       rateSummary,
       rateInFile,
       cardSummary,
@@ -465,6 +875,7 @@ export function parseCampaignsPayload(value: unknown, todayKey: string): Campaig
       details: detailLines,
       files,
       phones,
+      emails,
       address,
       website,
       portalUrl,

@@ -19,6 +19,11 @@ export interface CampaignPhone {
   value: string;
 }
 
+export interface CampaignEmail {
+  label: string | null;
+  value: string;
+}
+
 export interface CampaignItem {
   id: string;
   rewrite: string;
@@ -29,17 +34,19 @@ export interface CampaignItem {
   featured: boolean;
   startDate: string;
   endDate: string;
+  createdAt: string | null;
   rateSummary: string | null;
   rateInFile: boolean;
   cardSummary: string;
   eligibility: string;
-  requirement: string;
-  channel: string;
+  requirement: string | null;
+  channel: string | null;
   offers: CampaignOffer[];
   codes: CampaignCode[];
   details: string[];
   files: CampaignFile[];
   phones: CampaignPhone[];
+  emails: CampaignEmail[];
   address: string | null;
   website: string | null;
   portalUrl: string;

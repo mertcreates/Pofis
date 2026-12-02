@@ -54,14 +54,25 @@ export function extractSafeHttpsUrl(raw: unknown): string | null {
       return null;
     }
     if (!isPublicHttpsHostname(parsed.hostname)) return null;
+    const host = parsed.hostname.toLowerCase();
     // Eski SharePoint /birimler/... ek bağlantıları harici olarak erişilemediği için link sayılmaz.
-    if (parsed.hostname.toLowerCase() === PORTAL_HOST && /^\/birimler\//i.test(parsed.pathname)) {
+    if (/^kurumsal\d*\.trt\.net\.tr$/i.test(host) && /^\/birimler\//i.test(parsed.pathname)) {
       return null;
     }
     return parsed.href;
   } catch {
     return null;
   }
+}
+
+/**
+ * Formats an HTTPS URL into a concise domain/path label for inline copy and card summaries.
+ */
+export function formatDisplayUrl(href: string): string {
+  return href
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/^([^/?#]+)\/$/, "$1");
 }
 
 export function buildCampaignPortalUrl(rawRewrite: unknown): string | null {
@@ -96,4 +107,146 @@ export function isSafeCampaignPortalUrl(raw: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+export type DetailTextToken =
+  | { type: "text"; text: string }
+  | { type: "link"; label: string; href: string };
+
+const DETAIL_LINK_CANDIDATE_RE =
+  /(?:[a-z][a-z0-9+.-]*:\/\/[^\s<>"')]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"')]*)?)/gi;
+const FILE_EXTENSION_TLDS = new Set([
+  "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "ppt",
+  "pptx",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "zip",
+  "rar",
+  "csv",
+  "txt",
+]);
+const COMMON_BARE_WEB_TLDS = new Set([
+  "com",
+  "net",
+  "org",
+  "edu",
+  "gov",
+  "tr",
+  "health",
+  "io",
+  "co",
+  "app",
+  "dev",
+  "ai",
+  "me",
+  "info",
+  "biz",
+  "club",
+  "store",
+  "shop",
+  "online",
+  "site",
+  "tv",
+  "eu",
+]);
+
+function splitCandidateTrailing(rawMatch: string): { candidate: string; trailing: string } {
+  let candidate = rawMatch;
+  let trailing = "";
+  while (candidate) {
+    const punctMatch = candidate.match(/[.,;:!?)}\]]+$/);
+    if (punctMatch) {
+      const suffix = punctMatch[0];
+      candidate = candidate.slice(0, -suffix.length);
+      trailing = suffix + trailing;
+      continue;
+    }
+    const trSuffixMatch = candidate.match(/['’][a-zçğıöşü]+$/i);
+    if (trSuffixMatch) {
+      const suffix = trSuffixMatch[0];
+      candidate = candidate.slice(0, -suffix.length);
+      trailing = suffix + trailing;
+      continue;
+    }
+    break;
+  }
+  return { candidate, trailing };
+}
+
+function isAcceptableBareDomain(candidate: string): boolean {
+  const hostPart = candidate.split("/")[0]?.toLowerCase() ?? "";
+  const labels = hostPart.split(".");
+  if (labels.length < 2) return false;
+  if (/^\d+$/.test(labels[0]!)) return false;
+  const tld = labels[labels.length - 1]!;
+  if (FILE_EXTENSION_TLDS.has(tld)) return false;
+  if (candidate.startsWith("www.") || candidate.includes("/")) return true;
+  return COMMON_BARE_WEB_TLDS.has(tld);
+}
+
+function pushTextToken(tokens: DetailTextToken[], text: string) {
+  if (!text) return;
+  const last = tokens[tokens.length - 1];
+  if (last && last.type === "text") {
+    last.text += text;
+  } else {
+    tokens.push({ type: "text", text });
+  }
+}
+
+/**
+ * Splits a campaign detail sentence into plain text and validated public HTTPS link tokens.
+ */
+export function tokenizeDetailLinks(text: string): DetailTextToken[] {
+  const tokens: DetailTextToken[] = [];
+  let cursor = 0;
+
+  for (const match of text.matchAll(DETAIL_LINK_CANDIDATE_RE)) {
+    const start = match.index ?? 0;
+    const rawMatch = match[0];
+
+    if (start > cursor) {
+      pushTextToken(tokens, text.slice(cursor, start));
+    }
+
+    const prevChar = start > 0 ? text[start - 1]! : "";
+    if (prevChar && /[@:\wçğıöşüÇĞİÖŞÜ]/.test(prevChar)) {
+      pushTextToken(tokens, rawMatch);
+      cursor = start + rawMatch.length;
+      continue;
+    }
+
+    const { candidate, trailing } = splitCandidateTrailing(rawMatch);
+    const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(candidate);
+    const isAllowed =
+      candidate.length > 0 &&
+      (hasScheme ? /^https:\/\//i.test(candidate) : isAcceptableBareDomain(candidate));
+    const safeHref = isAllowed
+      ? extractSafeHttpsUrl(hasScheme ? candidate : `https://${candidate}`)
+      : null;
+
+    if (safeHref) {
+      tokens.push({ type: "link", label: hasScheme ? formatDisplayUrl(safeHref) : candidate, href: safeHref });
+      pushTextToken(tokens, trailing);
+    } else {
+      pushTextToken(tokens, rawMatch);
+    }
+
+    cursor = start + rawMatch.length;
+  }
+
+  if (cursor < text.length) {
+    pushTextToken(tokens, text.slice(cursor));
+  }
+
+  return tokens.length > 0 ? tokens : [{ type: "text", text }];
 }

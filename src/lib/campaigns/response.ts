@@ -15,6 +15,12 @@ function readNullableString(value: unknown): string | null {
   throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
 }
 
+function readNullableIsoTimestamp(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value === "string" && Number.isFinite(Date.parse(value))) return value;
+  throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
+}
+
 function readCampaignItem(value: unknown): CampaignItem {
   if (!isRecord(value)) throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
   if (
@@ -29,14 +35,13 @@ function readCampaignItem(value: unknown): CampaignItem {
     || typeof value.rateInFile !== "boolean"
     || typeof value.cardSummary !== "string"
     || typeof value.eligibility !== "string"
-    || typeof value.requirement !== "string"
-    || typeof value.channel !== "string"
     || typeof value.portalUrl !== "string" || !isSafeCampaignPortalUrl(value.portalUrl)
     || !Array.isArray(value.offers)
     || !Array.isArray(value.codes)
     || !Array.isArray(value.details)
     || !Array.isArray(value.files)
     || !Array.isArray(value.phones)
+    || !Array.isArray(value.emails)
   ) {
     throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
   }
@@ -57,12 +62,13 @@ function readCampaignItem(value: unknown): CampaignItem {
     featured: value.featured,
     startDate: value.startDate,
     endDate: value.endDate,
+    createdAt: readNullableIsoTimestamp(value.createdAt),
     rateSummary: readNullableString(value.rateSummary),
     rateInFile: value.rateInFile,
     cardSummary: value.cardSummary,
     eligibility: value.eligibility,
-    requirement: value.requirement,
-    channel: value.channel,
+    requirement: readNullableString(value.requirement),
+    channel: readNullableString(value.channel),
     offers: value.offers.map((offer) => {
       if (!isRecord(offer) || typeof offer.text !== "string") {
         throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
@@ -95,6 +101,12 @@ function readCampaignItem(value: unknown): CampaignItem {
         throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
       }
       return { label: readNullableString(phone.label), value: phone.value };
+    }),
+    emails: value.emails.map((email) => {
+      if (!isRecord(email) || typeof email.value !== "string" || !email.value || !email.value.includes("@")) {
+        throw new CampaignResponseError(ui.campaignErrors.invalidResponse);
+      }
+      return { label: readNullableString(email.label), value: email.value };
     }),
     address: readNullableString(value.address),
     website,
