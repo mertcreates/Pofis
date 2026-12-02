@@ -40,11 +40,11 @@ Ağ, Electron ve sistem adaptörleri taklit edildiğinde sonuç o sınırdaki ka
 
 Duyarlılığı kontrol etmek için uygun bir testte yanlış sonuç üretip beklentinin başarısız olduğunu gözleyin. Kaynak incelemesiyle bulunan kapsamı ve bu deneyle doğrulanan duyarlılığı ayrı bildirin.
 
-## Çalışma hızı ve darboğaz desenleri
+## Çalışma hızı
 
-Test veya otomasyon akışı yavaşladığında beklemek yerine darboğazı ölçüp kalıcı olarak giderin:
+Test veya otomasyon akışı yavaşladığında darboğazı ölçüp kalıcı olarak giderin:
 
-- **PowerShell ve süreç başlangıcı:** Aynı helper veya kurulum betiğini sınayan senaryoları ayrı `powershell.exe` süreçlerine bölmek yerine tek PowerShell başlangıcında dosya AST'sini bir kez ayrıştırın ve izole `& { . $script:Loader ... }` alt kapsamlarında çalıştırın (`install-close.test.cjs`, `uninstall.test.cjs`). Bir kez üretilen arşivi iki okuyucuyla sınayın (`archive.test.cjs`).
-- **Gerçek zaman aşımı ve uyku yerine olay/durum bekleme:** Sabit `Bun.sleep(...)` ya da uzun varsayılan kapatma/CDP süreleri yerine üretim koduna enjekte edilebilir kısa test zaman aşımı (`stopTimeoutMs`, CDP `timeoutMs`) veya DOM/süreç durumuna bakan `until(...)` beklemeleri kullanın.
-- **Süreç izolasyonu ve eşzamanlılık:** Testler süreç genelinde `process.env` değiştirmek yerine alt süreç `env` nesnesi ile geçici profil dizini kullansın ve `test.concurrent` / `--parallel` ile koşabilsin. Ağır salt-okunur ikili fixture kopyalarında aynı NTFS biriminde `fs.link` (fallback `copyFile`) tercih edin; değiştirilen ikilileri kopyalayın.
-- **Ağır hazırlığı örtüştürme ve erken çıkış:** Kabul testlerinde ikincil varyant ZIP üretimini ilk kurulum kontrolleriyle paralel başlatın (`distribution-test.cjs`); piksel/veri taramalarında ilk kanıtta döngüden çıkın (`windows-branding.test.cjs`).
+- Aynı dış aracı veya arşivi kullanan senaryoları tek süreç başlangıcında, izole alt kapsamlarda ve paylaşılan salt-okunur çıktılarla yürütün.
+- Zaman aşımı ve hazır olma kontrollerinde üretim koduna geçirilen kısa test süreleri ile durum bekleyen (`until`) koşullar kullanın.
+- Test durumunu geçici dizin ve alt süreç `env` nesnesiyle yalıtarak `test.concurrent` ve `--parallel` ile eşzamanlı çalıştırın; salt-okunur büyük ikilileri aynı birimde hardlink ile paylaşın, değiştirilen ikilileri kopyalayın.
+- Bağımsız kabul hazırlıklarını önceki doğrulama adımlarıyla eşzamanlı başlatın.
