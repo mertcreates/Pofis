@@ -38,12 +38,17 @@ async function verifyPreparedChangelog({ siteDirectory, version }) {
   }
 }
 
-async function verifyRelease({ siteDirectory, releaseDirectory }) {
+async function verifySiteTarget(siteDirectory) {
   const site = resolve(siteDirectory);
   const packageJson = JSON.parse(await readFile(join(site, "package.json"), "utf8"));
   if (packageJson.name !== "pofis-landing") throw new Error("Hedef bağımsız pofis-landing projesi olmalı.");
   const repository = packageJson.repository?.url?.match(/^https:\/\/github\.com\/([\w-]+\/[\w.-]+)\.git$/)?.[1];
   if (!repository) throw new Error("Tanıtım sitesinin package.json dosyasında GitHub repository.url tanımlanmalı.");
+  return repository;
+}
+
+async function verifyRelease({ siteDirectory, releaseDirectory }) {
+  const repository = await verifySiteTarget(siteDirectory);
   const manifest = JSON.parse(await readFile(join(releaseDirectory, "latest.json"), "utf8"));
   if (!manifest || typeof manifest !== "object" || !manifest.platform || !manifest.arch)
     throw new Error("Dağıtım manifesti geçersiz.");
@@ -66,8 +71,25 @@ async function verifyRelease({ siteDirectory, releaseDirectory }) {
   return { manifest: publicManifest, archive };
 }
 
-async function prepareSite({ siteDirectory, releaseDirectory, installerPath }) {
-  const { manifest, archive } = await verifyRelease({ siteDirectory, releaseDirectory });
+async function prepareSite({ siteDirectory, releaseDirectory, installerPath, verified }) {
+  let manifest;
+  let archive;
+  if (verified) {
+    const repository = await verifySiteTarget(siteDirectory);
+    const verifiedManifest = verified.manifest;
+    const target = platformTarget(verifiedManifest.platform, verifiedManifest.arch);
+    if (!validReleaseManifest(verifiedManifest, target)) throw new Error("Dağıtım manifesti geçersiz.");
+    archive = verified.archive;
+    if ((await stat(archive)).size !== verifiedManifest.size) throw new Error("Paket boyutu manifestle eşleşmiyor.");
+    const name = archiveName(target, verifiedManifest.version);
+    manifest = {
+      schemaVersion: 1, platform: target.platform, arch: target.arch, version: verifiedManifest.version,
+      size: verifiedManifest.size, sha256: verifiedManifest.sha256,
+      url: `https://github.com/${repository}/releases/download/v${verifiedManifest.version}/${name}`,
+    };
+  } else {
+    ({ manifest, archive } = await verifyRelease({ siteDirectory, releaseDirectory }));
+  }
   const target = platformTarget(manifest.platform, manifest.arch);
   const site = resolve(siteDirectory);
   // HTTP supplies charset=utf-8; omit the file BOM so irm | iex receives plain PowerShell.

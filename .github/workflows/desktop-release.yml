@@ -14,7 +14,7 @@ concurrency:
 jobs:
   begin:
     if: github.ref == 'refs/heads/master'
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -28,14 +28,12 @@ jobs:
           bun-version: 1.4.4
       - name: Sürümü package.json dosyasından al
         id: version
-        shell: pwsh
+        shell: bash
         run: |
-          $releaseVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($releaseVersion -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-            throw 'package.json sürümü x.y.z biçiminde olmalı.'
-          }
-          "RELEASE_VERSION=$releaseVersion" >> $env:GITHUB_ENV
-          "version=$releaseVersion" >> $env:GITHUB_OUTPUT
+          set -euo pipefail
+          release_version=$(bun -e 'const v = require("./package.json").version; if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(v)) throw new Error("package.json sürümü x.y.z biçiminde olmalı."); console.log(v);')
+          printf 'RELEASE_VERSION=%s\n' "$release_version" >> "$GITHUB_ENV"
+          printf 'version=%s\n' "$release_version" >> "$GITHUB_OUTPUT"
       - name: Sürümü kontrol et
         run: bun scripts/electron/ci-build.cjs check
       - name: Tanıtım sitesinin deposunu al
@@ -128,20 +126,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.POFIS_RELEASE_TOKEN }}
         run: bun scripts/electron/publish.cjs stage
-      - name: Intel kaynaklarını ayrı çalışma dizinine al
-        if: runner.os == 'macOS' && steps.recover_intel.outputs.reuse != 'true'
+      - name: Intel ve Linux kaynaklarını ayrı çalışma dizinlerine al
+        if: runner.os == 'macOS' && (steps.recover_intel.outputs.reuse != 'true' || steps.recover_linux.outputs.reuse != 'true')
         shell: bash
+        env:
+          REUSE_INTEL: ${{ steps.recover_intel.outputs.reuse }}
+          REUSE_LINUX: ${{ steps.recover_linux.outputs.reuse }}
         run: |
-          git clone --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pofis-intel"
-          git -C "$RUNNER_TEMP/pofis-intel" checkout --detach "$GITHUB_SHA"
-          git clone --no-hardlinks "$SITE_DIRECTORY" "${SITE_DIRECTORY}-intel"
-      - name: Linux kaynaklarını ayrı çalışma dizinine al
-        if: runner.os == 'macOS' && steps.recover_linux.outputs.reuse != 'true'
-        shell: bash
-        run: |
-          git clone --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pofis-linux"
-          git -C "$RUNNER_TEMP/pofis-linux" checkout --detach "$GITHUB_SHA"
-          git clone --no-hardlinks "$SITE_DIRECTORY" "${SITE_DIRECTORY}-linux"
+          set -euo pipefail
+          pids=()
+          if [ "${REUSE_INTEL:-}" != "true" ]; then
+            (
+              git clone --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pofis-intel"
+              git -C "$RUNNER_TEMP/pofis-intel" checkout --detach "$GITHUB_SHA"
+              git clone --no-hardlinks "$SITE_DIRECTORY" "${SITE_DIRECTORY}-intel"
+            ) &
+            pids+=($!)
+          fi
+          if [ "${REUSE_LINUX:-}" != "true" ]; then
+            (
+              git clone --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/pofis-linux"
+              git -C "$RUNNER_TEMP/pofis-linux" checkout --detach "$GITHUB_SHA"
+              git clone --no-hardlinks "$SITE_DIRECTORY" "${SITE_DIRECTORY}-linux"
+            ) &
+            pids+=($!)
+          fi
+          for pid in "${pids[@]}"; do wait "$pid"; done
       - name: ARM64 kabulünü, Intel ve Linux statik paketlerini tamamla
         if: runner.os == 'macOS'
         timeout-minutes: 12
@@ -161,7 +171,7 @@ jobs:
   cleanup:
     needs: [begin, build]
     if: ${{ always() && inputs.publish && needs.begin.result == 'success' && (needs.build.result == 'failure' || needs.build.result == 'cancelled') }}
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       RELEASE_VERSION: ${{ needs.begin.outputs.version }}
@@ -177,13 +187,13 @@ jobs:
           GH_TOKEN: ${{ secrets.POFIS_RELEASE_TOKEN }}
         run: bun scripts/electron/publish.cjs cleanup
       - name: Yeniden deneme bilgisini göster
-        shell: pwsh
+        shell: bash
         run: |
-          "## Pofis $env:RELEASE_VERSION`nDerleme başarısız oldu. Taslak temizleme adımı tamamlandı.`n`nDüzeltmeden sonra Run workflow veya Re-run all jobs ile tüm akışı yeniden başlat." >> $env:GITHUB_STEP_SUMMARY
+          printf '## Pofis %s\nDerleme başarısız oldu. Taslak temizleme adımı tamamlandı.\n\nDüzeltmeden sonra Run workflow veya Re-run all jobs ile tüm akışı yeniden başlat.\n' "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
   prepare:
     if: inputs.publish
     needs: [begin, build]
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       site_artifact: ${{ steps.site_files.outputs.artifact-id }}
@@ -224,10 +234,11 @@ jobs:
     if: inputs.publish
     needs: [begin, prepare]
     permissions: {}
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SITE_DIRECTORY: ${{ github.workspace }}/site
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/pofis-site-bun
     # Landing dependencies and scripts never share a runner with the publishing token.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -239,6 +250,13 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.3
+      - name: Tanıtım sitesi Bun indirme cache'ini yükle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/pofis-site-bun
+          key: site-bun-v1-linux-1.4.3-${{ hashFiles('site/bun.lock') }}
+          restore-keys: |
+            site-bun-v1-linux-1.4.3-
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.prepare.outputs.site_artifact }}
@@ -246,16 +264,16 @@ jobs:
           path: ${{ env.SITE_DIRECTORY }}/public
       - name: Site çıktısını doğrula
         working-directory: ${{ env.SITE_DIRECTORY }}
+        shell: bash
         run: |
+          set -euo pipefail
           bun install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           bun run typecheck
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           bun run build
   publish:
     if: inputs.publish
     needs: [begin, prepare, validate_site]
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       RELEASE_VERSION: ${{ needs.begin.outputs.version }}
@@ -283,7 +301,8 @@ jobs:
         run: bun scripts/electron/publish.cjs verify
       - name: Sonucu özetle
         if: always()
+        shell: bash
         env:
           RELEASE_RESULT: ${{ job.status }}
         run: |
-          "## Pofis $env:RELEASE_VERSION`nSonuç: $env:RELEASE_RESULT`n`nWindows x64 · macOS Apple Silicon · macOS Intel · Ubuntu x64`n`nhttps://pofis.app`n`nHatalı adımı inceleyip aynı sürümle yeniden çalıştırabilirsin. Tamamlanmış platform paketleri yeniden üretilmez." >> $env:GITHUB_STEP_SUMMARY
+          printf '## Pofis %s\nSonuç: %s\n\nWindows x64 · macOS Apple Silicon · macOS Intel · Ubuntu x64\n\nhttps://pofis.app\n\nHatalı adımı inceleyip aynı sürümle yeniden çalıştırabilirsin. Tamamlanmış platform paketleri yeniden üretilmez.\n' "$RELEASE_VERSION" "$RELEASE_RESULT" >> "$GITHUB_STEP_SUMMARY"

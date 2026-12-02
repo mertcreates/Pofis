@@ -7,14 +7,14 @@ Kontrolü değişen davranışa göre seçin. Beklenen sonucu ürün sözleşmes
 Geliştirme kontrolleri yerelde çalıştırılır. GitHub Actions'ta elle başlatılan [sürüm akışı](release.md#bir-sürüm-yayımlama), tür kontrolünü, davranış testlerini ve platform paket kabullerini çalıştırır.
 
 ```powershell
-bun test ./src ./electron ./scripts/electron
+bun test --parallel=8 ./src ./electron ./scripts/electron
 bun run typecheck
 bun run build
 ```
 
-Önce etkilenen test dosyalarını çalıştırın. Hesap ve ortak politika değişikliklerinde ilgili bağımlı davranışları da kontrol edin. Üretim derlemesi, derleme veya çalışma zamanı etkisi olan değişikliklerin son kontrolüdür; görsel iterasyon `bun run dev` ile yapılır.
+Önce etkilenen test dosyalarını çalıştırın. Tam paket için kısayol `bun run test:all` (`--parallel=8`) komutudur; küçük CI runner'larında `--parallel=4` kullanılır. Hesap ve ortak politika değişikliklerinde ilgili bağımlı davranışları da kontrol edin. Üretim derlemesi, derleme veya çalışma zamanı etkisi olan değişikliklerin son kontrolüdür; görsel iterasyon `bun run dev` ile yapılır.
 
-`bun run typecheck`, `bun check` ile `tsconfig.json` kapsamını denetler. Next.js derlemesi ve editör TypeScript bağımlılığını kullanır.
+`bun run typecheck`, `bun check` ile `tsconfig.json` kapsamını denetler (< 1 sn). Paralel tam test paketi yerelde tipik olarak ~5–12 saniye bandında kalmalıdır; bu bütçeyi aşan yavaşlama test veya çalışma zamanında bir darboğaz işareti sayılır ve [test bakımındaki hız ilkelerine](test-value.md#çalışma-hızı-ve-darboğaz-desenleri) göre incelenir. Next.js derlemesi ve editör TypeScript bağımlılığını kullanır.
 
 `bunfig.toml` test kökü `src` olduğundan yalın `bun test` yalnız bu dizini kapsar. Tam paket için yukarıdaki üç dizinli komutu kullanın. Test seçme ve sadeleştirme ölçütleri [test bakım rehberindedir](test-value.md).
 

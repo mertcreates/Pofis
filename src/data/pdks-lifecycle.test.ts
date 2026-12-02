@@ -22,14 +22,14 @@ async function runFixture(name: string) {
   } finally { await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
-test("gerçek React/Electron yaşamı: rapor yarışı, tekrar açılış, oturum ve dinleyici temizliği", async () => {
+test.concurrent("gerçek React/Electron yaşamı: rapor yarışı, tekrar açılış, oturum ve dinleyici temizliği", async () => {
   expect(await runFixture("pdks-lifecycle")).toEqual({ reportRace: true, olderPush: true, backgroundFailureRecovery: true,
     revalidateOnShow: true, weekChange: true, accountSwitch: true, lateExpiry: true, cleanup: true, redundantRefreshes: 0,
     hiddenPreload: true, sharedRequests: true, lateSession: true, connectDisconnect: true, recordFailureIsolated: true,
     mealSessionRecovery: true, notificationStatusRace: true });
 }, 20000);
 
-test("giriş ve çıkış sırasında hafta değişimi ve başarısız işlemler", async () => {
+test.concurrent("giriş ve çıkış sırasında hafta değişimi ve başarısız işlemler", async () => {
   expect(await runFixture("pdks-mutation-lifecycle")).toEqual({ connectWeek: true, disconnectWeek: true,
     failedConnect: true, failedDisconnect: true, mutationLock: true, sessionReportRace: true, sessionFirstReportRace: true });
 }, 20000);

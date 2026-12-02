@@ -333,6 +333,24 @@ test("yönlendirme kurum dışına çıkamaz ve HTTP 200 giriş sayfası oturum 
     code: "SESSION_EXPIRED",
     status: 401,
   });
+  const prefixedExpired = new PdksClient({
+    fetchImpl: async () => new Response('<input name="ctl$tbPassword">'),
+  });
+  await expect(prefixedExpired.request(PASSAGES_PATH)).rejects.toMatchObject({
+    code: "SESSION_EXPIRED",
+    status: 401,
+  });
+  const frameRedirect = new PdksClient({
+    fetchImpl: async () => new Response("<script>location.href='/PizzyKurumWeb/Giris.aspx';</script>"),
+  });
+  await expect(frameRedirect.request(PASSAGES_PATH)).rejects.toMatchObject({
+    code: "SESSION_EXPIRED",
+    status: 401,
+  });
+  const dxCallback = new PdksClient({
+    fetchImpl: async () => dx("<div>Sayfa 1 / 1 (0 öğe)</div>"),
+  });
+  expect((await dxCallback.request(PASSAGES_PATH)).html).toContain("/*DX*/");
 });
 
 function paginatedClient(fault, language = "en") {

@@ -77,27 +77,31 @@ async function prepare(arch = process.arch, platform = process.platform) {
       ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(__dirname, "set-windows-icon.ps1"),
         "-Executable", join(output, target.executable), "-Icon", icons.windows], { windowsHide: true });
   }
-  await mkdir(join(payload, "electron"), { recursive: true });
-  for (const file of ["LICENSE", "ASSET-LICENSE.md"]) {
-    await copyFile(join(root, file), join(payload, file));
-  }
-  for (const file of ["main.cjs", "scenarios.cjs", "ui-text.cjs", "background.cjs", "mini-window.cjs", "menu-clock.cjs", "login-item.cjs", "taskbar-progress.cjs", "transport.cjs", "server.cjs", "server-entry.cjs", "startup.cjs", "platform.cjs", "release-manifest.cjs", "updates.cjs", "update-bridge.cjs", "external-links.cjs", "permissions.cjs", "acceptance-network.cjs"]) {
-    await copyFile(join(root, "electron", file), join(payload, "electron", file));
-  }
-  if (target.platform === "win32") await copyFile(join(root, "electron", "uninstall.ps1"), join(payload, "electron", "uninstall.ps1"));
-  // Dereference Next's Windows junctions so the package is relocatable.
-  await cp(standalone, join(payload, "server"), { recursive: true, dereference: true,
-    filter: path => !/^\.env(?:\.|$)/.test(basename(path)) });
+  await Promise.all([
+    mkdir(join(payload, "electron"), { recursive: true }),
+    mkdir(join(payload, "public", "pofi"), { recursive: true }),
+  ]);
+  const electronFiles = ["main.cjs", "scenarios.cjs", "ui-text.cjs", "background.cjs", "mini-window.cjs", "menu-clock.cjs", "login-item.cjs", "taskbar-progress.cjs", "transport.cjs", "server.cjs", "server-entry.cjs", "startup.cjs", "platform.cjs", "release-manifest.cjs", "updates.cjs", "update-bridge.cjs", "external-links.cjs", "permissions.cjs", "acceptance-network.cjs"];
+  await Promise.all([
+    ...["LICENSE", "ASSET-LICENSE.md"].map(file => copyFile(join(root, file), join(payload, file))),
+    ...electronFiles.map(file => copyFile(join(root, "electron", file), join(payload, "electron", file))),
+    ...(target.platform === "win32" ? [copyFile(join(root, "electron", "uninstall.ps1"), join(payload, "electron", "uninstall.ps1"))] : []),
+    copyFile(join(root, "public", "pofi", "pofi-mark-256.png"), join(payload, "public", "pofi", "pofi-mark-256.png")),
+    // Dereference Next's Windows junctions so the package is relocatable.
+    cp(standalone, join(payload, "server"), { recursive: true, dereference: true,
+      filter: path => !/^\.env(?:\.|$)/.test(basename(path)) }),
+  ]);
   if (process.env.POFIS_SHARED_STANDALONE) await assertPortableStandalone(join(payload, "server"));
   if (target.platform === "win32") await require("./pack-server.cjs").packServer(join(payload, "server"));
-  await mkdir(join(payload, "public", "pofi"), { recursive: true });
-  await copyFile(join(root, "public", "pofi", "pofi-mark-256.png"), join(payload, "public", "pofi", "pofi-mark-256.png"));
-  await writeFile(join(payload, "package.json"), JSON.stringify({
-    name: "pofis", productName: "Pofis", version: manifest.version,
-    private: true, license: manifest.license, main: "electron/main.cjs",
-  }, null, 2));
-  const release = { schemaVersion: 1, version: manifest.version, platform: target.platform, arch: target.arch };
-  await writeFile(join(output, target.metadataFile), JSON.stringify(release, null, 2));
+  await Promise.all([
+    writeFile(join(payload, "package.json"), JSON.stringify({
+      name: "pofis", productName: "Pofis", version: manifest.version,
+      private: true, license: manifest.license, main: "electron/main.cjs",
+    }, null, 2)),
+    writeFile(join(output, target.metadataFile), JSON.stringify({
+      schemaVersion: 1, version: manifest.version, platform: target.platform, arch: target.arch,
+    }, null, 2)),
+  ]);
   if (target.platform === "darwin") {
     await signMacBundle(join(output, "Pofis.app"));
   }

@@ -41,11 +41,29 @@ function readSourceUrl(value, base) {
   }
 }
 
+const CALLBACK_ESCAPES = {
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  b: "\b",
+  f: "\f",
+  "\\": "\\",
+  "'": "'",
+  '"': '"',
+  "/": "/",
+  "-": "-",
+};
+const HEX_4 = /^[0-9a-f]{4}$/i;
+const HEX_2 = /^[0-9a-f]{2}$/i;
+
 function isLoginResponse(html, url) {
   const isLoginUrl = (target) =>
     target.origin === url.origin &&
     target.pathname.toLowerCase() === LOGIN_PATH.toLowerCase();
   if (isLoginUrl(url)) return true;
+  const maybePassword = /tbPassword/i.test(html) && /<input\b/i.test(html);
+  const maybeRedirect = /<script\b/i.test(html) && /location/i.test(html);
+  if (!maybePassword && !maybeRedirect) return false;
   const $ = load(html);
   if ($('input[name="tbPassword"], input[name$="$tbPassword"]').length)
     return true;
@@ -66,8 +84,7 @@ function isLoginResponse(html, url) {
     });
 }
 
-export function readForm(html, url) {
-  const $ = load(html);
+function extractForm($, url) {
   const form = $("form").first();
   if (!form.length)
     throw new PdksError(ui.sourceErrors.formUnreadable, "SOURCE_CHANGED");
@@ -112,6 +129,10 @@ export function readForm(html, url) {
   return { $, fields, url: readSourceUrl(form.attr("action") || url, url).href };
 }
 
+export function readForm(html, url) {
+  return extractForm(load(html), url);
+}
+
 // Decode only a DevExpress string literal; never execute source scripts.
 export function readCallback(body) {
   const prefix = /^(\d+)\|/.exec(body);
@@ -129,31 +150,21 @@ export function readCallback(body) {
     );
   const quote = match[1];
   let result = "";
-  for (let i = match[0].length; i < body.length; i++) {
+  let start = match[0].length;
+  for (let i = start; i < body.length; i++) {
     const char = body[i];
-    if (char === quote) return { html: result, validation };
-    if (char !== "\\") {
-      result += char;
-      continue;
+    if (char === quote) {
+      result += body.slice(start, i);
+      return { html: result, validation };
     }
+    if (char !== "\\") continue;
+    result += body.slice(start, i);
     const next = body[++i];
-    const escapes = {
-      n: "\n",
-      r: "\r",
-      t: "\t",
-      b: "\b",
-      f: "\f",
-      "\\": "\\",
-      "'": "'",
-      '"': '"',
-      "/": "/",
-      "-": "-",
-    };
-    if (Object.hasOwn(escapes, next)) result += escapes[next];
+    if (Object.hasOwn(CALLBACK_ESCAPES, next)) result += CALLBACK_ESCAPES[next];
     else if (next === "u" || next === "x") {
       const count = next === "u" ? 4 : 2;
       const hex = body.slice(i + 1, i + 1 + count);
-      if (!new RegExp(`^[0-9a-f]{${count}}$`, "i").test(hex))
+      if (!(count === 4 ? HEX_4 : HEX_2).test(hex))
         throw new PdksError(
           ui.sourceErrors.callbackEncodingUnreadable,
           "SOURCE_CHANGED",
@@ -165,6 +176,7 @@ export function readCallback(body) {
         ui.sourceErrors.callbackEncodingUnreadable,
         "SOURCE_CHANGED",
       );
+    start = i + 1;
   }
   throw new PdksError(
     ui.sourceErrors.callbackResponseIncomplete,
@@ -184,10 +196,14 @@ async function callback(client, form, id, argument, grid = false) {
   const target = $(`[id="${id}"]`);
   if (target.length !== 1)
     throw new PdksError(ui.sourceErrors.callbackAreaMissing, "SOURCE_CHANGED");
-  for (const [name, value] of form.fields)
-    $("input[name]")
-      .filter((_, el) => $(el).attr("name") === name)
-      .attr("value", value);
+  const fieldValues = new Map(form.fields);
+  $("input[name]").each((_, el) => {
+    const input = $(el);
+    const name = input.attr("name");
+    if (name !== undefined && fieldValues.has(name)) {
+      input.attr("value", fieldValues.get(name));
+    }
+  });
   if (grid)
     target
       .children("tbody")
@@ -199,7 +215,7 @@ async function callback(client, form, id, argument, grid = false) {
   else target.html(result.html);
   if (result.validation)
     $('input[name="__EVENTVALIDATION"]').attr("value", result.validation);
-  return readForm($.html(), response.url);
+  return extractForm($, response.url);
 }
 
 async function callbackPage(client, form, id, index) {
@@ -250,8 +266,7 @@ function column(headers, names) {
   return index;
 }
 
-export function parsePassages(html, url) {
-  const form = readForm(html, url);
+function parsePassagesFromForm(form) {
   const { $ } = form;
   const table = tableFor($, PASSAGES_GRID);
   const headers = headersFor($, table);
@@ -340,6 +355,10 @@ export function parsePassages(html, url) {
     page: { id, current: pageIndex + 1, pages, total: null },
     form,
   };
+}
+
+export function parsePassages(html, url) {
+  return parsePassagesFromForm(readForm(html, url));
 }
 
 function dateFields(form, from, to) {
@@ -781,7 +800,7 @@ export class PdksClient {
     fields.set(`${prefix}$cbTumIslemNoktalari`, "C");
     const panel = "ctl00_ContentPlaceHolder1_ASPxRoundPanel1_CBPItems";
     let current = await callback(this, { ...form, fields }, panel, "List");
-    let result = parsePassages(current.$.html(), current.url);
+    let result = parsePassagesFromForm(current);
     if (result.page.current !== 1)
       throw new PdksError(
         ui.sourceErrors.reportNextPageUnreadable,
@@ -800,7 +819,7 @@ export class PdksClient {
       throw new PdksError(ui.sourceErrors.tooManyRows, "TOO_MANY_RESULTS", 400);
     for (let index = 1; index < count; index++) {
       current = await callbackPage(this, result.form, result.page.id, index);
-      result = parsePassages(current.$.html(), current.url);
+      result = parsePassagesFromForm(current);
       if (
         result.page.current !== index + 1 ||
         result.page.pages !== count ||

@@ -120,7 +120,7 @@ async function preflight(target, acceptance, execute, summary) {
   }
   if (acceptance) {
     const results = await Promise.allSettled([
-      timed("Uygulama testleri", () => execute(process.execPath, ["test", "./src"]), summary),
+      timed("Uygulama testleri", () => execute(process.execPath, ["test", "--parallel=4", "./src"]), summary),
       timed("Masaüstü birim testleri", () => execute(process.execPath, ["test", "--parallel=4", "./electron", "./scripts/electron"]), summary),
     ]);
     const failures = results.filter(result => result.status === "rejected").map(result => result.reason);

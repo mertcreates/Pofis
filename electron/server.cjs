@@ -56,7 +56,7 @@ async function stopProcessTree(child, { platform = process.platform, processGrou
   });
 }
 
-function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUnexpectedExit, port = PORT, timeoutMs = 30000 }) {
+function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUnexpectedExit, port = PORT, timeoutMs = 30000, stopTimeoutMs = 2500 }) {
   let child;
   let exited = false;
   let exitPromise;
@@ -70,7 +70,7 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
   async function stopChild() {
     if (!child || exited) return;
     const waitForExit = () => Promise.race([
-      exitPromise.then(() => true), delay(2500, false, { ref: false }),
+      exitPromise.then(() => true), delay(stopTimeoutMs, false, { ref: false }),
     ]);
     child.postMessage("shutdown");
     if (await waitForExit()) return;
@@ -122,6 +122,7 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
         if (ready && !stopping) onUnexpectedExit(failure);
       });
       const deadline = Date.now() + timeoutMs;
+      let pollDelay = 25;
       while (!stopping && !failure && Date.now() < deadline) {
         // A port collision must never make us load another local application.
         if (await isHealthy()) {
@@ -129,7 +130,8 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
           ready = true;
           return origin;
         }
-        await delay(150, undefined, { signal: controller.signal }).catch(() => {});
+        await delay(pollDelay, undefined, { signal: controller.signal }).catch(() => {});
+        pollDelay = Math.min(150, pollDelay * 2);
       }
       throw failure || new Error(stopping ? ui.desktop.startupCancelled : ui.desktop.serverTimeout);
     },

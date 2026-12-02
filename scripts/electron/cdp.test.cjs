@@ -13,29 +13,29 @@ function host(message, close = () => {}) {
   });
 }
 
-test("CDP yanıtları istek kimliğiyle eşleşir; yanıtın zamanlayıcısı bağlantıyı kapatmaz", async () => {
+test.concurrent("CDP yanıtları istek kimliğiyle eşleşir; yanıtın zamanlayıcısı bağlantıyı kapatmaz", async () => {
   const server = host((socket, request) => {
     if (request.method === "error") socket.send(JSON.stringify({ id: request.id, error: { message: "fixture error" } }));
     else setTimeout(() => socket.send(JSON.stringify({ id: request.id, result: request.params })), request.params.delay || 0);
   });
   let client;
   try {
-    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 500 });
+    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 100 });
     expect(await Promise.all([client.send("first", { delay: 20 }), client.send("second", { delay: 0 })]))
       .toEqual([{ delay: 20 }, { delay: 0 }]);
     await expect(client.send("error")).rejects.toThrow("fixture error");
-    await Bun.sleep(600);
+    await Bun.sleep(150);
     expect(await client.send("after-deadline", { alive: true })).toEqual({ alive: true });
   } finally { client?.close(); server.stop(true); }
 });
 
-test("yanıtsız CDP komutu bağlantıyı kapatır ve bütün bekleyen istekleri reddeder", async () => {
+test.concurrent("yanıtsız CDP komutu bağlantıyı kapatır ve bütün bekleyen istekleri reddeder", async () => {
   let closed;
   const disconnected = new Promise(done => { closed = done; });
   const server = host(() => {}, closed);
   let client;
   try {
-    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 500 });
+    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 100 });
     const results = await Promise.allSettled([client.send("Runtime.evaluate"), client.send("Page.navigate")]);
     for (const result of results) {
       expect(result.status).toBe("rejected");
@@ -46,7 +46,7 @@ test("yanıtsız CDP komutu bağlantıyı kapatır ve bütün bekleyen istekleri
   } finally { client?.close(); server.stop(true); }
 });
 
-test.each(["client", "peer"])("%s bağlantıyı kapatınca bekleyen komut hata alır", async who => {
+test.concurrent.each(["client", "peer"])("%s bağlantıyı kapatınca bekleyen komut hata alır", async who => {
   let received;
   const sent = new Promise(done => { received = done; });
   const server = host(socket => { received(); if (who === "peer") socket.close(); });
@@ -62,7 +62,7 @@ test.each(["client", "peer"])("%s bağlantıyı kapatınca bekleyen komut hata a
   } finally { client?.close(); server.stop(true); }
 });
 
-test.each([false, true])("CDP handshake yanıtı yok veya erken kapanıyor: earlyClose=%s", async earlyClose => {
+test.concurrent.each([false, true])("CDP handshake yanıtı yok veya erken kapanıyor: earlyClose=%s", async earlyClose => {
   const sockets = new Set();
   let closed;
   const disconnected = new Promise(done => { closed = done; });
@@ -73,7 +73,7 @@ test.each([false, true])("CDP handshake yanıtı yok veya erken kapanıyor: earl
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   try {
-    await expect(connect(`ws://127.0.0.1:${server.address().port}`, { timeoutMs: 500 }))
+    await expect(connect(`ws://127.0.0.1:${server.address().port}`, { timeoutMs: 100 }))
       .rejects.toThrow(earlyClose ? "CDP bağlantı hatası." : "CDP bağlantısı zaman aşımına uğradı.");
     await disconnected;
   } finally {

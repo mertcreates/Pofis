@@ -222,12 +222,18 @@ async function runFixture(directory, { startupOnly, group }) {
     console.log(`PASS [${group || "yaşam döngüsü"}]: ${name} (${((now - lastPass) / 1000).toFixed(2)} s)`);
     lastPass = now;
   };
+  let variantsTask;
+  let variantsPromise;
+  const ensureVariants = () => variantsPromise ||= (async () => {
+    if (!variantsTask) return;
+    const variants = await variantsTask.done;
+    assert.equal(variants.code, 0, variants.output);
+    passed("kabul grubunun ZIP'leri hazır");
+  })();
   try {
     if (!startupOnly) {
-      console.log("Dağıtım testleri için ZIP paketleri hazırlanıyor…");
-      const variants = await ps(`& ${quote(join(__dirname, "fixtures/release-variants.ps1"))} -SourceArchive ${quote(join(releases, candidate.url))} -OutputDirectory ${quote(directory)} -BaseVersion ${quote(candidate.version)} -Group ${quote(group || "all")}`).done;
-      assert.equal(variants.code, 0, variants.output);
-      passed("kabul grubunun ZIP'leri hazır");
+      console.log("Dağıtım testleri için ZIP paketleri arka planda hazırlanıyor…");
+      variantsTask = ps(`& ${quote(join(__dirname, "fixtures/release-variants.ps1"))} -SourceArchive ${quote(join(releases, candidate.url))} -OutputDirectory ${quote(directory)} -BaseVersion ${quote(candidate.version)} -Group ${quote(group || "all")}`);
     }
     if (group !== "recovery") {
       const policy = await ps("Get-ExecutionPolicy", "Restricted").done;
@@ -260,6 +266,7 @@ async function runFixture(directory, { startupOnly, group }) {
         await mkdir(join(profile, "work-plans"), { recursive: true });
         const planPath = join(profile, "work-plans", `${"a".repeat(64)}.json`);
         await writeFile(planPath, plan);
+        await ensureVariants();
         active = previousManifest ? candidate
           : JSON.parse((await readFile(join(directory, `${updatedVersion}.json`), "utf8")).replace(/^\uFEFF/, ""));
         // Non-interactive execution must refuse to close the running release without consent.
@@ -303,6 +310,7 @@ async function runFixture(directory, { startupOnly, group }) {
         await close();
         passed("başlangıç hatasından önce çalışan sürüm kuruldu");
       }
+      await ensureVariants();
       active = JSON.parse((await readFile(join(directory, `${brokenVersion}.json`), "utf8")).replace(/^\uFEFF/, ""));
       const failed = await expectInstall(false);
       assert.match(failed.output, /42/);
@@ -372,6 +380,7 @@ async function runFixture(directory, { startupOnly, group }) {
     throw error;
   } finally {
     cdp?.close();
+    await stopProcessTree(variantsTask?.child);
     // Uninstall may already have removed the entire installation.
     await stopProcessTree(debugChild);
     await ps(`Get-Process | Where-Object { $_.Path -like ${quote(install + "\\versions\\*")} } | Stop-Process -Force`).done;

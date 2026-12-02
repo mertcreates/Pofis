@@ -55,7 +55,7 @@ test("CI çalıştırıcısı miras alınan süreç grubunu sinyal kurulumu gere
     { platform: "win32", inherited: true, initialize: false, detached: false },
     { platform: "win32", inherited: false, initialize: false, detached: false },
   ];
-  for (const { platform, inherited, initialize, detached } of cases) {
+  await Promise.all(cases.map(async ({ platform, inherited, initialize, detached }) => {
     const script = `
       const { EventEmitter } = require('node:events');
       const childProcess = require('node:child_process');
@@ -78,7 +78,7 @@ test("CI çalıştırıcısı miras alınan süreç grubunu sinyal kurulumu gere
     else delete env.POFIS_CI_PROCESS_GROUP;
     const { stdout } = await promisify(execFile)(process.execPath, ["-e", script], { env, windowsHide: true });
     expect(JSON.parse(stdout.trim())).toEqual({ detached, childGroup: platform !== "win32" || inherited ? "1" : null });
-  }
+  }));
 });
 
 test("iptal edilen CI komutu hazır alt süreçlerini de kapatır", async () => {
@@ -185,6 +185,7 @@ test("derleme iki test grubunu bekler; test hatası panoyu ve paketlemeyi durdur
       execute: async (_command, args) => {
         calls.push(args);
         if (args[0] === "test" && args.includes("./src")) {
+          expect(args).toEqual(["test", "--parallel=4", "./src"]);
           if (failApplication) throw failure;
           return new Promise(done => { finishApplication = done; });
         }
@@ -368,7 +369,7 @@ test("Intel derlemesi ARM paketini bekler; paket veya Intel hatası yayın önce
   }
 });
 
-test.each(["darwin-x64", "linux-x64"])("%s ARM çıktısını yeniden derlemeden paketler; araçlar native Bun kullanır", async targetId => {
+test.concurrent.each(["darwin-x64", "linux-x64"])("%s ARM çıktısını yeniden derlemeden paketler; araçlar native Bun kullanır", async targetId => {
   const linux = targetId === "linux-x64";
   const platform = linux ? "linux" : "darwin";
   const directory = await realpath(await mkdtemp(join(tmpdir(), "pofis-intel-ci-")));
@@ -436,6 +437,9 @@ test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; y
   expect(workflow.jobs.build.strategy.matrix.include).toEqual([
     { target: "win32-x64", runner: "windows-2022" }, { target: "darwin-arm64", runner: "macos-15" },
   ]);
+  for (const name of ["begin", "cleanup", "prepare", "validate_site", "publish"]) {
+    expect(workflow.jobs[name]["runs-on"]).toBe("ubuntu-latest");
+  }
   expect(workflow.jobs.build.env.POFIS_ISOLATED_DESKTOP).toBe("1");
   const steps = workflow.jobs.build.steps;
   const cache = steps.find(step => step.with?.path?.includes("pofis-downloads"));
@@ -457,6 +461,8 @@ test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; y
   }
   const validation = workflow.jobs.validate_site;
   expect(validation.steps.find(step => step.uses?.startsWith("actions/checkout@")).with.repository).toBe("mertcreates/pofis-landing");
+  expect(validation.steps.find(step => step.uses?.startsWith("actions/cache@")).with.key).toContain("site/bun.lock");
+  expect(validation.steps.find(step => step.uses?.startsWith("oven-sh/setup-bun@")).with["bun-version"]).toBe("1.4.3");
   expect(validation.steps.some(step => JSON.stringify(step).includes("secrets."))).toBe(false);
   expect(workflow.jobs.publish.needs).toContain("validate_site");
   expect(workflow.jobs.publish.steps.some(step => /bun (?:install|run build)/.test(step.run || ""))).toBe(false);

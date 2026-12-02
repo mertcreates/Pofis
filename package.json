@@ -11,6 +11,7 @@
     "start": "bun --bun next start --hostname 127.0.0.1",
     "typecheck": "bun check",
     "test": "bun test",
+    "test:all": "bun test --parallel=8 ./src ./electron ./scripts/electron",
     "desktop": "bun scripts/electron/launch.cjs",
     "desktop:scenarios": "bun scripts/electron/scenarios.cjs",
     "desktop:install": "bun node_modules/electron/install.js",

@@ -8,6 +8,7 @@
 - Ürün kapsamı için [PRODUCT.md](PRODUCT.md), arayüz kararları için [DESIGN.md](DESIGN.md), Pofi metinleri için [ton rehberini](docs/brand/pofi-tone-guide.md) kullan. Günlük içerik ve seçim değişikliklerinde [Pofi notları rehberindeki](docs/pofi-notes.md) sahipleri izle.
 - [Doğrulama rehberinden](docs/verification.md) değişikliğe uygun kontrolleri seç. Beklenen sonucu sözleşmedeki somut senaryodan al; sonucu ve kanıtın sınırlarını bildir. Belge değişikliğinde yerel bağlantıları ve kodla tutarlılığı kontrol et.
 - Açık işleri [görev listesinde](tasks/todo.md) tut. Tamamlanan doğrulamaların geçici çıktılarını [sonuçların yönetimine](docs/verification.md#sonuçların-yönetimi) göre temizle; geçerli kararları sahibi belgede koru.
+- Yavaşlık hata sayılır: bir test, derleme veya akış süründüğünde beklemeyi bırakıp darboğazı ölçerek bul, yeniden çalıştırmadan önce düzelt ve kalıcı dersleri [doğrulama](docs/verification.md) ile [test bakımı](docs/test-value.md) belgelerine işle. Tam test paketi için `bun run test:all` (`--parallel=8`) kullan.
 
 ## Talimat ve iletişim dili
 

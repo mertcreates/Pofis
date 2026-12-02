@@ -118,8 +118,10 @@ async function worker() {
       if (failuresInARow >= 3) stop = true;
     }
     completed++;
-    await checkpoint();
-    if (completed % 10 === 0) console.log(JSON.stringify(summary()));
+    if (completed % 10 === 0 || stop) {
+      await checkpoint();
+      if (completed % 10 === 0) console.log(JSON.stringify(summary()));
+    }
     await Bun.sleep(250);
   }
 }

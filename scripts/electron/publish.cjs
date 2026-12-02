@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
-const { readFile, writeFile, appendFile, mkdir, open, rm } = require("node:fs/promises");
+const { createWriteStream } = require("node:fs");
+const { readFile, writeFile, appendFile, mkdir, rm } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 const { platformTarget } = require("../../electron/platform.cjs");
 const { validReleaseManifest, archiveName } = require("../../electron/release-manifest.cjs");
@@ -129,16 +130,72 @@ async function readAsset(release, name, raw = false) {
   return raw ? response : response.json();
 }
 
-async function recover(version, id, release, allowCleanup = true) {
+async function writeVerifiedDownload(response, manifest, archive) {
+  const stream = createWriteStream(archive, { flags: "w" });
+  let streamError = null;
+  let closed = false;
+  let resolveClosed;
+  const onClose = new Promise(resolve => { resolveClosed = resolve; });
+  const handleError = error => { streamError ||= error; };
+  const handleClose = () => {
+    closed = true;
+    resolveClosed();
+  };
+  stream.on("error", handleError);
+  stream.once("close", handleClose);
+  const waitDrain = () => new Promise((resolve, reject) => {
+    if (streamError) { reject(streamError); return; }
+    if (closed) { reject(new Error("İndirme dosyası beklenmedik biçimde kapandı.")); return; }
+    const cleanup = () => {
+      stream.off("drain", onDrain);
+      stream.off("error", onError);
+      stream.off("close", onClosedEarly);
+    };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onError = error => { cleanup(); reject(error); };
+    const onClosedEarly = () => {
+      cleanup();
+      reject(streamError || new Error("İndirme dosyası beklenmedik biçimde kapandı."));
+    };
+    stream.once("drain", onDrain);
+    stream.once("error", onError);
+    stream.once("close", onClosedEarly);
+  });
+  try {
+    await verifyDownload(response, manifest, async chunk => {
+      if (streamError) throw streamError;
+      if (!stream.write(chunk)) await waitDrain();
+    });
+    if (streamError) throw streamError;
+    await new Promise((resolve, reject) => {
+      const cleanup = () => { stream.off("error", onEndError); };
+      const onEndError = error => { cleanup(); reject(error); };
+      stream.once("error", onEndError);
+      stream.end(() => { cleanup(); resolve(); });
+    });
+    if (!closed) await onClose;
+  } catch (error) {
+    stream.destroy();
+    if (!closed) await onClose;
+    await rm(archive, { force: true });
+    throw error;
+  } finally {
+    stream.off("error", handleError);
+    stream.off("close", handleClose);
+  }
+}
+
+async function recover(version, id, release, allowCleanup = true, { writeOutput = true, verified } = {}) {
   const names = assetNames(version, id);
   const present = names.filter(name => release.assets.some(asset => asset.name === name && asset.state === "uploaded"));
   if (present.length !== names.length) {
     if (!release.draft || !allowCleanup) throw new Error(`Sürüm paketi eksik: ${id}`);
     // These are only this platform's incomplete, generated draft assets, never published files.
-    for (const asset of release.assets.filter(asset => names.includes(asset.name))) {
-      await api(`releases/assets/${asset.id}`, { method: "DELETE" });
-    }
-    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "reuse=false\n");
+    await Promise.all(
+      release.assets.filter(asset => names.includes(asset.name))
+        .map(asset => api(`releases/assets/${asset.id}`, { method: "DELETE" })),
+    );
+    if (writeOutput && process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "reuse=false\n");
     return false;
   }
   const manifest = await readAsset(release, manifestName(id));
@@ -146,21 +203,22 @@ async function recover(version, id, release, allowCleanup = true) {
   const directory = releaseDirectory(id);
   await mkdir(join(directory, version), { recursive: true });
   const archive = join(directory, version, names[0]);
-  const file = await open(archive, "w");
-  try {
-    await verifyDownload(await readAsset(release, names[0], true), manifest, chunk => file.writeFile(chunk));
-  } catch (error) { await file.close(); await rm(archive, { force: true }); throw error; }
-  await file.close();
+  const [archiveResponse, installerResponse] = await Promise.all([
+    readAsset(release, names[0], true),
+    readAsset(release, installerAsset(id), true),
+  ]);
+  const [, installerText] = await Promise.all([
+    writeVerifiedDownload(archiveResponse, manifest, archive),
+    installerResponse.text(),
+  ]);
   const local = { ...manifest, url: `${version}/${names[0]}` };
   await writeFile(join(directory, "latest.json"), JSON.stringify(local, null, 2) + "\n");
-  {
-    const response = await readAsset(release, installerAsset(id), true);
-    const installer = normalizeInstaller(await response.text());
-    const canonical = normalizeInstaller(await readFile(join(__dirname, installerFile(id)), "utf8"));
-    if (installer !== canonical) throw new Error("Kurulum betiği kaynak commit ile eşleşmiyor.");
-    await writeFile(join(directory, installerFile(id)), installer);
-  }
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "reuse=true\n");
+  const installer = normalizeInstaller(installerText);
+  const canonical = normalizeInstaller(await readFile(join(__dirname, installerFile(id)), "utf8"));
+  if (installer !== canonical) throw new Error("Kurulum betiği kaynak commit ile eşleşmiyor.");
+  await writeFile(join(directory, installerFile(id)), installer);
+  if (verified) verified.set(id, { manifest, archive });
+  if (writeOutput && process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "reuse=true\n");
   console.log(`${id}: daha önce doğrulanmış paket indirildi; yeniden derleme gerekmiyor.`);
   return true;
 }
@@ -194,7 +252,7 @@ async function changedFiles(site) {
   return paths;
 }
 
-async function prepare(site, version) {
+async function prepare(site, version, verified) {
   await assertSite(site, version);
   await changedFiles(site);
   for (const id of TARGETS) {
@@ -202,7 +260,7 @@ async function prepare(site, version) {
     const local = JSON.parse(await readFile(join(directory, "latest.json"), "utf8"));
     if (local.version !== version) throw new Error(`Sürüm eşleşmiyor: ${id}`);
     await prepareSite({ siteDirectory: site, releaseDirectory: directory,
-      installerPath: join(directory, installerFile(id)) });
+      installerPath: join(directory, installerFile(id)), verified: verified?.get(id) });
   }
   await prepareChangelog({ siteDirectory: site, version });
   await changedFiles(site);
@@ -239,20 +297,21 @@ async function publish(site, version) {
   const paths = await changedFiles(site);
   const release = await getRelease(version);
   assertRelease(release, version);
-  for (const id of TARGETS) {
+  const manifests = new Map(await Promise.all(TARGETS.map(async id => {
     const manifest = await readAsset(release, manifestName(id));
     assertManifest(manifest, version, id);
     const local = JSON.parse(await readFile(join(site, "public/releases", targetFor(id).releaseDirectory, "latest.json"), "utf8"));
     if (JSON.stringify(local) !== JSON.stringify(manifest)) throw new Error(`Site ve sürüm manifestleri farklı: ${id}`);
-  }
+    return [id, manifest];
+  })));
   if (release.draft) {
     await api(`releases/${release.id}`, { method: "PATCH", body: { draft: false, make_latest: "true" } });
   }
   // Verify anonymous delivery before changing the live manifest pointer.
-  for (const id of TARGETS) {
-    const manifest = await readAsset(release, manifestName(id));
+  await Promise.all(TARGETS.map(async id => {
+    const manifest = manifests.get(id);
     await verifyDownload(await fetch(manifest.url, { signal: AbortSignal.timeout(180000) }), manifest);
-  }
+  }));
   if (!paths.length) { console.log("Site bu sürümde güncel"); return; }
   await run("git", ["add", "--", ...paths], site);
   await run("git", ["-c", "user.name=Mert Ercan", "-c", "user.email=me@mertercan.com", "commit", "-m", `Pofis ${version}`], site);
@@ -263,47 +322,59 @@ async function publish(site, version) {
 }
 
 async function verifyLiveOnce(site, version) {
-  for (const id of TARGETS) {
-    const path = `releases/${targetFor(id).releaseDirectory.replaceAll("\\", "/")}/latest.json`;
-    const response = await fetch(`https://pofis.app/${path}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    if (!response.ok || !response.headers.get("content-type")?.includes("application/json") ||
-        !response.headers.get("cache-control")?.includes("no-store")) throw new Error(`Canlı manifest/başlıklar hazır değil: ${id}`);
-    const actual = await response.json();
-    assertManifest(actual, version, id);
-    const expected = JSON.parse(await readFile(join(site, "public", path), "utf8"));
-    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Canlı manifest farklı: ${id}`);
-  }
-  for (const name of ["install.ps1", "install.sh"]) {
-    const expected = normalizeInstaller(await readFile(join(site, "public", name), "utf8"));
-    const installer = await fetch(`https://pofis.app/${name}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    if (!installer.ok || !installer.headers.get("content-type")?.includes("text/plain") ||
-        !installer.headers.get("cache-control")?.includes("no-store")) {
-      throw new Error(`Kurulum betiği HTTP başlıkları hazır değil: ${name} (HTTP ${installer.status}, Content-Type: ${installer.headers.get("content-type")}, Cache-Control: ${installer.headers.get("cache-control")})`);
-    }
-    if (normalizeInstaller(await installer.text()) !== expected) {
-      throw new Error(`Yayındaki kurulum betiğinin içeriği farklı: ${name}`);
-    }
-  }
-  const changelogResponse = await fetch("https://pofis.app/releases/changelog.json", {
-    cache: "no-store", signal: AbortSignal.timeout(10000),
-  });
-  if (!changelogResponse.ok || !changelogResponse.headers.get("content-type")?.includes("application/json") ||
-      !changelogResponse.headers.get("cache-control")?.includes("no-store") ||
-      changelogResponse.headers.get("x-content-type-options") !== "nosniff") {
-    throw new Error("Canlı sürüm geçmişi veya başlıkları hazır değil.");
-  }
-  const changelog = await changelogResponse.json();
-  const expectedChangelog = await readChangelog(version);
-  if (JSON.stringify(changelog) !== JSON.stringify(expectedChangelog)) {
-    throw new Error("Canlı sürüm geçmişi kaynak katalogla eşleşmiyor.");
-  }
-  const page = await fetch("https://pofis.app/", { signal: AbortSignal.timeout(10000) });
-  if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) throw new Error("Tanıtım sayfası henüz hazır değil.");
+  const checks = [
+    ...TARGETS.map(async id => {
+      const path = `releases/${targetFor(id).releaseDirectory.replaceAll("\\", "/")}/latest.json`;
+      const [response, expected] = await Promise.all([
+        fetch(`https://pofis.app/${path}`, { cache: "no-store", signal: AbortSignal.timeout(10000) }),
+        readFile(join(site, "public", path), "utf8").then(JSON.parse),
+      ]);
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json") ||
+          !response.headers.get("cache-control")?.includes("no-store")) throw new Error(`Canlı manifest/başlıklar hazır değil: ${id}`);
+      const actual = await response.json();
+      assertManifest(actual, version, id);
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Canlı manifest farklı: ${id}`);
+    }),
+    ...["install.ps1", "install.sh"].map(async name => {
+      const [expected, installer] = await Promise.all([
+        readFile(join(site, "public", name), "utf8").then(normalizeInstaller),
+        fetch(`https://pofis.app/${name}`, { cache: "no-store", signal: AbortSignal.timeout(10000) }),
+      ]);
+      if (!installer.ok || !installer.headers.get("content-type")?.includes("text/plain") ||
+          !installer.headers.get("cache-control")?.includes("no-store")) {
+        throw new Error(`Kurulum betiği HTTP başlıkları hazır değil: ${name} (HTTP ${installer.status}, Content-Type: ${installer.headers.get("content-type")}, Cache-Control: ${installer.headers.get("cache-control")})`);
+      }
+      if (normalizeInstaller(await installer.text()) !== expected) {
+        throw new Error(`Yayındaki kurulum betiğinin içeriği farklı: ${name}`);
+      }
+    }),
+    (async () => {
+      const [changelogResponse, expectedChangelog] = await Promise.all([
+        fetch("https://pofis.app/releases/changelog.json", { cache: "no-store", signal: AbortSignal.timeout(10000) }),
+        readChangelog(version),
+      ]);
+      if (!changelogResponse.ok || !changelogResponse.headers.get("content-type")?.includes("application/json") ||
+          !changelogResponse.headers.get("cache-control")?.includes("no-store") ||
+          changelogResponse.headers.get("x-content-type-options") !== "nosniff") {
+        throw new Error("Canlı sürüm geçmişi veya başlıkları hazır değil.");
+      }
+      const changelog = await changelogResponse.json();
+      if (JSON.stringify(changelog) !== JSON.stringify(expectedChangelog)) {
+        throw new Error("Canlı sürüm geçmişi kaynak katalogla eşleşmiyor.");
+      }
+    })(),
+    (async () => {
+      const page = await fetch("https://pofis.app/", { signal: AbortSignal.timeout(10000) });
+      if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) throw new Error("Tanıtım sayfası henüz hazır değil.");
+    })(),
+  ];
+  await Promise.all(checks);
 }
 
 async function verifyLive(site, version) {
   const until = Date.now() + 300000;
   let last = "Workers yayını bekleniyor.";
+  let waitMs = 3000;
   while (Date.now() < until) {
     try {
       await verifyLiveOnce(site, version);
@@ -313,7 +384,8 @@ async function verifyLive(site, version) {
       last = error.message;
       console.log(`Workers yayını bekleniyor: ${last}`);
     }
-    await delay(10000);
+    await delay(waitMs);
+    waitMs = Math.min(10000, waitMs + 2000);
   }
   throw new Error(`Workers yayını 5 dakikada doğrulanamadı: ${last}`);
 }
@@ -342,13 +414,14 @@ async function main() {
   else if (action === "prepare") {
     const release = await getRelease(version);
     assertRelease(release, version);
-    for (const id of TARGETS) await recover(version, id, release, false);
-    await prepare(site, version);
+    const verified = new Map();
+    await Promise.all(TARGETS.map(id => recover(version, id, release, false, { writeOutput: false, verified })));
+    await prepare(site, version, verified);
   } else if (action === "publish") await publish(site, version);
   else if (action === "verify") await verifyLive(site, version);
   else throw new Error("Yayın adımı: check-site|begin|recover|stage|prepare|publish|verify|cleanup");
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { assertManifest, assertPublicChanges, assertNoDowngrade, verifyDownload, targetFor,
+module.exports = { assertManifest, assertPublicChanges, assertNoDowngrade, verifyDownload, writeVerifiedDownload, targetFor,
   readAsset, recover, releaseBody, assertRelease, cleanupDraft, verifyLiveOnce, beginRelease };

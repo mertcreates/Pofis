@@ -341,8 +341,19 @@ async function run() {
         });
         return state.result?.value === true;
       }, 30000, "Pofi Mini penceresi açılmadı.");
-      // Give React hydration time to attach the real button action before clicking.
-      await Bun.sleep(500);
+      // Wait until React hydration attaches the real click handler before clicking.
+      await until(async () => {
+        const result = await miniPage.send("Runtime.evaluate", {
+          expression: `(() => {
+            const button = document.querySelector('.pofi-mini-pin');
+            if (!button) return false;
+            const key = Object.keys(button).find(name => name.startsWith('__reactProps$'));
+            return key ? typeof button[key]?.onClick === 'function' : false;
+          })()`,
+          returnByValue: true,
+        });
+        return result.result?.value === true;
+      }, 10000, "Pofi Mini sabitleme düğmesi etkileşime hazır olmadı.");
       const pinBefore = await miniPage.send("Runtime.evaluate", {
         expression: "window.pofisMini.get()", awaitPromise: true, returnByValue: true,
       });

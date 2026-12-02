@@ -32,7 +32,7 @@ Canlı giriş, TRT PDKS hesabı ve kurum kaynağına ağ erişimi gerektirir. Ka
 ## Doğrulama ve üretim çalıştırması
 
 ```powershell
-bun test ./src ./electron ./scripts/electron
+bun test --parallel=8 ./src ./electron ./scripts/electron
 bun run typecheck
 bun run build
 bun run start

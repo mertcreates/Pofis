@@ -2,13 +2,13 @@ const { test, expect } = require("bun:test");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createHash } = require("node:crypto");
-const { mkdtemp, mkdir, writeFile, rm } = require("node:fs/promises");
+const { mkdtemp, mkdir, writeFile, readFile, access, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { version } = require("../../package.json");
 const { readChangelog } = require("./prepare-site.cjs");
 const { assertVersion } = require("./ci-build.cjs");
-const { assertManifest, assertPublicChanges, assertNoDowngrade, verifyDownload, targetFor,
+const { assertManifest, assertPublicChanges, assertNoDowngrade, verifyDownload, writeVerifiedDownload, targetFor,
   readAsset, recover, releaseBody, assertRelease, cleanupDraft, verifyLiveOnce, beginRelease } = require("./publish.cjs");
 
 test("yayın sürümü kaynak sürümüyle tam eşleşir", () => {
@@ -65,6 +65,32 @@ test("akışlı indirme eksik, fazla ve aynı boyutta bozuk veriyi reddeder", as
   await expect(verifyDownload(new Response(Buffer.concat([bytes, bytes])), manifest)).rejects.toThrow();
   await expect(verifyDownload(new Response(Buffer.alloc(bytes.length)), manifest)).rejects.toThrow();
   await expect(verifyDownload(new Response("", { status: 404 }), manifest)).rejects.toThrow();
+});
+
+test("writeVerifiedDownload çok parçalı akışı diske yazar; bozuk veride kısmi dosyayı siler", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "pofis-write-verified-"));
+  const chunks = [Buffer.alloc(70 * 1024, 0x41), Buffer.alloc(70 * 1024, 0x42), Buffer.from("son-parca")];
+  const full = Buffer.concat(chunks);
+  const manifest = { size: full.length, sha256: createHash("sha256").update(full).digest("hex") };
+  const streamFrom = parts => new ReadableStream({
+    start(controller) {
+      for (const part of parts) controller.enqueue(part);
+      controller.close();
+    },
+  });
+  const okPath = join(directory, "valid.zip");
+  const badPath = join(directory, "corrupt.zip");
+  try {
+    await writeVerifiedDownload(new Response(streamFrom(chunks)), manifest, okPath);
+    expect(await readFile(okPath)).toEqual(full);
+    const corrupt = Buffer.from(full);
+    corrupt[0] ^= 0xff;
+    await expect(writeVerifiedDownload(new Response(streamFrom([corrupt.subarray(0, 4096), corrupt.subarray(4096)])), manifest, badPath))
+      .rejects.toThrow("SHA-256");
+    await expect(access(badPath)).rejects.toHaveProperty("code", "ENOENT");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("asset içeriğini octet-stream ile alır; API metadatasını manifest sanmaz", async () => {
@@ -268,7 +294,7 @@ test("HTTPS kontrolü CRLF/LF farkını kabul eder; değişen içerik ve eksik b
       if (path === "") return new Response("<html></html>", { headers: { "Content-Type": "text/html" } });
       if (path === "install.ps1" || path === "install.sh") return new Response(
         path === "install.ps1" ? installer : "#!/bin/bash\necho Pofis\n",
-        { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": cache } });
+        { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": path === "install.ps1" ? cache : "no-store" } });
       throw new Error(`Beklenmeyen adres: ${url}`);
     };
     await verifyLiveOnce(site, version);
@@ -283,6 +309,31 @@ test("HTTPS kontrolü CRLF/LF farkını kabul eder; değişen içerik ve eksik b
     catalogue = await readChangelog(version);
     catalogueHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "" };
     await expect(verifyLiveOnce(site, version)).rejects.toThrow("Canlı sürüm geçmişi veya başlıkları hazır değil");
+    catalogueHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
+    let inFlight = 0;
+    let peak = 0;
+    let releaseGate;
+    const gate = new Promise(resolve => { releaseGate = resolve; });
+    const safetyTimer = setTimeout(releaseGate, 500);
+    globalThis.fetch = async url => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      if (inFlight === 8) releaseGate();
+      await gate;
+      inFlight--;
+      const path = new URL(url).pathname.slice(1);
+      if (manifests.has(path)) return Response.json(manifests.get(path), { headers: { "Cache-Control": "no-store" } });
+      if (path === "releases/changelog.json") return Response.json(catalogue, { headers: catalogueHeaders });
+      if (path === "") return new Response("<html></html>", { headers: { "Content-Type": "text/html" } });
+      if (path === "install.ps1" || path === "install.sh") return new Response(
+        path === "install.ps1" ? installer : "#!/bin/bash\necho Pofis\n",
+        { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": cache } });
+      throw new Error(`Beklenmeyen adres: ${url}`);
+    };
+    try { await verifyLiveOnce(site, version); }
+    finally { clearTimeout(safetyTimer); }
+    expect(peak).toBe(8);
   } finally {
     globalThis.fetch = previousFetch;
     await rm(site, { recursive: true, force: true });

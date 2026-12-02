@@ -2,7 +2,7 @@ const { test, expect } = require("bun:test");
 const { execFile, spawn } = require("node:child_process");
 const { promisify } = require("node:util");
 const { join, resolve } = require("node:path");
-const { mkdtemp, mkdir, copyFile, rm } = require("node:fs/promises");
+const { mkdtemp, mkdir, copyFile, link, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { once } = require("node:events");
 const execute = promisify(execFile);
@@ -12,22 +12,31 @@ const windowsTest = (name, body, timeout = 25000) =>
 const powershell = join(process.env.SystemRoot || "", "System32/WindowsPowerShell/v1.0/powershell.exe");
 const installer = resolve(__dirname, "install.ps1");
 const quote = text => "'" + text.replaceAll("'", "''") + "'";
-// Load only function declarations: tests never download, install or touch a user profile.
+// Parse install.ps1 once per PowerShell process; child scopes dot-source the pre-compiled scriptblocks.
 const definitions = `
 $ErrorActionPreference='Stop'; Set-StrictMode -Version 2;
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new();
 $tokens=$null; $errors=$null;
 $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(installer)}, [ref]$tokens, [ref]$errors);
 if ($errors.Count) { throw ($errors | Out-String) }
-foreach ($statement in $ast.EndBlock.Statements) {
+$script:PofisInstallFunctions = @(foreach ($statement in $ast.EndBlock.Statements) {
   if ($statement -is [Management.Automation.Language.FunctionDefinitionAst]) {
-    . ([scriptblock]::Create($statement.Extent.Text))
+    [scriptblock]::Create($statement.Extent.Text)
   }
-}
+})
+$script:LoadPofisInstallFunctions = { foreach ($fn in $script:PofisInstallFunctions) { . $fn } }
+. $script:LoadPofisInstallFunctions
 function Assert($Value) { if (-not $Value) { throw 'assertion failed' } }
 `;
 const run = (code, timeout = 15000) => execute(powershell, ["-NoProfile", "-NonInteractive", "-Command", definitions + code],
   { timeout, windowsHide: true });
+async function copyExecutableFixture(source, destination) {
+  try { await link(source, destination); }
+  catch (error) {
+    if (!["EXDEV", "EPERM", "EACCES"].includes(error.code)) throw error;
+    await copyFile(source, destination);
+  }
+}
 const fixture = `
 $script:running=$true; $script:closed=0; $script:killed=0; $script:prompts=0;
 $script:owned=[pscustomobject]@{ HasExited=$false; MainWindowHandle=1 };
@@ -108,25 +117,22 @@ function Read-Host { throw 'must not ask' }
 Close-PofisForUpdate; Assert (Wait-PofisClosed);
 `],
   ];
-  // Each child scope gets fresh function definitions and fixture state, sharing one PowerShell startup.
-  const { stdout } = await run(scenarios.map(([name, code]) =>
-    `& { ${definitions}\n${code}\nWrite-Output ${quote(`PASS ${name}`)} }`).join("\n"));
-  for (const [name] of scenarios) expect(stdout).toContain(`PASS ${name}`);
-});
-
-windowsTest("Windows kısayolu native bildirim için Pofis uygulama kimliğini taşır", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pofis-shortcut-"));
-  try {
-    await run(`
-$ShortcutPath=${quote(join(directory, "Pofis.lnk"))}; $UserDataDir=${quote(join(directory, "profile"))};
+  const shortcutDir = await mkdtemp(join(tmpdir(), "pofis-shortcut-"));
+  scenarios.push(["kısayol uygulama kimliği", `
+$ShortcutPath=${quote(join(shortcutDir, "Pofis.lnk"))}; $UserDataDir=${quote(join(shortcutDir, "profile"))};
 Set-PofisShortcut ${quote(process.execPath)};
 $shell=New-Object -ComObject Shell.Application;
 try {
-  $item=$shell.NameSpace(${quote(directory)}).ParseName('Pofis.lnk');
+  $item=$shell.NameSpace(${quote(shortcutDir)}).ParseName('Pofis.lnk');
   Assert ($item.ExtendedProperty('System.AppUserModel.ID') -eq 'app.pofis.client');
 } finally { [Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null }
-`);
-  } finally { await rm(directory, { recursive: true, force: true }); }
+`]);
+  try {
+    // Each child scope gets fresh function definitions and fixture state, sharing one PowerShell startup and AST parse.
+    const { stdout } = await run(scenarios.map(([name, code]) =>
+      `& { . $script:LoadPofisInstallFunctions\n${code}\nWrite-Output ${quote(`PASS ${name}`)} }`).join("\n"));
+    for (const [name] of scenarios) expect(stdout).toContain(`PASS ${name}`);
+  } finally { await rm(shortcutDir, { recursive: true, force: true }); }
 });
 
 windowsTest("Windows gerçek zorla kapatma yalnız izole kurulum sürecini durdurur", async () => {
@@ -137,7 +143,7 @@ windowsTest("Windows gerçek zorla kapatma yalnız izole kurulum sürecini durdu
   try {
     await mkdir(version, { recursive: true });
     const executable = join(version, "Pofis.exe");
-    await copyFile(process.execPath, executable);
+    await copyExecutableFixture(process.execPath, executable);
     const start = async file => {
       const child = spawn(file, ["-e", "console.log('ready'); setInterval(() => {}, 1000)"],
         { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
