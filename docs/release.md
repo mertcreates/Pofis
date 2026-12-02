@@ -42,7 +42,7 @@ Installer sürüm düşürmez. Daha yüksek sürümlü bir geliştirme paketinde
 
 ### Uygulama içi sürüm geçmişi
 
-[Manuel katalog](../src/data/changelog.json), uygulamadaki **Sürüm geçmişi** ekranının tek içerik sahibidir. Yalnız yayımlanacak veya daha önce yayımlanmış sürümleri yeniden eskiye taşır; her kayıtta sürüm, yayın tarihi ve en az bir **Yenilikler**, **Düzeltmeler** veya **Bakım** maddesi bulunur. Metinler kullanıcıya yönelik doğal Türkçeyle elle yazılır; commit geçmişinden veya GitHub Release gövdesinden üretilmez.
+[Manuel katalog](../src/data/changelog.json), uygulamadaki **Sürüm geçmişi** ekranının tek içerik sahibidir. Yalnız yayımlanacak veya daha önce yayımlanmış sürümleri yeniden eskiye taşır; her kayıtta sürüm, yayın tarihi, isteğe bağlı tek cümlelik `summary` özeti ve en az bir **Yenilikler**, **Düzeltmeler** veya **Bakım** maddesi bulunur. Metinler kullanıcıya yönelik doğal Türkçeyle düz metin dizileri olarak elle yazılır; eski istemcilerle uyumluluk ve GitHub sürüm notlarındaki Markdown kaçışlaması nedeniyle ham Markdown sözdizimi yazılmaz. Uygulama içi gösterimdeki [not ayrıştırıcısı](../src/domain/changelog.ts) (`parseChangelogNote`) kısa `Konu: açıklama` ön eklerini, klavye kısayollarını (`Command+Alt+P` vb.) ve Telegram komutlarını (`/durum` vb.) otomatik biçimlendirir; sürüm notları commit geçmişinden veya GitHub Release gövdesinden üretilmez.
 
 Yeni sürüm hazırlanırken `package.json` ile kataloğun ilk kaydı aynı sürüm olmalıdır. Tarih `YYYY-MM-DD` biçiminde geçerli bir takvim günüdür; hazırlıkta planlanan tarih yazılır ve yayın başka güne kalırsa yayımdan önce güncellenir. Geçmiş kayıtlar Git geçmişi ve gerçek yayın bilgileriyle karşılaştırılarak elle düzenlenir; küçük değişiklikler kullanıcıya etkisine göre birleştirilir.
 

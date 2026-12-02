@@ -510,8 +510,10 @@ export const ui = {
     title: "Sürüm geçmişi",
     nav: "Sürüm geçmişi",
     current: "Bu sürüm",
+    newRelease: "Yeni sürüm",
     back: "Girişe dön",
     openVersion: version => `Pofis v${version} sürüm geçmişini aç`,
+    showOlder: count => `Daha eski sürümleri göster (${count})`,
     categories: {
       features: "Yenilikler",
       fixes: "Düzeltmeler",

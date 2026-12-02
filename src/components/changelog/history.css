@@ -27,7 +27,6 @@
 }
 
 .changelog-timeline {
-  position: relative;
   display: grid;
   gap: 0;
   margin: 0;
@@ -35,22 +34,119 @@
   list-style: none;
 }
 
-.changelog-timeline::before {
+.changelog-release {
+  display: grid;
+  grid-template-columns: 168px 13px minmax(0, 1fr);
+  column-gap: 24px;
+  min-width: 0;
+  scroll-margin-top: 24px;
+}
+
+.changelog-meta {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 32px;
+  padding-bottom: 36px;
+}
+
+.changelog-stop:first-child .changelog-meta {
+  top: 24px;
+  padding-top: 0;
+}
+
+.changelog-stop:last-child .changelog-meta {
+  padding-bottom: 0;
+}
+
+.changelog-meta-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.changelog-meta h2 {
+  margin: 0;
+  font-size: var(--modal-title-size);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-meta h2:focus {
+  outline: 0;
+}
+
+.changelog-meta h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.changelog-stop[data-latest] .changelog-meta h2,
+.changelog-stop[data-target] .changelog-meta h2 {
+  color: var(--accent-text);
+}
+
+.changelog-meta time {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-badge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.changelog-badge.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.changelog-badge.is-new {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.changelog-rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.changelog-rail::before {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 6px;
+  top: 0;
+  bottom: 0;
+  left: 50%;
   width: 1px;
+  transform: translateX(-50%);
   background: var(--line);
 }
 
-.changelog-stop {
-  position: relative;
-  display: grid;
-  grid-template-columns: 13px minmax(0, 1fr);
-  gap: 19px;
-  min-width: 0;
+.changelog-stop:first-child .changelog-rail::before {
+  top: 13px;
+}
+
+.changelog-stop:last-child:not(:only-child) .changelog-rail::before {
+  top: 0;
+  bottom: auto;
+  height: 45px;
+}
+
+.changelog-stop:only-child .changelog-rail::before {
+  display: none;
 }
 
 .changelog-marker {
@@ -58,104 +154,131 @@
   z-index: 1;
   width: 9px;
   height: 9px;
-  margin: 7px 0 0 2px;
+  margin-top: 40px;
   border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--muted);
   box-shadow: 0 0 0 1px var(--line);
 }
 
+.changelog-stop:first-child .changelog-marker {
+  margin-top: 8px;
+}
+
 .changelog-stop[data-latest] .changelog-marker,
 .changelog-stop[data-target] .changelog-marker {
   width: 13px;
   height: 13px;
-  margin: 5px 0 0;
+  margin-top: 38px;
   background: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.changelog-release {
+.changelog-stop:first-child[data-latest] .changelog-marker,
+.changelog-stop:first-child[data-target] .changelog-marker {
+  margin-top: 6px;
+}
+
+.changelog-body {
   min-width: 0;
-  padding: 0 0 36px;
+  padding-top: 32px;
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--line);
 }
 
-.changelog-stop:last-child .changelog-release {
+.changelog-stop:first-child .changelog-body {
+  padding-top: 0;
+}
+
+.changelog-stop:last-child .changelog-body {
   padding-bottom: 0;
+  border-bottom: 0;
 }
 
-.changelog-release-header {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-}
-
-.changelog-release-header h2 {
-  margin: 0;
-  font-size: var(--modal-title-size);
-  line-height: 1.3;
-}
-
-.changelog-stop[data-latest] .changelog-release-header h2,
-.changelog-stop[data-target] .changelog-release-header h2 {
-  color: var(--accent-text);
-}
-
-.changelog-release-header time {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.changelog-current {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  padding: 3px 8px;
-  border-radius: var(--radius-control);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 600;
+.changelog-summary {
+  max-width: 62ch;
+  margin: 0 0 18px;
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 
 .changelog-groups {
   display: grid;
-  gap: 0;
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
+  gap: 20px;
 }
 
-.changelog-group {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.changelog-group h3 {
-  margin: 2px 0 0;
+.changelog-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
   color: var(--secondary);
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
-.changelog-group ul {
+.changelog-group-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.changelog-group.is-features .changelog-group-dot {
+  background: var(--accent);
+}
+
+.changelog-group.is-fixes .changelog-group-dot {
+  background: var(--success);
+}
+
+.changelog-group.is-maintenance .changelog-group-dot {
+  background: var(--muted);
+}
+
+.changelog-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  max-width: 66ch;
   margin: 0;
   padding-left: 18px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
-.changelog-group li {
+.changelog-list li {
   padding-left: 2px;
+  text-wrap: pretty;
 }
 
-@media (max-width: 600px) {
+.changelog-list li::marker {
+  color: var(--control);
+}
+
+.changelog-older-row {
+  display: grid;
+  grid-template-columns: 168px 13px minmax(0, 1fr);
+  column-gap: 24px;
+}
+
+.changelog-older-slot {
+  grid-column: 3;
+  min-width: 0;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.changelog-older {
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
   .changelog-page {
     padding-bottom: 24px;
   }
@@ -165,17 +288,61 @@
     gap: 8px;
     margin-bottom: 24px;
   }
-  .changelog-stop {
-    gap: 15px;
-  }
   .changelog-release {
-    padding-bottom: 32px;
+    grid-template-columns: 13px minmax(0, 1fr);
+    column-gap: 15px;
   }
-  .changelog-group {
-    grid-template-columns: 1fr;
-    gap: 8px;
+  .changelog-rail {
+    grid-column: 1;
+    grid-row: 1 / 3;
   }
-  .changelog-group h3 {
-    margin-top: 0;
+  .changelog-meta {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-top: 28px;
+    padding-bottom: 14px;
+  }
+  .changelog-stop:first-child .changelog-meta {
+    top: 0;
+    padding-top: 0;
+  }
+  .changelog-stop:last-child .changelog-meta {
+    padding-bottom: 14px;
+  }
+  .changelog-badge {
+    margin-top: 2px;
+  }
+  .changelog-body {
+    grid-column: 2;
+    grid-row: 2;
+    padding-top: 0;
+    padding-bottom: 28px;
+  }
+  .changelog-stop:not(:first-child) .changelog-marker {
+    margin-top: 36px;
+  }
+  .changelog-stop:not(:first-child)[data-latest] .changelog-marker,
+  .changelog-stop:not(:first-child)[data-target] .changelog-marker {
+    margin-top: 34px;
+  }
+  .changelog-stop:last-child:not(:only-child) .changelog-rail::before {
+    height: 41px;
+  }
+  .changelog-older-row {
+    grid-template-columns: 13px minmax(0, 1fr);
+    column-gap: 15px;
+  }
+  .changelog-older-slot {
+    grid-column: 2;
+    margin-top: 28px;
+  }
+  .changelog-older {
+    min-height: 44px;
   }
 }

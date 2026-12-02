@@ -4,9 +4,20 @@ export const UPDATE_DISMISSED_KEY = "pofis:update-dismissed:v1";
 export type ChangelogRelease = {
   version: string;
   publishedOn: string;
+  summary?: string;
   features?: readonly string[];
   fixes?: readonly string[];
   maintenance?: readonly string[];
+};
+
+export type ChangelogNoteSegment =
+  | { kind: "text"; value: string }
+  | { kind: "kbd"; value: string }
+  | { kind: "code"; value: string };
+
+export type ParsedChangelogNote = {
+  lead: string | null;
+  body: readonly ChangelogNoteSegment[];
 };
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -37,6 +48,12 @@ function releaseFrom(value: unknown): ChangelogRelease {
     throw new Error("Sürüm geçmişi kimliği veya tarihi geçersiz.");
   }
   const parsed: ChangelogRelease = { version: release.version, publishedOn: release.publishedOn };
+  if (release.summary !== undefined) {
+    if (typeof release.summary !== "string" || !release.summary.trim()) {
+      throw new Error("Sürüm geçmişi özeti geçersiz.");
+    }
+    parsed.summary = release.summary.trim();
+  }
   let itemCount = 0;
   for (const group of GROUPS) {
     const items = release[group];
@@ -92,4 +109,41 @@ export function shouldShowWhatsNew(currentVersion: string, seenVersion: string |
     return false;
   }
   return compareChangelogVersions(currentVersion, seenVersion) > 0;
+}
+
+const LEAD_DISALLOWED_RE = /[.!?“”"/]/;
+const MAX_LEAD_LENGTH = 42;
+const INLINE_TOKEN_RE =
+  /(?<![\p{L}\p{N}])(?:Command|Cmd|Ctrl|Control|Alt|Option|Shift)(?:\+(?:Command|Cmd|Ctrl|Control|Alt|Option|Shift|F(?:1\d|2[0-4]|[1-9])|Space|Enter|Escape|Esc|Tab|Backspace|Delete|Up|Down|Left|Right|[A-Z0-9]))+(?![\p{L}\p{N}])|(?<![\p{L}\p{N}/])\/[a-zçğıöşü][a-z0-9çğıöşü_-]{1,24}(?![\p{L}\p{N}/])(?!\.[a-zA-Z0-9])/gu;
+
+/**
+ * Tek satırlık sürüm notu metnini isteğe bağlı kalın konu başlığına ve
+ * klavye kısayolu / komut parçalarına ayırır; birleşik metni değiştirmez.
+ */
+export function parseChangelogNote(text: string): ParsedChangelogNote {
+  const colonIndex = text.indexOf(": ");
+  const candidate = colonIndex > 0 && colonIndex <= MAX_LEAD_LENGTH ? text.slice(0, colonIndex).trim() : "";
+  const tail = colonIndex > 0 ? text.slice(colonIndex + 2) : "";
+  const hasLead = candidate.length > 0 && !LEAD_DISALLOWED_RE.test(candidate) && tail.trim().length > 0;
+  const lead = hasLead ? candidate : null;
+  const rest = hasLead ? tail : text;
+
+  const body: ChangelogNoteSegment[] = [];
+  let cursor = 0;
+  for (const match of rest.matchAll(INLINE_TOKEN_RE)) {
+    const start = match.index ?? 0;
+    const token = match[0];
+    if (start > cursor) {
+      body.push({ kind: "text", value: rest.slice(cursor, start) });
+    }
+    body.push({
+      kind: token.startsWith("/") ? "code" : "kbd",
+      value: token,
+    });
+    cursor = start + token.length;
+  }
+  if (cursor < rest.length || body.length === 0) {
+    body.push({ kind: "text", value: rest.slice(cursor) });
+  }
+  return { lead, body };
 }

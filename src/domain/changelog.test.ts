@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   compareChangelogVersions,
   parseChangelog,
+  parseChangelogNote,
   releaseHighlights,
   shouldShowWhatsNew,
 } from "./changelog";
@@ -61,4 +62,61 @@ test("shouldShowWhatsNew yalnızca kayıtlı eski sürümden yükseltmede true d
   expect(shouldShowWhatsNew("1.4.0", "1.4.0")).toBe(false);
   expect(shouldShowWhatsNew("1.4.0", "1.5.0")).toBe(false);
   expect(shouldShowWhatsNew("1.4.0", "1.3.0")).toBe(true);
+});
+
+test("isteğe bağlı summary alanını doğrular ve boş değerleri reddeder", () => {
+  expect(parseChangelog([{ ...entry, summary: "  Kısa sürüm özeti  " }])[0].summary).toBe("Kısa sürüm özeti");
+  for (const summary of ["", "   ", 42]) {
+    expect(() => parseChangelog([{ ...entry, summary }])).toThrow();
+  }
+});
+
+test("parseChangelogNote konu başlığını, kısayolları ve slash komutlarını güvenli biçimde ayırır", () => {
+  expect(parseChangelogNote("Bize Özel: Çalışan indirimlerini süzebilirsin.")).toEqual({
+    lead: "Bize Özel",
+    body: [{ kind: "text", value: "Çalışan indirimlerini süzebilirsin." }],
+  });
+
+  expect(parseChangelogNote("Mesai planına “8:13” gibi süreler yazılabilir.")).toEqual({
+    lead: null,
+    body: [{ kind: "text", value: "Mesai planına “8:13” gibi süreler yazılabilir." }],
+  });
+  expect(parseChangelogNote("“Alıntı: başlık” bölünmemeli.")).toEqual({
+    lead: null,
+    body: [{ kind: "text", value: "“Alıntı: başlık” bölünmemeli." }],
+  });
+  expect(parseChangelogNote("Bu konu başlığı kırk iki karakter sınırının oldukça üzerinde kalıyor: açıklanır."))
+    .toEqual({
+      lead: null,
+      body: [{
+        kind: "text",
+        value: "Bu konu başlığı kırk iki karakter sınırının oldukça üzerinde kalıyor: açıklanır.",
+      }],
+    });
+
+  expect(parseChangelogNote("Pofi Mini: Command+Alt+P / Ctrl+Alt+P ve Command+Shift+P desteklenir.")).toEqual({
+    lead: "Pofi Mini",
+    body: [
+      { kind: "kbd", value: "Command+Alt+P" },
+      { kind: "text", value: " / " },
+      { kind: "kbd", value: "Ctrl+Alt+P" },
+      { kind: "text", value: " ve " },
+      { kind: "kbd", value: "Command+Shift+P" },
+      { kind: "text", value: " desteklenir." },
+    ],
+  });
+
+  expect(parseChangelogNote(
+    "Bildirimler: /durum, /hafta ve /yardim. Açık/koyu tema ile https://pofis.app/install.sh korunur.",
+  )).toEqual({
+    lead: "Bildirimler",
+    body: [
+      { kind: "code", value: "/durum" },
+      { kind: "text", value: ", " },
+      { kind: "code", value: "/hafta" },
+      { kind: "text", value: " ve " },
+      { kind: "code", value: "/yardim" },
+      { kind: "text", value: ". Açık/koyu tema ile https://pofis.app/install.sh korunur." },
+    ],
+  });
 });

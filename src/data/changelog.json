@@ -2,14 +2,16 @@
   {
     "version": "1.4.0",
     "publishedOn": "2026-12-02",
+    "summary": "Bize Özel avantajları, yemek menüsü görselleri, resmî tatil takvimi, yeni bildirimler ve yenilenen masaüstü güncelleme akışı.",
     "features": [
-      "“Bize Özel” bölümü eklendi; kurum çalışanlarına özel indirim ve avantajları kategorilere göre inceleyebilir, şehir veya indirim koduyla süzebilir, en yeni ve yakında biten fırsatları sıralayıp favorilerine ekleyebilir, yeni kampanyaları rozetle görüp kod, telefon ve e-postaları tek tıkla kopyalayabilirsin.",
-      "2026 ve 2027 Türkiye resmî tatil ve yarım gün arife takvimi mesai planına eklendi.",
-      "Bildirimlere giriş alındığında günün özeti, haftalık hedef tamamlandığında hatırlatma ve seçtiğin saatte günün yemek menüsü bildirimi eklendi. Bağlı Telegram sohbetinden /durum, /hafta ve /yemek komutlarıyla anlık özet isteyebilirsin.",
-      "Pofi’nin odasına özel saat ve günleri saklayan “Yakalanan anlar” rafı ile son 90 günün özetini cihazında hazırlayan “Ofis ritmi” kartı eklendi.",
-      "Pofi Mini’de isteğe bağlı tek satır öğle yemeği özeti ve her yerden açıp kapatmak için Command+Alt+P / Ctrl+Alt+P kısayolu eklendi.",
-      "Windows ve Linux’ta oturum açılışında başlatma, tüm masaüstü sürümlerinde tepsi ipucunda canlı çıkış bilgisi ve isteğe bağlı görev çubuğu ilerleme çubuğu eklendi.",
-      "Masaüstü güncelleme akışı yenilendi: düzenli veya elle denetimle yeni sürüm bulunduğunda tek seferlik bildirim alabilir, tepsi menüsü, Pofi Mini ve üst şeritten öne çıkan yenilikleri görüp güncelleyebilirsin. Yeni sürüme geçtiğinde “Neler yeni?” şeridiyle değişikliklere doğrudan ulaşabilirsin."
+      "Bize Özel: Çalışan indirimlerini kategori, şehir veya kodla süzüp favorilerine ekleyebilir, kod ve iletişim bilgilerini tek tıkla kopyalayabilirsin.",
+      "Yemek menüsü görselleri: Ana yemek ve vejetaryen seçenekler küçük fotoğraflarıyla görünürken diğer yemeklerde büyük önizleme açılabiliyor.",
+      "Resmî tatil takvimi: 2026 ve 2027 Türkiye resmî tatilleri ile yarım gün arifeler mesai planına eklendi; tatil günleri haftalık hedeften otomatik düşülüyor.",
+      "Yeni bildirimler ve Telegram komutları: Giriş alındığında günün özeti, haftalık hedef tamamlandığında hatırlatma ve seçtiğin saatte günün yemek menüsü bildirimi eklendi. Bağlı Telegram sohbetinden /durum, /hafta ve /yemek komutlarıyla anlık özet isteyebilirsin.",
+      "Pofi’nin odası: Özel saat ve günleri saklayan “Yakalanan anlar” rafı ile son 90 günün özetini cihazında hazırlayan “Ofis ritmi” kartı eklendi.",
+      "Pofi Mini: İsteğe bağlı tek satır öğle yemeği özeti ve her yerden açıp kapatmak için Command+Alt+P / Ctrl+Alt+P kısayolu eklendi.",
+      "Masaüstü entegrasyonu: Windows ve Linux’ta oturum açılışında başlatma, tüm masaüstü sürümlerinde tepsi ipucunda canlı çıkış bilgisi ve isteğe bağlı görev çubuğu ilerleme çubuğu eklendi.",
+      "Güncelleme akışı: Düzenli veya elle denetimle yeni sürüm bulunduğunda tek seferlik bildirim alabilir, tepsi menüsü, Pofi Mini ve üst şeritten öne çıkan yenilikleri görüp güncelleyebilirsin. Yeni sürüme geçtiğinde “Neler yeni?” şeridiyle değişikliklere doğrudan ulaşabilirsin."
     ],
     "maintenance": [
       "Geçmiş haftalara geçişler hızlandırıldı.",
@@ -19,13 +21,14 @@
   {
     "version": "1.3.0",
     "publishedOn": "2026-11-26",
+    "summary": "Tek tıkla izin işaretleme, yarım izin planı, haftalık yemek menüsü ve açığı kapatma bildirimleri.",
     "features": [
-      "Bu haftanın kayıtsız geçmiş mesai günlerini açılan pencerede tek seferde “İzinli” işaretleyebilir, giriş-çıkış raporundan da günleri tek tıkla izinli yapıp kaldırabilirsin.",
-      "Mesai planında günleri “Yarım izin” olarak işaretleyebilir, Planlama sekmesinde bu hafta için denediğin saat ve izinleri tek tıkla haftanın planına uygulayabilirsin.",
-      "Yemek menüsüne “Haftalık” görünüm eklendi; haftanın menülerini tek ekranda görüp istediğin güne geçebilirsin.",
-      "Pofi Mini’de önceki günlerden kalan açığı bugün kapatma saatini görebilir ve kayıtları yenileyebilirsin.",
-      "Bildirimlerde “Açığı kapatma saatinde” hatırlatması eklendi; önceki günlerden kalan açığı kapatacağın saat geldiğinde masaüstü veya Telegram’dan haber alabilirsin.",
-      "Pofi’nin günlüğü, odasındaki çalışma notları, panel mesajları ve yemek yorumları daha doğal ve akıcı bir dille yenilendi."
+      "Kayıtsız günler için izin: Bu haftanın kayıtsız geçmiş mesai günlerini açılan pencerede tek seferde “İzinli” işaretleyebilir, giriş-çıkış raporundan da günleri tek tıkla izinli yapıp kaldırabilirsin.",
+      "Yarım izin ve plan uygulaması: Mesai planında günleri “Yarım izin” olarak işaretleyebilir, Planlama sekmesinde bu hafta için denediğin saat ve izinleri tek tıkla haftanın planına uygulayabilirsin.",
+      "Haftalık yemek menüsü: Yemek menüsüne “Haftalık” görünüm eklendi; haftanın menülerini tek ekranda görüp istediğin güne geçebilirsin.",
+      "Pofi Mini’de açık kapatma: Önceki günlerden kalan açığı bugün kapatma saatini görebilir ve kayıtları yenileyebilirsin.",
+      "Açığı kapatma bildirimi: Önceki günlerden kalan açığı kapatacağın saat geldiğinde masaüstü veya Telegram’dan haber alabilirsin.",
+      "Yenilenen Pofi metinleri: Pofi’nin günlüğü, odasındaki çalışma notları, panel mesajları ve yemek yorumları daha doğal ve akıcı bir dille güncellendi."
     ],
     "fixes": [
       "Giriş ve çıkışı eksiksiz günlerin süre ve haftalık toplam görünümü sadeleştirildi; eksik giriş veya çıkış olan günlerde doğrudan ilgili kayıt durumu gösteriliyor."
@@ -45,6 +48,7 @@
   {
     "version": "1.2.0",
     "publishedOn": "2026-11-11",
+    "summary": "Haftalık açık kapatma hesabı, Planlama sekmesi ve genişletilen haftalık grafik.",
     "features": [
       "Haftalık toplamda önceki günlerin açığını, bu açığı bugün kapatmak için kaçta çıkman gerektiğini ve açık kapandıktan sonra ne kadar fazla çalıştığını görebilirsin.",
       "Mesai planındaki Planlama sekmesinde giriş ve çıkış saatlerini deneyebilir, haftalık hedefe kalan süreyi günlere dağıtabilirsin. Bu haftanın kayıtlarıyla başlayabilir veya çalışma düzeninden bir Yeni hafta taslağı oluşturup daha sonra sürdürebilirsin.",
@@ -58,6 +62,7 @@
   {
     "version": "1.1.0",
     "publishedOn": "2026-10-29",
+    "summary": "Masaüstünde şifreli “Beni hatırla” girişi ve göz kırpan Pofi bekleme hâli.",
     "features": [
       "Masaüstünde “Beni hatırla” ile giriş bilgilerini cihazında şifreli saklayabilirsin. Pofis gerektiğinde yeniden bağlanmayı dener; bağlantıyı kestiğinde bilgiler silinir.",
       "Pofi’nin bekleme hâli yenilendi; artık göz kırpıyor."
@@ -81,6 +86,7 @@
   {
     "version": "1.0.0",
     "publishedOn": "2026-10-24",
+    "summary": "Pofi Mini, menü çubuğu sayacı, saat odaklı mesai planı ve sürüm geçmişi.",
     "features": [
       "Pofi Mini eklendi. Menü çubuğu veya sistem tepsisinden bugünkü mesaiye, hedef çıkışa ve haftalık özete ulaşabilirsin.",
       "Pofi Mini’nin içeriği ve boyutu günün mesai durumuna uyum sağlıyor. Süreler saniyesine kadar gösteriliyor.",

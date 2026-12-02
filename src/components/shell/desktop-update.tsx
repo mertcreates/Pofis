@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpCircle, Sparkles, X } from "lucide-react";
 import { parseChangelog, releaseHighlights } from "@/domain/changelog";
+import { ChangelogNoteText } from "../changelog/note-text";
 import Modal from "../modal.js";
 import { ui } from "@/lib/ui-text.js";
 import "./desktop-update.css";
@@ -228,7 +229,7 @@ export function DesktopUpdateModal({ update, highlights, onClose, onOpenChangelo
     <div className="desktop-update-content">
       {items.length > 0 && (
         <ul className="desktop-update-highlights">
-          {items.map(item => <li key={item}>{item}</li>)}
+          {items.map(item => <li key={item}><ChangelogNoteText text={item} /></li>)}
         </ul>
       )}
       <p>{text.instruction(update.platform === "win32" ? ui.desktop.powershell : ui.desktop.terminal)}</p>
