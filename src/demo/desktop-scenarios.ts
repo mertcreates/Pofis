@@ -1,5 +1,5 @@
 import { addDays, dateKey, sourceTimestamp, weekStart } from "@/domain/rules/calendar";
-import { changeWeekPlan, emptyWorkPlans } from "@/domain/rules/work-plan";
+import { changeWeekPlan, emptyWorkPlans, setDayLeaveMode, weeklyTarget } from "@/domain/rules/work-plan";
 import { REPORT_ACCESS } from "@/domain/rules/report-access";
 import type { Report } from "@/domain/report";
 
@@ -9,6 +9,7 @@ export const desktopScenarios = [
   { id: "overtime", label: "Hedef aşıldı", time: "17:30:00" },
   { id: "completed", label: "Mesai tamamlandı", time: "17:30:00" },
   { id: "leave", label: "İzinli gün", time: "14:30:00" },
+  { id: "half-leave", label: "Yarım gün izin", time: "12:00:00" },
   { id: "weekend", label: "Hafta sonu", time: "14:30:00" },
   { id: "no-entry", label: "Henüz giriş yok", time: "09:30:00" },
   { id: "uncertain", label: "Eksik giriş kaydı", time: "14:30:00" },
@@ -29,6 +30,10 @@ export function createScenarioFixture(id: DesktopScenarioId, realNow: number) {
   const end = sourceTimestamp(today, "23:59:59")!;
   let plans = emptyWorkPlans();
   if (id === "leave") plans = changeWeekPlan(plans, week, plans.defaultPlan, [], undefined, [2]);
+  else if (id === "half-leave") {
+    const next = setDayLeaveMode(plans.defaultPlan, weeklyTarget(plans.defaultPlan), 2, "half", plans.defaultPlan);
+    plans = changeWeekPlan(plans, week, next.plan, [], next.targetSeconds, next.leaveDays, next.halfLeaveDays);
+  }
   const passages: Report["passages"] = [];
   const priorDayCount = id === "weekend" ? 5 : id === "weekly-goal" ? 4 : 2;
   for (let day = 0; day < priorDayCount; day++) {

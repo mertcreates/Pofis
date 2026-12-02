@@ -24,9 +24,18 @@
 .demo-error-workbench { max-width: 1040px; margin-inline: auto; }
 .demo-error-toolbar > p { margin: 12px 0 0; color: var(--secondary); font-size: 12px; }
 .demo-error-login > button { margin-top: 16px; }
-.demo-notice-controls { display: flex; flex-wrap: wrap; gap: 16px; }
+.demo-notice-controls { display: grid; gap: 10px; }
+.demo-group-tabs { display: inline-flex; justify-self: start; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--radius-control); background: var(--surface-subtle); }
+.demo-group-tabs button { min-height: var(--control-compact); padding: 6px 12px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 13px; }
+.demo-group-tabs button[aria-pressed="true"] { background: var(--segment-active); border-color: var(--segment-active-border); color: var(--accent-text); box-shadow: var(--card-shadow); font-weight: 600; }
+.demo-group-tabs button:hover:not([aria-pressed="true"]) { background: var(--surface-hover); color: var(--ink); }
+.demo-scenario-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-scenario-chips button { min-height: var(--control-compact); padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--secondary); font-size: 13px; font-weight: 500; }
+.demo-scenario-chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.demo-scenario-chips button:hover:not([aria-pressed="true"]) { border-color: var(--control); background: var(--surface-hover); color: var(--ink); }
 .demo-notice-help { margin: 12px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.6; }
-.demo-notice-preview { margin-bottom: 40px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
+.demo-stage { margin-top: 4px; padding-bottom: 32px; }
+.demo-notice-preview { margin-bottom: 16px; }
 .demo-preview-open { margin-top: 16px; }
 .demo-rhythm-state-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-top: 16px; border-radius: var(--radius-control); background: var(--surface-subtle); }
 .demo-rhythm-state-switch button { min-height: var(--control-compact); padding: 6px 12px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--secondary); font-size: 13px; }

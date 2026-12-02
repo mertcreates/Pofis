@@ -8,13 +8,26 @@ import dynamic from "next/dynamic";
 
 const DemoLocalPreview = dynamic(() => import("./local-preview").then(module => module.DemoLocalPreview));
 
+export type NoticeGroupId = keyof typeof ui.demo.notices.groups;
+export type NoticeScenario = keyof typeof ui.demo.notices.scenarios;
+
+export const DEMO_NOTICE_GROUPS: readonly {
+  id: NoticeGroupId;
+  scenarios: readonly NoticeScenario[];
+}[] = [
+  { id: "alerts", scenarios: ["request-notice", "stale", "storage-warning"] },
+  { id: "plans", scenarios: ["plan-holidays", "plan-holiday-uncovered", "plan-storage"] },
+  { id: "features", scenarios: ["moments-empty", "rhythm-states", "campaigns-states", "notebook"] },
+  { id: "modals", scenarios: ["desktop-update"] },
+];
+
 export type NoticePreviewState = {
-  scenario: keyof typeof ui.demo.notices.scenarios;
+  scenario: NoticeScenario;
   attempt: number;
 };
 
 export const initialNoticePreview: NoticePreviewState = {
-  scenario: "disconnect", attempt: 0,
+  scenario: "request-notice", attempt: 0,
 };
 
 export function DemoNoticeControls({ state, onChange }: {
@@ -22,18 +35,36 @@ export function DemoNoticeControls({ state, onChange }: {
   onChange: (state: NoticePreviewState) => void;
 }) {
   const text = ui.demo.notices;
+  const activeGroup = DEMO_NOTICE_GROUPS.find(group =>
+    group.scenarios.includes(state.scenario),
+  ) ?? DEMO_NOTICE_GROUPS[0];
+
   return <>
     <div className="demo-notice-controls">
-      <label className="demo-control-select">
-        <span>{text.scenario}</span>
-        <select value={state.scenario} onChange={event => onChange({
-          ...state, scenario: event.currentTarget.value as NoticePreviewState["scenario"], attempt: 0,
-        })}>
-          {(Object.keys(text.scenarios) as NoticePreviewState["scenario"][]).map(scenario => (
-            <option key={scenario} value={scenario}>{text.scenarios[scenario]}</option>
-          ))}
-        </select>
-      </label>
+      <div className="demo-group-tabs" role="group" aria-label={text.scenario}>
+        {DEMO_NOTICE_GROUPS.map(group => (
+          <button
+            key={group.id}
+            type="button"
+            aria-pressed={group.id === activeGroup.id}
+            onClick={() => onChange({ scenario: group.scenarios[0], attempt: 0 })}
+          >
+            {text.groups[group.id]}
+          </button>
+        ))}
+      </div>
+      <div className="demo-scenario-chips" role="group" aria-label={text.groups[activeGroup.id]}>
+        {activeGroup.scenarios.map(scenario => (
+          <button
+            key={scenario}
+            type="button"
+            aria-pressed={state.scenario === scenario}
+            onClick={() => onChange({ scenario, attempt: 0 })}
+          >
+            {text.scenarios[scenario]}
+          </button>
+        ))}
+      </div>
     </div>
     <p className="demo-notice-help">{text.notice}</p>
   </>;
@@ -47,38 +78,34 @@ export function DemoNoticePreview({ state, onChange, today, notes }: {
 }) {
   const text = ui.demo.notices;
   const error = useMemo(() => {
-    if (state.scenario !== "disconnect" && state.scenario !== "report") return null;
+    if (state.scenario !== "request-notice") return null;
     return toRequestFailure({
       code: "CONNECTION_FAILED", status: 502,
       details: {
-        apiPath: state.scenario === "disconnect" ? "/api/session" : "/api/report",
-        apiMethod: state.scenario === "disconnect" ? "DELETE" : "GET",
+        apiPath: "/api/report",
+        apiMethod: "GET",
         type: "PdksError", causeCode: "ETIMEDOUT",
         diagnostic: ui.demoMessages.sourceTimeout,
         occurredAt: new Date(Date.UTC(2026, 9, 17, 8, 34, 40) + state.attempt * 1000).toISOString(),
       },
-    }, state.scenario);
+    }, "report");
   }, [state.scenario, state.attempt]);
 
   switch (state.scenario) {
-    case "plan-validation":
-    case "plan-storage":
+    case "stale":
+      return <div className="demo-notice-preview"><InlineNotice>{ui.staleReport}</InlineNotice></div>;
+    case "storage-warning":
+      return <div className="demo-notice-preview"><InlineNotice tone="warning">{ui.storageWriteError}</InlineNotice></div>;
+    case "plan-holidays":
     case "plan-holiday-uncovered":
-    case "notebook":
+    case "plan-storage":
     case "moments-empty":
     case "rhythm-states":
+    case "campaigns-states":
+    case "notebook":
+    case "desktop-update":
       return <div className="demo-notice-preview"><DemoLocalPreview key={state.scenario}
         scenario={state.scenario} today={today} notes={notes} /></div>;
-    case "stale":
-      return <InlineNotice>{ui.staleReport}</InlineNotice>;
-    case "theme-read":
-      return <InlineNotice tone="warning">{ui.themeReadError}</InlineNotice>;
-    case "theme-write":
-      return <InlineNotice tone="warning">{ui.themeWriteError}</InlineNotice>;
-    case "plan-read":
-      return <InlineNotice tone="warning">{ui.storageReadError}</InlineNotice>;
-    case "plan-write":
-      return <InlineNotice tone="warning">{ui.storageWriteError}</InlineNotice>;
   }
 
   return <div className="demo-notice-preview">

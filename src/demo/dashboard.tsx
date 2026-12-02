@@ -28,8 +28,8 @@ const attendancePresets = {
   warning: { date: "2026-10-07", minutes: 0, omittedDates: [] as readonly string[] },
   empty: { date: "2026-10-09", minutes: 0, omittedDates: [] as readonly string[] },
   ongoing: { date: "2026-10-15", minutes: 120, omittedDates: [] as readonly string[] },
-  missingSingle: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-14"] as readonly string[] },
-  missingMultiple: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-12", "2026-10-14"] as readonly string[] },
+  catchUp: { date: "2026-09-30", minutes: 30, omittedDates: [] as readonly string[] },
+  missingDays: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-12", "2026-10-14"] as readonly string[] },
 };
 
 export function DemoDashboard({
@@ -166,6 +166,20 @@ export function DemoDashboard({
     </div>
   );
 
+  const dateControls = controls(<>
+    {scenarioSelector}
+    {!historical && <DemoDayPicker
+      dates={dates}
+      selected={date}
+      now={now}
+      capturedAt={capturedAt}
+      extraMinutes={extraMinutes}
+      maxExtraMinutes={report.maxExtraMinutes}
+      onExtraMinutesChange={setExtraMinutes}
+      onSelect={selectDate}
+    />}
+  </>);
+
   return (
     <DashboardView
       now={now}
@@ -182,34 +196,10 @@ export function DemoDashboard({
       }}
       workPlans={workPlans}
       promptReset={promptReset}
-      hideReport={view === "mini"}
+      hideReport={view !== "attendance"}
     >
       {view === "mini" ? <>
-        {controls(<>
-          {scenarioSelector}
-          <button
-            type="button"
-            className="demo-control-reset"
-            onClick={() => {
-              setHistorical(false);
-              setDate("2026-09-30");
-              setExtraMinutes(30);
-              setOmittedDates([]);
-            }}
-          >
-            {ui.demo.controls.miniCatchUp}
-          </button>
-          {!historical && <DemoDayPicker
-            dates={dates}
-            selected={date}
-            now={now}
-            capturedAt={capturedAt}
-            extraMinutes={extraMinutes}
-            maxExtraMinutes={report.maxExtraMinutes}
-            onExtraMinutesChange={setExtraMinutes}
-            onSelect={selectDate}
-          />}
-        </>)}
+        {dateControls}
         <div className="demo-mini-workbench">
           <div className="demo-mini-frame">
             <MiniDashboardCard
@@ -238,20 +228,10 @@ export function DemoDashboard({
         </div>
       </> : view === "notices" ? <>
         {controls(<DemoNoticeControls state={noticePreview} onChange={setNoticePreview} />)}
-        <DemoNoticePreview state={noticePreview} onChange={setNoticePreview} today={date} notes={report.report.pofiNotes} />
-      </> : controls(<>
-        {scenarioSelector}
-        {!historical && <DemoDayPicker
-          dates={dates}
-          selected={date}
-          now={now}
-          capturedAt={capturedAt}
-          extraMinutes={extraMinutes}
-          maxExtraMinutes={report.maxExtraMinutes}
-          onExtraMinutesChange={setExtraMinutes}
-          onSelect={selectDate}
-        />}
-      </>)}
+        <div className="demo-stage">
+          <DemoNoticePreview state={noticePreview} onChange={setNoticePreview} today={date} notes={report.report.pofiNotes} />
+        </div>
+      </> : dateControls}
     </DashboardView>
   );
 }

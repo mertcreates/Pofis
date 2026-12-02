@@ -11,8 +11,10 @@ import {
   resetDemoCampaignState,
   seedDemoSeenCampaigns,
 } from "./campaigns";
+import { DemoErrorPreview } from "./error-preview";
 import { DemoLocalPreview } from "./local-preview";
 import { findDemoMealMenu } from "./meals";
+import { DEMO_NOTICE_GROUPS, DemoNoticeControls, initialNoticePreview } from "./notice-preview";
 
 function memoryStorage() {
   const store = new Map<string, string>();
@@ -51,7 +53,41 @@ test("demo kampanya durumu rateInFileNotice ile eşleşir, Yeni rozetini tohumla
   expect(detectNewCampaignIds(currentIds, readSeenCampaignIds("demo", storage))).toHaveLength(DEMO_NEW_CAMPAIGN_COUNT);
 });
 
-test("DemoLocalPreview yeni 1.4.0 durum önizlemelerini oluşturur", () => {
+test("DEMO_NOTICE_GROUPS tüm durum senaryolarını eksiksiz gruplar ve kontrolleri iki katmanda sunar", () => {
+  const grouped = DEMO_NOTICE_GROUPS.flatMap((group) => group.scenarios);
+  const expectedKeys = Object.keys(ui.demo.notices.scenarios);
+  expect(new Set(grouped).size).toBe(grouped.length);
+  expect([...grouped].sort() as string[]).toEqual([...expectedKeys].sort());
+
+  const controlsHtml = load(renderToStaticMarkup(
+    <DemoNoticeControls state={initialNoticePreview} onChange={() => {}} />,
+  ));
+  expect(controlsHtml(".demo-group-tabs button").map((_, el) => controlsHtml(el).text()).get()).toEqual([
+    "Uyarılar",
+    "Plan & Tatiller",
+    "Pofi & Bize Özel",
+    "Modallar",
+  ]);
+  expect(controlsHtml(".demo-scenario-chips button").map((_, el) => controlsHtml(el).text()).get()).toEqual([
+    "İstek hatası",
+    "Eski rapor",
+    "Depolama uyarısı",
+  ]);
+});
+
+test("DemoLocalPreview yeni 1.3/1.4 durum ve modal önizlemelerini oluşturur", () => {
+  const holidaysHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="plan-holidays" today="2026-10-16" notes={[]} />,
+  ));
+  expect(holidaysHtml(".demo-notice-help").text()).toContain("28–29 Ekim");
+  expect(holidaysHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openPlan);
+
+  const holidayUncoveredHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="plan-holiday-uncovered" today="2026-10-16" notes={[]} />,
+  ));
+  expect(holidayUncoveredHtml(".demo-notice-help").text()).toContain("2028");
+  expect(holidayUncoveredHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openPlan);
+
   const momentsHtml = load(renderToStaticMarkup(
     <DemoLocalPreview scenario="moments-empty" today="2026-10-16" notes={[]} />,
   ));
@@ -63,9 +99,35 @@ test("DemoLocalPreview yeni 1.4.0 durum önizlemelerini oluşturur", () => {
   expect(rhythmHtml(".demo-rhythm-state-switch button")).toHaveLength(3);
   expect(rhythmHtml(".pofi-rhythm-skeleton")).toHaveLength(1);
 
-  const holidayHtml = load(renderToStaticMarkup(
-    <DemoLocalPreview scenario="plan-holiday-uncovered" today="2026-10-16" notes={[]} />,
+  const campaignsHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="campaigns-states" today="2026-10-16" notes={[]} />,
   ));
-  expect(holidayHtml(".demo-notice-help").text()).toContain("2028");
-  expect(holidayHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openPlan);
+  expect(campaignsHtml(".demo-rhythm-state-switch button")).toHaveLength(4);
+  expect(campaignsHtml(".campaigns-page")).toHaveLength(1);
+
+  const updateHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="desktop-update" today="2026-10-16" notes={[]} />,
+  ));
+  expect(updateHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openUpdate);
+});
+
+test("DemoErrorPreview 5 hata senaryosunu butonlarla sunar ve oturum süresini kapsar", () => {
+  const html = load(renderToStaticMarkup(
+    <DemoErrorPreview
+      state={{ scenario: "session-expired", login: false, attempt: 0 }}
+      onChange={() => {}}
+      controls={(children) => <div className="demo-controls-test">{children}</div>}
+    />,
+  ));
+
+  const buttons = html(".demo-scenario-chips button").map((_, el) => html(el).text()).get();
+  expect(buttons).toEqual([
+    "PDKS bağlantısı yok",
+    "Oturum süresi doldu",
+    "Sunucu hatası (HTTP 500)",
+    "Uygulama içi hata",
+    "404 · Sayfa bulunamadı",
+  ]);
+  expect(html(".demo-scenario-chips button[aria-pressed='true']").text()).toBe("Oturum süresi doldu");
+  expect(html("body").text()).toContain("Oturumun sona erdi");
 });

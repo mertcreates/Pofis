@@ -1,27 +1,42 @@
 import { useState } from "react";
-import { emptyWorkPlans, hasSpecialWeek, changeWeekPlan, changeDefaultPlan, changeWeekLockedDays, changeWeekTime, resolveWeekTimes, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveZeroOpenDays, resolveUserLockedDays } from "@/domain/rules/work-plan";
+import { emptyWorkPlans, hasSpecialWeek, changeWeekPlan, changeDefaultPlan, changeWeekLockedDays, changeWeekTime, resolveWeekTimes, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays } from "@/domain/rules/work-plan";
 import { defaultNotebookDate, pofiNotebookDates } from "@/domain/rules/notebook-calendar";
 import type { OfficeRhythmSummary } from "@/domain/rules/office-rhythm";
 import { weekStart } from "@/domain/rules/calendar";
 import type { Report } from "@/domain/report";
+import type { CampaignsState } from "@/data/use-campaigns";
 import type { OfficeRhythmState } from "@/data/use-office-rhythm";
+import { CampaignsView } from "@/components/campaigns/campaigns-page";
 import { PlanEditor } from "@/components/plan-editor";
 import { PofiMoments } from "@/components/pofi/moments";
 import { PofiRhythmView } from "@/components/pofi/rhythm";
 import Notebook from "@/components/pofi/notebook.js";
 import Modal from "@/components/modal.js";
+import { DesktopUpdateModal, type DesktopUpdate } from "@/components/shell/desktop-update";
+import { demoCampaigns } from "./campaigns";
 import { ui } from "@/lib/ui-text.js";
 import "@/components/pofi/room.css";
+import "@/components/campaigns/campaigns.css";
 
 type DemoLocalScenario =
-  | "plan-validation"
-  | "plan-storage"
+  | "plan-holidays"
   | "plan-holiday-uncovered"
+  | "plan-storage"
   | "notebook"
   | "moments-empty"
-  | "rhythm-states";
+  | "rhythm-states"
+  | "campaigns-states"
+  | "desktop-update";
 
 type RhythmPreviewMode = "loading" | "insufficient" | "error";
+type CampaignPreviewMode = "loading" | "error" | "refreshError" | "empty";
+
+const SAMPLE_DESKTOP_UPDATE: DesktopUpdate = {
+  currentVersion: "1.3.0",
+  version: "1.4.0",
+  platform: "win32",
+  command: "irm https://pofis.app/install.ps1 | iex",
+};
 
 function createInsufficientRhythmState(today: string): OfficeRhythmState {
   const from = "2026-08-02";
@@ -75,6 +90,8 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   const [open, setOpen] = useState(false);
   const [plans, setPlans] = useState(emptyWorkPlans);
   const [rhythmMode, setRhythmMode] = useState<RhythmPreviewMode>("loading");
+  const [campaignMode, setCampaignMode] = useState<CampaignPreviewMode>("loading");
+  const [changelogVersion, setChangelogVersion] = useState<string | null>(null);
   const text = ui.demo.notices;
 
   if (scenario === "moments-empty") {
@@ -93,7 +110,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
         : createInsufficientRhythmState(today);
     return (
       <>
-        <div className="demo-rhythm-state-switch" role="group" aria-label={ui.demo.notices.scenario}>
+        <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["rhythm-states"]}>
           {(["loading", "insufficient", "error"] as const).map((mode) => (
             <button
               key={mode}
@@ -117,8 +134,90 @@ export function DemoLocalPreview({ scenario, today, notes }: {
     );
   }
 
-  const holidayUncovered = scenario === "plan-holiday-uncovered";
-  const activeToday = holidayUncovered ? "2028-01-04" : today;
+  if (scenario === "campaigns-states") {
+    const campaignState: CampaignsState = campaignMode === "loading"
+      ? { kind: "loading" }
+      : campaignMode === "error"
+        ? { kind: "error" }
+        : campaignMode === "refreshError"
+          ? {
+              kind: "loaded",
+              data: { fetchedAt: "2026-10-16T09:00:00.000Z", campaigns: demoCampaigns.slice(0, 2) },
+            }
+          : {
+              kind: "loaded",
+              data: { fetchedAt: "2026-10-16T09:00:00.000Z", campaigns: [] },
+            };
+    return (
+      <>
+        <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["campaigns-states"]}>
+          {(["loading", "error", "refreshError", "empty"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={campaignMode === mode}
+              onClick={() => setCampaignMode(mode)}
+            >
+              {text.campaignStates[mode]}
+            </button>
+          ))}
+        </div>
+        <div className="demo-local-surface">
+          <CampaignsView
+            visible
+            state={campaignState}
+            refreshing={false}
+            refreshError={campaignMode === "refreshError"}
+            favoriteIds={[]}
+            onToggleFavorite={() => {}}
+            onRetry={() => setCampaignMode("loading")}
+            onRefresh={() => setCampaignMode("loading")}
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (scenario === "desktop-update") {
+    return (
+      <>
+        <p className="demo-notice-help">{text.localHelp}</p>
+        <p className="demo-notice-help">{text.updateHelp}</p>
+        <button
+          className="demo-preview-open"
+          type="button"
+          onClick={() => {
+            setChangelogVersion(null);
+            setOpen(true);
+          }}
+        >
+          {text.openUpdate}
+        </button>
+        {changelogVersion && (
+          <p className="demo-notice-help" role="status">{text.changelogOpened(changelogVersion)}</p>
+        )}
+        {open && (
+          <DesktopUpdateModal
+            update={SAMPLE_DESKTOP_UPDATE}
+            onCopyCommand={async () => {
+              await navigator.clipboard?.writeText(SAMPLE_DESKTOP_UPDATE.command).catch(() => {});
+            }}
+            onOpenChangelog={(version) => {
+              setOpen(false);
+              setChangelogVersion(version);
+            }}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const activeToday = scenario === "plan-holidays"
+    ? "2026-10-27"
+    : scenario === "plan-holiday-uncovered"
+      ? "2028-01-04"
+      : today;
   const week = weekStart(activeToday);
   const plan = resolveStoredPlan(plans, week);
   const notebook = scenario === "notebook";
@@ -129,8 +228,9 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   return <>
     <p className="demo-notice-help">{text.localHelp}</p>
     <p className="demo-notice-help">{notebook ? text.notebookHelp
-      : holidayUncovered ? text.holidayUncoveredHelp
-        : scenario === "plan-storage" ? text.storageHelp : text.validationHelp}</p>
+      : scenario === "plan-holidays" ? text.holidaysHelp
+        : scenario === "plan-holiday-uncovered" ? text.holidayUncoveredHelp
+          : text.storageHelp}</p>
     <button className="demo-preview-open" type="button" onClick={() => setOpen(true)}>
       {notebook ? text.openNotebook : text.openPlan}
     </button>
@@ -141,6 +241,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
       : <PlanEditor week={week} today={activeToday} plan={plan} defaultPlan={plans.defaultPlan} days={[]}
         targetSeconds={resolveStoredTarget(plans, week)}
         leaveDays={resolveLeaveDays(plans, week)}
+        halfLeaveDays={resolveHalfLeaveDays(plans, week)}
         zeroOpenDays={resolveZeroOpenDays(plans, week)}
         userLockedDays={resolveUserLockedDays(plans, week)}
         times={resolveWeekTimes(plans, week)}
@@ -156,9 +257,9 @@ export function DemoLocalPreview({ scenario, today, notes }: {
         }}
         special={hasSpecialWeek(plans, week)} ready
         error={scenario === "plan-storage" ? ui.storageWriteError : ""}
-        onClose={() => setOpen(false)} onSave={(next, targetSeconds, leaveDays) => {
+        onClose={() => setOpen(false)} onSave={(next, targetSeconds, leaveDays, halfLeaveDays) => {
           if (scenario === "plan-storage") return false;
-          setPlans(current => changeWeekPlan(current, week, next, [], targetSeconds, leaveDays));
+          setPlans(current => changeWeekPlan(current, week, next, [], targetSeconds, leaveDays, halfLeaveDays));
           return true;
         }} onSaveDefault={next => {
           if (scenario === "plan-storage") return false;

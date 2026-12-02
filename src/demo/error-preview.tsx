@@ -26,12 +26,13 @@ function sampleError(scenario: Scenario, attempt: number) {
       ...details, method: "GET", path: "/PizzyKurumWeb/Giris.aspx",
       causeCode: "ENOTFOUND", diagnostic: ui.sourceErrors.connectionNameUnresolved,
     } }, "connect");
+    case "session-expired": return toRequestFailure({ code: "SESSION_EXPIRED", status: 401, details: {
+      ...details, apiPath: "/api/report", apiMethod: "GET",
+      diagnostic: ui.apiErrors.sessionRequired,
+    } }, "report");
     case "upstream": return toRequestFailure({ code: "SOURCE_ERROR", status: 502, details: {
       ...details, method: "GET", path: "/PizzyKurumWeb/Giris.aspx",
       sourceStatus: 500, diagnostic: ui.demoMessages.sourceHttpError,
-    } }, "connect");
-    case "internal": return toRequestFailure({ code: "INTERNAL_ERROR", status: 500, details: {
-      ...details, type: "UnexpectedError", diagnostic: ui.apiErrors.unexpectedServerError,
     } }, "connect");
   }
 }
@@ -51,16 +52,18 @@ export function DemoErrorPreview({ state, onChange, controls }: {
     <AppShell appearance={appearance}>
       <div className="demo-error-workbench">
         {controls(<div className="demo-error-toolbar">
-          <label className="demo-control-select">
-            <span>{text.scenario}</span>
-            <select value={scenario} onChange={event => {
-              onChange({ ...state, scenario: event.currentTarget.value as Scenario, login: false, attempt: 0 });
-            }}>
-              {(Object.keys(text.scenarioLabels) as Scenario[]).map(value => (
-                <option value={value} key={value}>{text.scenarioLabels[value]}</option>
-              ))}
-            </select>
-          </label>
+          <div className="demo-scenario-chips" role="group" aria-label={text.scenario}>
+            {(Object.keys(text.scenarioLabels) as Scenario[]).map(value => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={scenario === value}
+                onClick={() => onChange({ ...state, scenario: value, login: false, attempt: 0 })}
+              >
+                {text.scenarioLabels[value]}
+              </button>
+            ))}
+          </div>
           <p>{text.notice}</p>
         </div>)}
         {scenario === "not-found" ? <NotFoundState returnHref="/demo" /> : scenario === "runtime" && error ? <>

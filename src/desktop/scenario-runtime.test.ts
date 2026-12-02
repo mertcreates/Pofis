@@ -41,6 +41,10 @@ test("senaryolar gerçek rapor/plan/hedef hesaplarına girer; hafta sonu ve izin
       expect(day.recordIssues.length).toBeGreaterThan(0); expect(goal).toBeNull();
     } else if (id === "completed") {
       expect(day.recordedSeconds).toBe(8 * 3600); expect(day.liveSeconds).toBeNull(); expect(goal).toBeNull();
+    } else if (id === "half-leave") {
+      expect(goal?.at).toBe(Date.parse("2026-10-21T13:00:00+03:00"));
+      expect(day.source.total).toBe(10800);
+      expect(goal!.at - runtime.now()).toBe(3600000);
     } else if (id === "morning-entry") {
       expect(goal?.at).toBe(Date.parse("2026-10-21T17:00:00+03:00"));
       expect(goal?.firstEntry).toBe(Date.parse("2026-10-21T09:00:00+03:00"));

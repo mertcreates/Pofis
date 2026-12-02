@@ -94,17 +94,22 @@ export function useDesktopUpdate() {
   return { update, canCheck, checkState, check };
 }
 
-export function DesktopUpdateModal({ update, onClose, onOpenChangelog }: {
+export function DesktopUpdateModal({ update, onClose, onOpenChangelog, onCopyCommand }: {
   update: DesktopUpdate;
   onClose: () => void;
   onOpenChangelog: (version: string) => void;
+  onCopyCommand?: () => Promise<void>;
 }) {
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "error">("idle");
   async function copy() {
     setStatus("copying");
     try {
-      if (!window.pofisUpdates) throw new Error(ui.desktop.bridgeMissing);
-      await window.pofisUpdates.copyCommand();
+      if (onCopyCommand) {
+        await onCopyCommand();
+      } else {
+        if (!window.pofisUpdates) throw new Error(ui.desktop.bridgeMissing);
+        await window.pofisUpdates.copyCommand();
+      }
       setStatus("copied");
     } catch {
       console.warn(ui.diagnostics.updateCopyFailed);
