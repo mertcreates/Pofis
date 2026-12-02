@@ -7,7 +7,14 @@ import { version } from "../../../package.json";
 import { POFI_SURPRISES } from "@/domain/rules/pofi-surprises";
 import { CHANGELOG_SEEN_KEY } from "@/domain/changelog";
 
-export default function AppFooter({ updateAvailable = false, onOpenUpdate, onOpenChangelog }) {
+export default function AppFooter({
+  updateAvailable = false,
+  canCheckUpdate = false,
+  updateCheckState = "idle",
+  onCheckUpdate,
+  onOpenUpdate,
+  onOpenChangelog,
+}) {
   const sequence = useRef(null);
   const versionButton = useRef(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -86,6 +93,16 @@ export default function AppFooter({ updateAvailable = false, onOpenUpdate, onOpe
         </button>
         {updateAvailable && <button type="button" className="text-button desktop-update-trigger"
           aria-haspopup="dialog" onClick={onOpenUpdate}>{ui.desktopUpdate.available}</button>}
+        {!updateAvailable && canCheckUpdate && <button type="button"
+          className="text-button desktop-update-check"
+          disabled={updateCheckState === "checking"}
+          aria-live="polite"
+          onClick={() => void onCheckUpdate?.()}>
+          {updateCheckState === "checking" ? ui.desktopUpdate.checking
+            : updateCheckState === "up-to-date" ? ui.desktopUpdate.upToDate
+            : updateCheckState === "error" ? ui.desktopUpdate.checkError
+            : ui.desktopUpdate.check}
+        </button>}
         <span aria-hidden="true">·</span>
         <a href={product.creditUrl} target="_blank" rel="noopener noreferrer">
           {product.creditLabel}

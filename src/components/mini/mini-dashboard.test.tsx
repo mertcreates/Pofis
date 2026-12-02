@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { DEFAULT_WORK_PLAN } from "@/domain/rules/work-plan";
 import type { Report } from "@/domain/report";
-import { MiniDashboardCard } from "./mini-dashboard";
+import { MiniDashboardCard, formatMiniMealLine, type MiniMealLine } from "./mini-dashboard";
 
 function renderMini({
   passages,
@@ -11,6 +11,9 @@ function renderMini({
   stale = false,
   connected = true,
   refreshing = false,
+  showMeal = false,
+  mealLine = null,
+  onToggleMeal,
   onRefresh,
 }: {
   passages: Report["passages"];
@@ -18,6 +21,9 @@ function renderMini({
   stale?: boolean;
   connected?: boolean | null;
   refreshing?: boolean;
+  showMeal?: boolean;
+  mealLine?: MiniMealLine | null;
+  onToggleMeal?: () => void;
   onRefresh?: () => void;
 }) {
   const now = Date.parse(`2026-10-14T${nowClock}+03:00`);
@@ -45,6 +51,9 @@ function renderMini({
       userLockedDays={[]}
       planError=""
       pinned={false}
+      showMeal={showMeal}
+      mealLine={mealLine}
+      onToggleMeal={onToggleMeal}
       onTogglePin={() => {}}
       onRefresh={onRefresh}
       onOpenMain={() => {}}
@@ -87,4 +96,51 @@ test("Mini kartta açık kapatma saati ve üst Yenile düğmesi koşullara göre
   expect(missingEntry.root().text().toLowerCase()).not.toContain("belirsiz");
   expect(missingEntry(".pofi-mini-week small")).toHaveLength(0);
   expect(missingEntry(".pofi-mini-status").text()).toBe("Giriş kaydı yok");
+});
+
+test("Mini kartta isteğe bağlı yemek satırı tercihe ve menü durumuna göre gösterilir", () => {
+  expect(formatMiniMealLine(null)).toEqual({ kind: "empty", text: "Bugün için menü yok" });
+  expect(formatMiniMealLine({
+    date: "2026-10-14T00:00:00",
+    city: "ISTANBUL",
+    dishes: [
+      { name: "EZOGELİN ÇORBA", calorie: 120 },
+      { name: "ORMAN KEBABI (SEÇ.) HÜNKAR BEĞENDİ", calorie: 480 },
+      { name: "VJT. SEBZE - PİRİNÇ PİLAVI", calorie: 250 },
+      { name: "SÜTLAÇ - İÇECEK", calorie: 200 },
+      { name: "CACIK", calorie: 90 },
+      { name: "MEVSİM SALATA", calorie: 60 },
+    ],
+  })).toEqual({ kind: "ready", text: "Orman Kebabı · Hünkar Beğendi" });
+  expect(formatMiniMealLine({
+    date: "2026-10-14T00:00:00",
+    city: "ISTANBUL",
+    dishes: [
+      { name: "Domates Çorbası", calorie: 110 },
+      { name: "Izgara Tavuk", calorie: 390 },
+    ],
+  })).toEqual({ kind: "ready", text: "Domates Çorbası · Izgara Tavuk" });
+
+  const passages: Report["passages"] = [{ date: "2026-10-14", time: "09:00:00", direction: "in" }];
+  const readyLine: MiniMealLine = { kind: "ready", text: "Orman Kebabı · Hünkar Beğendi" };
+
+  // Varsayılan kapalıyken mealLine verilse bile yemek satırı gizlenir.
+  const hidden = renderMini({ passages, showMeal: false, mealLine: readyLine, onToggleMeal: () => {} });
+  expect(hidden(".pofi-mini-meal")).toHaveLength(0);
+  const hiddenToggle = hidden(".pofi-mini-meal-toggle");
+  expect(hiddenToggle).toHaveLength(1);
+  expect(hiddenToggle.attr("aria-pressed")).toBe("false");
+  expect(hiddenToggle.attr("aria-label")).toBe("Bugünün yemeğini göster");
+
+  // Açıkken hazır, boş ve hata durumları kompakt şeritte gösterilir.
+  const shown = renderMini({ passages, showMeal: true, mealLine: readyLine, onToggleMeal: () => {} });
+  expect(shown(".pofi-mini-meal.is-ready .pofi-mini-meal-text").text()).toBe("Orman Kebabı · Hünkar Beğendi");
+  expect(shown(".pofi-mini-meal-toggle").attr("aria-pressed")).toBe("true");
+  expect(shown(".pofi-mini-meal-toggle").attr("aria-label")).toBe("Bugünün yemeğini gizle");
+
+  const emptyShown = renderMini({ passages, showMeal: true, mealLine: { kind: "empty", text: "Bugün için menü yok" } });
+  expect(emptyShown(".pofi-mini-meal.is-empty").text()).toBe("Bugün için menü yok");
+
+  const errorShown = renderMini({ passages, showMeal: true, mealLine: { kind: "error", text: "Menü alınamadı" } });
+  expect(errorShown(".pofi-mini-meal.is-error").text()).toBe("Menü alınamadı");
 });

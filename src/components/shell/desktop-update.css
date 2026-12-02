@@ -2,6 +2,15 @@
 .app-footer .desktop-update-trigger {
   color: var(--accent);
 }
+.header-actions .desktop-update-check,
+.app-footer .desktop-update-check {
+  color: var(--secondary);
+}
+.app-footer .desktop-update-check {
+  min-height: var(--control-sm);
+  padding: 4px 8px;
+  font-size: inherit;
+}
 .app-modal.desktop-update-modal {
   max-width: 520px;
 }

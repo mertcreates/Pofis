@@ -4,7 +4,7 @@ const { join } = require("node:path");
 const { createDesktopServer, ORIGIN } = require("./server.cjs");
 const { startupId, writeStartupResult } = require("./startup.cjs");
 const { platformTarget } = require("./platform.cjs");
-const { checkForUpdates } = require("./updates.cjs");
+const { checkForUpdates, createUpdateScheduler } = require("./updates.cjs");
 const { installUpdateBridge } = require("./update-bridge.cjs");
 const { createWindowOpenHandler } = require("./external-links.cjs");
 const { installPermissions } = require("./permissions.cjs");
@@ -13,6 +13,8 @@ const { installBackground, showWindow: showNativeWindow, registerMiniShortcut } 
 const { createDesktopTransport } = require("./transport.cjs");
 const { createMiniWindow } = require("./mini-window.cjs");
 const { createMenuClockPreference } = require("./menu-clock.cjs");
+const { createLoginItem } = require("./login-item.cjs");
+const { createTaskbarProgressPreference } = require("./taskbar-progress.cjs");
 const target = platformTarget();
 const scenarioMode = process.argv.includes("--pofis-scenarios");
 const serverDirectory = app.isPackaged ? join(__dirname, "..", "server") : join(__dirname, "..", ".next", "standalone");
@@ -34,12 +36,13 @@ let serverOrigin;
 let quitting = false;
 let reportingFailure = false;
 let ready = false;
-let updateTimer;
+let updateScheduler;
 let notifications;
 let background;
 let mini;
 let stopScenarioClock;
 let scenarioReload = Promise.resolve();
+const onUpdateResume = () => updateScheduler?.onResume();
 const requests = new Set();
 const firstRequest = startupId(process.argv);
 if (firstRequest) requests.add(firstRequest);
@@ -99,7 +102,8 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     if (quitting) return;
     event.preventDefault();
     quitting = true;
-    clearTimeout(updateTimer);
+    updateScheduler?.stop();
+    powerMonitor.removeListener("resume", onUpdateResume);
     notifications?.stop();
     background?.stop();
     mini?.stop();
@@ -141,7 +145,7 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
         { type: "separator" }, { label: ui.desktop.bringAllToFront, role: "front" },
       ] },
     ] : [];
-    installPermissions(session.defaultSession, () => window?.webContents);
+    installPermissions(session.defaultSession, () => (!window || window.isDestroyed() ? null : window.webContents));
     isolateAcceptanceAnalytics(session.defaultSession, process.env.POFIS_TEST_BLOCK_ANALYTICS === "1");
     session.defaultSession.on("will-download", (event) => event.preventDefault());
     server = createDesktopServer({
@@ -162,13 +166,18 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     if (scenario) {
       // The isolated profile may load only this app's loopback server, including inner transport hops.
       session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
-        callback({ cancel: ![ORIGIN, serverOrigin].includes(new URL(details.url).origin) });
+        let allowed = false;
+        if (URL.canParse(details.url)) {
+          allowed = [ORIGIN, serverOrigin].includes(new URL(details.url).origin);
+        }
+        callback({ cancel: !allowed });
       });
       stopScenarioClock = require("./scenarios.cjs").installScenarioClock({ ipcMain, runtime: scenario,
         getWindows: () => [window, mini?.getWindow()] });
     }
     const publishUpdate = installUpdateBridge({ ipcMain, getWindow: () => window,
-      isPackaged: app.isPackaged, platform: target.platform, writeClipboard: text => clipboard.writeText(text) });
+      isPackaged: app.isPackaged && !scenarioMode, platform: target.platform, writeClipboard: text => clipboard.writeText(text),
+      checkForUpdate: () => updateScheduler ? updateScheduler.checkNow() : Promise.resolve({ status: "up-to-date", update: null }) });
     window = new BrowserWindow({
       icon,
       title: scenarioMode ? `${product.name} · Senaryo` : product.name, width: 1280, height: 900, minWidth: 800, minHeight: 600,
@@ -218,15 +227,24 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     });
     rebuildApplicationMenu();
     // The native menu title uses the same verified goal as notifications.
+    const explicitUserDataDir = app.commandLine.hasSwitch("user-data-dir")
+      ? app.commandLine.getSwitchValue("user-data-dir")
+      : "";
     background = installBackground({ app, window, Tray, Menu, nativeImage, icon,
       platform: target.platform, showWindow, toggleMini, isQuitting: () => quitting,
       extraMenu: buildScenarioMenu, now: scenario?.now,
       menuClock: target.platform === "darwin"
         ? createMenuClockPreference(join(app.getPath("userData"), "menu-clock.json")) : null,
-      login: !scenarioMode && target.platform === "darwin" && app.isPackaged ? {
-        get: () => app.getLoginItemSettings().openAtLogin,
-        set: enabled => app.setLoginItemSettings({ openAtLogin: enabled }),
-      } : null });
+      taskbarProgress: createTaskbarProgressPreference(join(app.getPath("userData"), "taskbar-progress.json")),
+      login: !scenarioMode && app.isPackaged ? createLoginItem({
+        platform: target.platform,
+        app,
+        ...(explicitUserDataDir ? { args: [`--user-data-dir=${explicitUserDataDir}`] } : {}),
+      }) : null,
+      checkUpdate: app.isPackaged && !scenarioMode
+        ? () => updateScheduler?.checkNow().then(result => { if (result?.status === "available") showWindow(); })
+          .catch(() => console.warn(ui.diagnostics.updateCheckFailed))
+        : null });
     registerMiniShortcut(globalShortcut, toggleMini);
     // The packaged-app smoke test drives the real menu action through the main inspector.
     if (process.env.POFIS_TEST_BLOCK_ANALYTICS === "1")
@@ -239,7 +257,9 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       : join(__dirname, "..", ".next", "standalone", "pofis-notifications.cjs");
     notifications = require(runtimePath).installDesktopNotifications({ app, ipcMain, session: session.defaultSession,
       Notification, safeStorage, powerMonitor, getWindow: () => window, getMiniWindow: () => mini.getWindow(), origin: ORIGIN, showWindow,
-      onGoal: goal => background?.setGoal(goal), now: scenario?.now, rememberEnabled: !scenarioMode,
+      onGoal: goal => background?.setGoal(goal),
+      onProgress: snapshot => background?.setProgress(snapshot),
+      now: scenario?.now, rememberEnabled: !scenarioMode,
       ...(scenario ? { telegramFetch: async () => { throw new Error("Senaryo modunda Telegram gönderilmez."); } } : {}) });
     window.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
       if (isMainFrame && !isInPlace) notifications.pause();
@@ -248,36 +268,45 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       openExternal: url => shell.openExternal(url),
       onError: () => {
         console.error(ui.diagnostics.externalLinkFailed);
-        dialog.showMessageBox(window, { type: "error", title: ui.desktop.linkFailedTitle,
-          message: ui.desktop.linkFailed })
+        const messageOptions = {
+          type: "error",
+          title: ui.desktop.linkFailedTitle,
+          message: ui.desktop.linkFailed,
+        };
+        const parent = window && !window.isDestroyed() ? window : null;
+        (parent ? dialog.showMessageBox(parent, messageOptions) : dialog.showMessageBox(messageOptions))
           .catch(() => console.error(ui.diagnostics.linkDialogFailed));
       },
     }));
     const restrictNavigation = (event, url) => {
-      if (new URL(url).origin !== ORIGIN) event.preventDefault();
+      if (!URL.canParse(url) || new URL(url).origin !== ORIGIN) event.preventDefault();
     };
     window.webContents.on("will-navigate", restrictNavigation);
     window.webContents.on("will-redirect", restrictNavigation);
     window.webContents.on("will-attach-webview", (event) => event.preventDefault());
     window.webContents.on("render-process-gone", () => fail(new Error(ui.desktop.rendererClosed)));
     await window.loadURL(ORIGIN);
+    if (quitting) return;
     // Show the loaded page without waiting for a paint from an initially hidden window.
     ready = true;
     await focusAndReport();
+    if (quitting) return;
     setImmediate(() => {
       void mini.prepare().catch(error => console.warn("Pofi Mini ön yüklenemedi:", error.message));
     });
     if (app.isPackaged && !scenarioMode) {
-      updateTimer = setTimeout(() => {
-        checkForUpdates({
+      updateScheduler = createUpdateScheduler({
+        check: () => checkForUpdates({
           target, currentVersion: app.getVersion(),
           isActive: () => !quitting && !reportingFailure && !window.isDestroyed() && !window.webContents.isDestroyed(),
-        }).then(publishUpdate).catch(() => {
+        }),
+        onUpdate: publishUpdate,
+        onError: () => {
           // Update failures are optional diagnostics and must never fail application startup.
           console.warn(ui.diagnostics.updateCheckFailed);
-        });
-      }, 3000);
-      updateTimer.unref();
+        },
+      });
+      powerMonitor.on("resume", onUpdateResume);
     }
   }).catch(fail);
 }

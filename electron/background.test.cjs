@@ -21,7 +21,7 @@ test("global kısayol başarıyla kaydolduğunda Mini eylemini çalıştırır",
   let callback, toggles = 0;
   const warnings = [];
   const registered = registerMiniShortcut({ register(accelerator, action) {
-    expect(accelerator).toBe("CommandOrControl+Shift+P");
+    expect(accelerator).toBe("CommandOrControl+Alt+P");
     callback = action;
     return true;
   } }, () => toggles++, warning => warnings.push(warning));
@@ -194,4 +194,125 @@ test("macOS menü çubuğu canlı süreyi günceller, tercih kaydedilir ve çık
   expect(titles.length).toBe(withoutGoal);
   background.stop();
   expect(cleaned).toBe(1);
+});
+
+test.each(["win32", "linux"])("%s tepsi tooltipi dinamik güncellenir ve başlangıç menüsü yenilenir", platform => {
+  const window = new EventEmitter();
+  window.hide = () => {};
+  const tooltips = [];
+  const menus = [];
+  let enabled = false;
+  let now = Date.parse("2026-10-23T15:55:00+03:00");
+  let tick;
+  let cleaned = 0;
+  class Tray extends EventEmitter {
+    setToolTip(value) { tooltips.push(value); }
+    setTitle() {}
+    getBounds() { return { x: 0, y: 0, width: 16, height: 16 }; }
+    setContextMenu(value) { menus.push(value); }
+    destroy() {}
+  }
+  const background = installBackground({
+    app: { quit() {} },
+    window,
+    Tray,
+    Menu: { buildFromTemplate: value => value },
+    nativeImage: { createFromPath: fixtureImage },
+    icon: "fixture",
+    platform,
+    showWindow() {},
+    toggleMini() {},
+    isQuitting: () => false,
+    login: { get: () => enabled, set: value => { enabled = value; } },
+    now: () => now,
+    interval: fn => { tick = fn; return { unref() {} }; },
+    cancelInterval: () => cleaned++,
+  });
+  expect(tooltips.at(-1)).toBe("Pofis · Mesaiye biraz Pofi.");
+  background.setGoal({ date: "2026-10-23", at: Date.parse("2026-10-23T17:15:00+03:00") });
+  expect(tooltips.at(-1)).toBe("Pofis · Çıkış 17:15 · 1 sa 20 dk kaldı");
+  now += 60_000;
+  tick();
+  expect(tooltips.at(-1)).toBe("Pofis · Çıkış 17:15 · 1 sa 19 dk kaldı");
+
+  const loginItem = menus.at(-1).find(item => item.label === "Oturum açılışında başlat");
+  expect(loginItem.checked).toBe(false);
+  loginItem.click({ checked: true });
+  expect(enabled).toBe(true);
+  expect(menus.at(-1).find(item => item.label === "Oturum açılışında başlat").checked).toBe(true);
+
+  background.stop();
+  expect(cleaned).toBe(1);
+});
+
+test("görev çubuğu ilerleme alt menüsü seçili moda göre setProgressBar değerini günceller ve kapanışta temizler", () => {
+  const window = new EventEmitter();
+  window.hide = () => {};
+  window.isDestroyed = () => false;
+  const progressBars = [];
+  window.setProgressBar = value => progressBars.push(value);
+  let mode = "off";
+  let tick;
+  const menus = [];
+  let now = Date.parse("2026-10-23T13:00:00+03:00");
+  class Tray extends EventEmitter {
+    setToolTip() {}
+    setTitle() {}
+    getBounds() { return { x: 0, y: 0, width: 16, height: 16 }; }
+    setContextMenu(value) { menus.push(value); }
+    destroy() {}
+  }
+  const background = installBackground({
+    app: { quit() {} },
+    window,
+    Tray,
+    Menu: { buildFromTemplate: value => value },
+    nativeImage: { createFromPath: fixtureImage },
+    icon: "fixture",
+    platform: "win32",
+    showWindow() {},
+    toggleMini() {},
+    isQuitting: () => false,
+    taskbarProgress: { get: () => mode, set: value => { mode = value; } },
+    now: () => now,
+    interval: fn => { tick = fn; return { unref() {} }; },
+    cancelInterval: () => {},
+  });
+
+  background.setProgress({
+    date: "2026-10-23",
+    snapshotAt: now,
+    running: true,
+    dailySeconds: 4 * 3600,
+    dailyGoalSeconds: 8 * 3600,
+    weeklySeconds: 36 * 3600,
+    weeklyTargetSeconds: 40 * 3600,
+  });
+  expect(progressBars).toEqual([]);
+
+  const submenu = menus.at(-1).find(item => item.label === "Görev çubuğu ilerlemesi").submenu;
+  submenu.find(item => item.label === "Günlük hedef").click();
+  expect(mode).toBe("daily");
+  expect(progressBars.at(-1)).toBe(0.5);
+
+  now += 2 * 3600 * 1000;
+  tick();
+  expect(progressBars.at(-1)).toBe(0.75);
+
+  const weeklyMenu = menus.at(-1).find(item => item.label === "Görev çubuğu ilerlemesi").submenu;
+  weeklyMenu.find(item => item.label === "Haftalık hedef").click();
+  expect(progressBars.at(-1)).toBe(0.95);
+
+  // Pencere gizlenip tekrar açıldığında ilerleme çubuğu yeniden uygulanır.
+  const countBeforeShow = progressBars.length;
+  window.emit("show");
+  expect(progressBars).toHaveLength(countBeforeShow + 1);
+  expect(progressBars.at(-1)).toBe(0.95);
+
+  background.stop();
+  expect(progressBars.at(-1)).toBe(-1);
+  // stop() sonrası geç gelen çağrılar ve show olayı no-op olur.
+  background.setGoal(null);
+  window.emit("show");
+  expect(progressBars.at(-1)).toBe(-1);
 });

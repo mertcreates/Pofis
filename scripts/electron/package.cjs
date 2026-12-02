@@ -81,7 +81,7 @@ async function prepare(arch = process.arch, platform = process.platform) {
   for (const file of ["LICENSE", "ASSET-LICENSE.md"]) {
     await copyFile(join(root, file), join(payload, file));
   }
-  for (const file of ["main.cjs", "scenarios.cjs", "ui-text.cjs", "background.cjs", "mini-window.cjs", "menu-clock.cjs", "transport.cjs", "server.cjs", "server-entry.cjs", "startup.cjs", "platform.cjs", "release-manifest.cjs", "updates.cjs", "update-bridge.cjs", "external-links.cjs", "permissions.cjs", "acceptance-network.cjs"]) {
+  for (const file of ["main.cjs", "scenarios.cjs", "ui-text.cjs", "background.cjs", "mini-window.cjs", "menu-clock.cjs", "login-item.cjs", "taskbar-progress.cjs", "transport.cjs", "server.cjs", "server-entry.cjs", "startup.cjs", "platform.cjs", "release-manifest.cjs", "updates.cjs", "update-bridge.cjs", "external-links.cjs", "permissions.cjs", "acceptance-network.cjs"]) {
     await copyFile(join(root, "electron", file), join(payload, "electron", file));
   }
   if (target.platform === "win32") await copyFile(join(root, "electron", "uninstall.ps1"), join(payload, "electron", "uninstall.ps1"));

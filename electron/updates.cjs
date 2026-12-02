@@ -1,6 +1,38 @@
 const { ui } = require("./ui-text.cjs");
 const { versionParts, validReleaseManifest, archiveName } = require("./release-manifest.cjs");
 
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
+const MAX_MANIFEST_BYTES = 64 * 1024;
+
+async function readBoundedManifest(response) {
+  const contentLength = Number(response.headers?.get?.("content-length") ?? "");
+  if (Number.isFinite(contentLength) && contentLength > MAX_MANIFEST_BYTES) {
+    throw new Error(ui.desktop.invalidVersionInfo);
+  }
+  const reader = response.body?.getReader?.();
+  if (!reader) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > MAX_MANIFEST_BYTES) {
+      throw new Error(ui.desktop.invalidVersionInfo);
+    }
+    return JSON.parse(text);
+  }
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_MANIFEST_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new Error(ui.desktop.invalidVersionInfo);
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
 async function checkForUpdates({ target, currentVersion, isActive,
   fetchManifest = globalThis.fetch, timeoutMs = 5000 }) {
   if (!isActive()) return;
@@ -9,7 +41,7 @@ async function checkForUpdates({ target, currentVersion, isActive,
     signal: AbortSignal.timeout(timeoutMs), cache: "no-store", credentials: "omit", redirect: "error",
   });
   if (!response.ok) throw new Error(ui.desktop.versionUnavailable);
-  const manifest = await response.json();
+  const manifest = await readBoundedManifest(response);
   const current = versionParts(currentVersion);
   const next = versionParts(manifest?.version);
   if (!current || !next) throw new Error(ui.desktop.invalidVersion);
@@ -22,4 +54,87 @@ async function checkForUpdates({ target, currentVersion, isActive,
   return { currentVersion, version: manifest.version, platform: target.platform };
 }
 
-module.exports = { checkForUpdates };
+function createUpdateScheduler({
+  check,
+  onUpdate,
+  onError = () => {},
+  initialDelayMs = 3000,
+  intervalMs = UPDATE_CHECK_INTERVAL_MS,
+  failureCooldownMs = FAILURE_COOLDOWN_MS,
+  now = Date.now,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout,
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+}) {
+  let stopped = false;
+  let inFlight = null;
+  let lastCheckedAt = 0;
+  let lastCheckFailed = false;
+  let initialPending = true;
+  let initialCleared = false;
+
+  const initialTimer = setTimeoutFn(() => {
+    initialPending = false;
+    void checkNow();
+  }, initialDelayMs);
+  initialTimer?.unref?.();
+
+  function checkNow() {
+    if (stopped) return Promise.resolve({ status: "up-to-date", update: null });
+    if (initialPending && !initialCleared) {
+      initialPending = false;
+      initialCleared = true;
+      clearTimeoutFn(initialTimer);
+    }
+    if (inFlight) return inFlight;
+    const run = Promise.resolve()
+      .then(() => check())
+      .then(result => {
+        lastCheckedAt = now();
+        lastCheckFailed = false;
+        if (stopped) return { status: "up-to-date", update: null };
+        if (result) {
+          onUpdate(result);
+          return { status: "available", update: result };
+        }
+        return { status: "up-to-date", update: null };
+      })
+      .catch(error => {
+        lastCheckedAt = now();
+        lastCheckFailed = true;
+        if (!stopped) onError(error);
+        return { status: "error", update: null };
+      })
+      .finally(() => {
+        if (inFlight === run) inFlight = null;
+      });
+    inFlight = run;
+    return run;
+  }
+
+  const periodicTimer = setIntervalFn(() => {
+    void checkNow();
+  }, intervalMs);
+  periodicTimer?.unref?.();
+
+  return {
+    checkNow,
+    onResume() {
+      if (stopped) return;
+      const requiredGap = lastCheckFailed ? failureCooldownMs : intervalMs;
+      if (lastCheckedAt > 0 && now() - lastCheckedAt < requiredGap) return;
+      void checkNow();
+    },
+    stop() {
+      stopped = true;
+      if (!initialCleared) {
+        initialCleared = true;
+        clearTimeoutFn(initialTimer);
+      }
+      clearIntervalFn(periodicTimer);
+    },
+  };
+}
+
+module.exports = { checkForUpdates, createUpdateScheduler, UPDATE_CHECK_INTERVAL_MS, FAILURE_COOLDOWN_MS };

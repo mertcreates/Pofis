@@ -19,20 +19,44 @@ test("gerçek footer adresi tarayıcıya aktarılır; Electron penceresi açılm
 
 test.each([
   "https://mertercan.com/about?from=pofis#contact",
-])("izinli HTTPS adresi açılır: %s", url => {
+  "https://kurumsal.trt.net.tr/bize-ozel/isbir-yatak-dan-bize-ozel-indirim",
+  "https://www.isbiryatak.com/",
+  "https://hidoctor.health/",
+])("izinli herkese açık HTTPS adresi açılır: %s", url => {
   const f = fixture();
   expect(f.handler({ url })).toEqual({ action: "deny" });
   expect(f.opened).toEqual([url]);
 });
 
 test.each([
-  "https://example.com", "https://mertercan.com.evil.example",
-  "https://mertercan.com@evil.example", "https://user:pass@mertercan.com",
-  "https://www.mertercan.com", "https://mertercan.com:444",
-  "http://mertercan.com", "http://127.0.0.1:3210/demo",
-  "file:///C:/Windows/notepad.exe", "javascript:alert(1)",
-  "mailto:hello@example.com", "ms-settings:display", "about:blank", "invalid",
-])("diğer hedefler işletim sistemine aktarılmaz: %s", url => {
+  "https://mertercan.com@evil.example",
+  "https://user:pass@mertercan.com",
+  "https://mertercan.com:444",
+  "http://mertercan.com",
+  "http://127.0.0.1:3210/demo",
+  "https://localhost/bize-ozel",
+  "https://app.localhost/",
+  "https://printer.local/",
+  "https://example.invalid/",
+  "https://service.internal/",
+  "https://qa.test/",
+  "https://site.example/",
+  "https://home.lan/",
+  "https://.mertercan.com/",
+  "https://mertercan.com./",
+  "https://sub..mertercan.com/",
+  "https://127.0.0.1/",
+  "https://192.168.1.1/",
+  "https://10.0.0.1/",
+  "https://[::1]/",
+  "https://intranet/",
+  "file:///C:/Windows/notepad.exe",
+  "javascript:alert(1)",
+  "mailto:hello@example.com",
+  "ms-settings:display",
+  "about:blank",
+  "invalid",
+])("güvenli olmayan veya yerel hedefler işletim sistemine aktarılmaz: %s", url => {
   const f = fixture();
   expect(f.handler({ url })).toEqual({ action: "deny" });
   expect(f.opened).toEqual([]);

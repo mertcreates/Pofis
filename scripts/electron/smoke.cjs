@@ -276,7 +276,7 @@ async function run() {
     assert.equal(await evaluate("typeof window.pofisNotifications"), "object");
     assert.equal((await evaluate("window.pofisNotifications.get()")).active, false);
     if (!sourceMode) {
-      assert.deepEqual(await evaluate("Object.keys(window.pofisUpdates).sort()"), ["copyCommand", "get", "subscribe"]);
+      assert.deepEqual(await evaluate("Object.keys(window.pofisUpdates).sort()"), ["check", "copyCommand", "get", "subscribe"]);
       // Read through the real packaged authorization gate without changing the system clipboard.
       assert.equal(await evaluate("window.pofisUpdates.get().then(() => true)"), true);
     }

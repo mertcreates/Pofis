@@ -1,5 +1,5 @@
 const { test, expect } = require("bun:test");
-const { checkForUpdates } = require("./updates.cjs");
+const { checkForUpdates, createUpdateScheduler, UPDATE_CHECK_INTERVAL_MS } = require("./updates.cjs");
 const { platformTarget } = require("./platform.cjs");
 const { installUpdateBridge } = require("./update-bridge.cjs");
 const { ORIGIN } = require("./server.cjs");
@@ -53,9 +53,11 @@ test("güncelleme manifestinde üst boyut sınırının altındaki değer kabul 
   f.manifest.size = 2 ** 31 - 1;
   expect(await checkForUpdates(f.options)).toMatchObject({ version: "0.1.1" });
 });
-test("HTTP, JSON ve ağ hataları reddedilir", async () => {
+test("HTTP, JSON, boyut aşımı ve ağ hataları reddedilir", async () => {
   for (const fetchManifest of [async () => new Response("missing", { status: 404 }),
-    async () => new Response("not json"), async () => { throw new Error("offline"); }]) {
+    async () => new Response("not json"),
+    async () => new Response("{}", { headers: { "content-length": String(70 * 1024) } }),
+    async () => { throw new Error("offline"); }]) {
     await expect(checkForUpdates({ ...fixture().options, fetchManifest })).rejects.toThrow();
   }
 });
@@ -66,11 +68,12 @@ test("yanıt vermeyen istek zaman aşımında iptal edilir", async () => {
     }) })).rejects.toThrow();
 }, 1000);
 
-function bridgeFixture(platform = "win32", isPackaged = true) {
+function bridgeFixture(platform = "win32", isPackaged = true, checkForUpdate) {
   const handlers = {}, copies = [], events = [];
   const contents = { isDestroyed: () => false, mainFrame: { url: ORIGIN }, send: (...args) => events.push(args) };
   const publish = installUpdateBridge({ ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
-    getWindow: () => ({ webContents: contents }), isPackaged, platform, writeClipboard: value => copies.push(value) });
+    getWindow: () => ({ webContents: contents }), isPackaged, platform, writeClipboard: value => copies.push(value),
+    checkForUpdate });
   return { handlers, copies, events, contents, event: { sender: contents, senderFrame: contents.mainFrame }, publish };
 }
 test.each([["win32", "irm https://pofis.app/install.ps1 | iex"],
@@ -99,4 +102,159 @@ test("başka pencere, alt çerçeve, yabancı origin ve geliştirme IPC istekler
   const dev = bridgeFixture("win32", false);
   for (const handler of Object.values(dev.handlers)) expect(() => handler(dev.event)).toThrow();
   expect(f.copies).toEqual([]);
+});
+
+test("pofis:update:check güncel, yeni sürüm ve hata durumlarını döndürür; çift bildirim yaymaz", async () => {
+  const upToDate = bridgeFixture("win32", true, async () => ({ status: "up-to-date", update: null }));
+  expect(await upToDate.handlers["pofis:update:check"](upToDate.event)).toEqual({ status: "up-to-date", update: null });
+
+  const errored = bridgeFixture("win32", true, async () => ({ status: "error", update: null }));
+  expect(await errored.handlers["pofis:update:check"](errored.event)).toEqual({ status: "error", update: null });
+
+  const unPublished = bridgeFixture("win32", true, async () => ({
+    status: "available",
+    update: { version: "0.2.0", currentVersion: "0.1.0", platform: "win32" },
+  }));
+  const first = await unPublished.handlers["pofis:update:check"](unPublished.event);
+  expect(first).toEqual({
+    status: "available",
+    update: {
+      version: "0.2.0",
+      currentVersion: "0.1.0",
+      platform: "win32",
+      command: "irm https://pofis.app/install.ps1 | iex",
+    },
+  });
+  expect(unPublished.events).toHaveLength(1);
+
+  let publishFromCheck = null;
+  const prePublished = bridgeFixture("darwin", true, async () => {
+    const update = { version: "0.2.1", currentVersion: "0.1.0", platform: "darwin" };
+    publishFromCheck(update);
+    return { status: "available", update };
+  });
+  publishFromCheck = prePublished.publish;
+  const second = await prePublished.handlers["pofis:update:check"](prePublished.event);
+  expect(second).toEqual({
+    status: "available",
+    update: {
+      version: "0.2.1",
+      currentVersion: "0.1.0",
+      platform: "darwin",
+      command: "curl -fsSL https://pofis.app/install.sh | bash",
+    },
+  });
+  expect(prePublished.events).toHaveLength(1);
+});
+
+test("createUpdateScheduler açılış, 24 saatlik periyot, uyandırma kısıtı, tekilleştirme ve stop davranışını yönetir", async () => {
+  let clock = 10_000_000;
+  const timeouts = [];
+  const intervals = [];
+  const clearedTimeouts = [];
+  const clearedIntervals = [];
+  let checkCalls = 0;
+  let nextResult = undefined;
+  let nextError = null;
+  let pendingResolve = null;
+  const updates = [];
+  const errors = [];
+
+  const scheduler = createUpdateScheduler({
+    check: () => {
+      checkCalls++;
+      if (pendingResolve) return pendingResolve;
+      if (nextError) return Promise.reject(nextError);
+      return Promise.resolve(nextResult);
+    },
+    onUpdate: update => updates.push(update),
+    onError: error => errors.push(error),
+    now: () => clock,
+    setTimeoutFn: (fn, ms) => {
+      const id = { kind: "timeout", ms, fn };
+      timeouts.push(id);
+      return id;
+    },
+    clearTimeoutFn: id => clearedTimeouts.push(id),
+    setIntervalFn: (fn, ms) => {
+      const id = { kind: "interval", ms, fn };
+      intervals.push(id);
+      return id;
+    },
+    clearIntervalFn: id => clearedIntervals.push(id),
+  });
+
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  expect(UPDATE_CHECK_INTERVAL_MS).toBe(24 * 60 * 60 * 1000);
+  expect(timeouts).toHaveLength(1);
+  expect(timeouts[0].ms).toBe(3000);
+  expect(intervals).toHaveLength(1);
+  expect(intervals[0].ms).toBe(UPDATE_CHECK_INTERVAL_MS);
+
+  // İlk zamanlayıcı çalışır ve 24 saat geçmeden uyandırma yeni kontrol başlatmaz.
+  timeouts[0].fn();
+  await flush();
+  expect(checkCalls).toBe(1);
+
+  clock += UPDATE_CHECK_INTERVAL_MS - 1;
+  scheduler.onResume();
+  await flush();
+  expect(checkCalls).toBe(1);
+
+  // 24 saat dolunca uyandırma kontrol başlatır ve yeni sürümü bildirir.
+  clock += 1;
+  nextResult = { currentVersion: "0.1.0", version: "0.2.0", platform: "win32" };
+  scheduler.onResume();
+  await flush();
+  expect(checkCalls).toBe(2);
+  expect(updates).toEqual([nextResult]);
+
+  // Periyodik zamanlayıcı da aynı kontrolü tetikler; hata 24 saat boyunca uyandırmayı kilitlemez (10 dk soğuma).
+  nextResult = undefined;
+  nextError = new Error("offline");
+  intervals[0].fn();
+  await flush();
+  expect(checkCalls).toBe(3);
+  expect(errors).toHaveLength(1);
+  scheduler.onResume();
+  await flush();
+  expect(checkCalls).toBe(3);
+  clock += 10 * 60 * 1000;
+  nextError = null;
+  scheduler.onResume();
+  await flush();
+  expect(checkCalls).toBe(4);
+
+  // Eşzamanlı checkNow çağrıları tek kontrolü paylaşır.
+  nextError = null;
+  let releasePending;
+  pendingResolve = new Promise(resolve => { releasePending = resolve; });
+  const firstInFlight = scheduler.checkNow();
+  const secondInFlight = scheduler.checkNow();
+  expect(firstInFlight).toBe(secondInFlight);
+  await Promise.resolve();
+  expect(checkCalls).toBe(5);
+  releasePending({ currentVersion: "0.1.0", version: "0.2.1", platform: "win32" });
+  expect(await firstInFlight).toEqual({
+    status: "available",
+    update: { currentVersion: "0.1.0", version: "0.2.1", platform: "win32" },
+  });
+  pendingResolve = null;
+
+  // stop() zamanlayıcıları temizler, sonraki çağrıları ve geç gelen sonucu durdurur.
+  let releaseLate;
+  pendingResolve = new Promise(resolve => { releaseLate = resolve; });
+  const late = scheduler.checkNow();
+  await Promise.resolve();
+  scheduler.stop();
+  expect(clearedTimeouts).toEqual([timeouts[0]]);
+  expect(clearedIntervals).toEqual([intervals[0]]);
+  releaseLate({ currentVersion: "0.1.0", version: "9.9.9", platform: "win32" });
+  expect(await late).toEqual({ status: "up-to-date", update: null });
+  expect(updates).toHaveLength(2);
+  expect(await scheduler.checkNow()).toEqual({ status: "up-to-date", update: null });
+  clock += UPDATE_CHECK_INTERVAL_MS * 2;
+  scheduler.onResume();
+  expect(checkCalls).toBe(6);
 });

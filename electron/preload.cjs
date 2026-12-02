@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld("pofisMini", {
 contextBridge.exposeInMainWorld("pofisUpdates", {
   get: () => ipcRenderer.invoke("pofis:update:get"),
   copyCommand: () => ipcRenderer.invoke("pofis:update:copy"),
+  check: () => ipcRenderer.invoke("pofis:update:check"),
   subscribe: callback => {
     const listener = (_event, update) => callback(update);
     ipcRenderer.on("pofis:update:available", listener);

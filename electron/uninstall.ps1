@@ -1,4 +1,4 @@
-param([switch]$Confirmed)
+﻿param([switch]$Confirmed)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -71,6 +71,25 @@ function Uninstall-Pofis([string]$Root, [switch]$Confirmed) {
             } finally { [Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null }
         }
         Remove-PofisVersions $Root ''
+        $runKey = $null
+        try {
+            $runKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+            if ($null -ne $runKey) {
+                foreach ($name in $runKey.GetValueNames()) {
+                    $raw = [string]$runKey.GetValue($name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    $trimmed = $raw.Trim()
+                    $target = if ($trimmed.StartsWith('"')) {
+                        $end = $trimmed.IndexOf('"', 1)
+                        if ($end -gt 1) { $trimmed.Substring(1, $end - 1) } else { $trimmed.Trim('"') }
+                    } else { $trimmed }
+                    if ($target.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                        $runKey.DeleteValue($name, $false)
+                    }
+                }
+            }
+        } finally {
+            if ($null -ne $runKey) { $runKey.Dispose() }
+        }
         if (Test-Path -LiteralPath $record.shortcutPath) { Remove-Item -LiteralPath $record.shortcutPath -Force }
         if (Test-Path -LiteralPath $record.registryPath) { Remove-Item -LiteralPath $record.registryPath -Recurse -Force }
         foreach ($name in @('installed.json', 'uninstall.ps1')) {

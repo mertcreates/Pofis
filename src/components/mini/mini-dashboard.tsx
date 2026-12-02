@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw, Utensils } from "lucide-react";
 import { shortRecordIssueLabel } from "../attendance/labels";
 import { useClock } from "@/data/use-clock";
 import { usePdks } from "@/data/use-pdks";
@@ -13,8 +13,24 @@ import { targetExitAt, type WorkPlan } from "@/domain/rules/work-plan";
 import { summarizeWeek } from "@/domain/rules/week";
 import { percentage } from "@/domain/rules/progress.js";
 import { durationText, formatClock, formatDateLabel } from "@/domain/time";
+import { api } from "@/lib/api-client.js";
+import { formatMealSummary, type MealMenu } from "@/lib/meals/presentation";
+import { readMealApiResponse } from "@/lib/meals/response";
 import { product, ui } from "@/lib/ui-text.js";
 import "./mini-dashboard.css";
+
+export const MINI_MEAL_PREF_KEY = "pofis:mini-meal:v1";
+
+export type MiniMealLine = {
+  kind: "loading" | "ready" | "empty" | "error";
+  text: string;
+};
+
+export function formatMiniMealLine(menu: MealMenu | null): { kind: "ready" | "empty"; text: string } {
+  const text = formatMealSummary(menu);
+  if (!text) return { kind: "empty", text: ui.desktop.miniMealEmpty };
+  return { kind: "ready", text };
+}
 
 declare global {
   interface Window {
@@ -53,11 +69,41 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     sessionFailed: pdks.failure?.operation === "session", checkSession: pdks.checkSession,
   });
   const [pinned, setPinned] = useState(false);
+  const [showMeal, setShowMeal] = useState(false);
+  const [mealAttempt, setMealAttempt] = useState(0);
+  const [mealLine, setMealLine] = useState<MiniMealLine | null>(null);
   useEffect(() => { setWeek(weekStart(today)); }, [today]);
   useEffect(() => {
     void window.pofisMini?.get().then(value => setPinned(value.pinned))
       .catch(() => console.warn(ui.desktop.miniLoadFailed));
   }, []);
+  useEffect(() => {
+    try {
+      setShowMeal(localStorage.getItem(MINI_MEAL_PREF_KEY) === "1");
+    } catch {
+      // Depolama okunamazsa varsayılan kapalı kalır.
+    }
+  }, []);
+  useEffect(() => {
+    if (!showMeal || pdks.connected !== true) {
+      setMealLine(null);
+      return;
+    }
+    const controller = new AbortController();
+    setMealLine({ kind: "loading", text: ui.desktop.miniMealLoading });
+    void api(`/api/meals?${new URLSearchParams({ date: today })}`, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const parsed = readMealApiResponse(result, today);
+        setMealLine(formatMiniMealLine(parsed.menu));
+      })
+      .catch(() => {
+        // Yemek satırı isteğe bağlıdır; senaryo veya ağ hatalarında oturumu kesmez.
+        if (controller.signal.aborted) return;
+        setMealLine({ kind: "error", text: ui.desktop.miniMealUnavailable });
+      });
+    return () => controller.abort();
+  }, [showMeal, pdks.connected, today, mealAttempt]);
 
   function openMain() {
     if (window.pofisMini) void window.pofisMini.openMain().catch(() => console.warn(ui.desktop.miniLoadFailed));
@@ -66,6 +112,15 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
   function togglePin() {
     void window.pofisMini?.pin().then(value => setPinned(value.pinned))
       .catch(() => console.warn(ui.desktop.miniLoadFailed));
+  }
+  function toggleMeal() {
+    const next = !showMeal;
+    setShowMeal(next);
+    try {
+      localStorage.setItem(MINI_MEAL_PREF_KEY, next ? "1" : "0");
+    } catch {
+      // Depolama yazılamazsa yalnız geçerli oturumda açık kalır.
+    }
   }
 
   return (
@@ -86,8 +141,14 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
       userLockedDays={plans.userLockedDays}
       planError={plans.error}
       pinned={pinned}
+      showMeal={showMeal}
+      mealLine={mealLine}
+      onToggleMeal={toggleMeal}
       onTogglePin={togglePin}
-      onRefresh={() => { void pdks.refresh(); }}
+      onRefresh={() => {
+        void pdks.refresh();
+        if (showMeal) setMealAttempt((current) => current + 1);
+      }}
       onRetryPlan={plans.retryRead ? () => { void plans.retryRead?.(); } : undefined}
       onOpenMain={openMain}
     />
@@ -111,6 +172,9 @@ export function MiniDashboardCard({
   userLockedDays,
   planError,
   pinned,
+  showMeal = false,
+  mealLine = null,
+  onToggleMeal,
   onTogglePin,
   onRefresh,
   onRetryPlan,
@@ -132,6 +196,9 @@ export function MiniDashboardCard({
   userLockedDays: readonly number[];
   planError: string;
   pinned: boolean;
+  showMeal?: boolean;
+  mealLine?: MiniMealLine | null;
+  onToggleMeal?: () => void;
   onTogglePin: () => void;
   onRefresh?: () => void;
   onRetryPlan?: () => void;
@@ -162,6 +229,7 @@ export function MiniDashboardCard({
     : null;
   const catchUpDate = catchUpAt === null ? today : dateKey(catchUpAt);
   const pinLabel = pinned ? ui.desktop.miniUnpin : ui.desktop.miniPin;
+  const mealToggleLabel = showMeal ? ui.desktop.miniMealToggleHide : ui.desktop.miniMealToggleShow;
 
   return (
     <main className="pofi-mini" ref={panelRef}>
@@ -182,6 +250,18 @@ export function MiniDashboardCard({
               aria-label={ui.refreshReport}
             >
               <RefreshCw size={16} className={refreshing ? "is-spinning" : undefined} aria-hidden="true" />
+            </button>
+          )}
+          {onToggleMeal && (
+            <button
+              className={`pofi-mini-action pofi-mini-meal-toggle${showMeal ? " is-active" : ""}`}
+              type="button"
+              onClick={onToggleMeal}
+              title={mealToggleLabel}
+              aria-label={mealToggleLabel}
+              aria-pressed={showMeal}
+            >
+              <Utensils size={16} aria-hidden="true" />
             </button>
           )}
           <button className={`pofi-mini-action pofi-mini-pin${pinned ? " is-pinned" : ""}`} type="button"
@@ -260,6 +340,12 @@ export function MiniDashboardCard({
             </div>
             {weekComplete ? <small className="pofi-mini-complete">{ui.desktop.miniWeekComplete}</small> : null}
           </section>
+          {showMeal && mealLine && (
+            <section className={`pofi-mini-meal is-${mealLine.kind}`} aria-label={ui.desktop.miniMealLabel}>
+              <Utensils size={14} aria-hidden="true" />
+              <span className="pofi-mini-meal-text" title={mealLine.text}>{mealLine.text}</span>
+            </section>
+          )}
         </>
       )}
       <button type="button" className="pofi-mini-open primary" onClick={onOpenMain}>

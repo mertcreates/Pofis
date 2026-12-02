@@ -27,7 +27,9 @@
 .pofi-mini-action:focus:not(:focus-visible):not(:disabled) { background: transparent; color: var(--secondary); }
 .pofi-mini-action:disabled { opacity: 0.45; cursor: default; }
 .pofi-mini-pin.is-pinned,
-.pofi-mini-pin.is-pinned:focus:not(:focus-visible):not(:disabled) { color: var(--accent-text); }
+.pofi-mini-pin.is-pinned:focus:not(:focus-visible):not(:disabled),
+.pofi-mini-meal-toggle.is-active,
+.pofi-mini-meal-toggle.is-active:focus:not(:focus-visible):not(:disabled) { color: var(--accent-text); }
 .pofi-mini-action .is-spinning { animation: pofiMiniSpin 700ms linear infinite; }
 @keyframes pofiMiniSpin { to { transform: rotate(360deg); } }
 .pofi-mini-catchup { display: grid; gap: 6px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -63,6 +65,11 @@
 .pofi-mini-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .pofi-mini-week small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .pofi-mini-week .pofi-mini-complete { color: var(--success); }
+.pofi-mini-meal { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--secondary); font-size: 12px; min-width: 0; }
+.pofi-mini-meal svg { flex-shrink: 0; color: var(--muted); }
+.pofi-mini-meal-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pofi-mini-meal.is-ready svg { color: var(--accent-text); }
+.pofi-mini-meal.is-ready .pofi-mini-meal-text { color: var(--ink); font-weight: 500; }
 .pofi-mini-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 10px 11px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-content); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .pofi-mini button:focus-visible { outline: 3px solid var(--accent-visual); outline-offset: 2px; }
 .pofi-mini-empty { display: grid; gap: 7px; padding: 16px 0; font-size: 13px; color: var(--secondary); }

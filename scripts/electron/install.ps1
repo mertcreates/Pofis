@@ -237,6 +237,29 @@ namespace Pofis {
     [Pofis.ShortcutIdentity]::Set($Path)
 }
 
+function Update-PofisAutoStart([string]$Executable) {
+    $runKey = $null
+    try {
+        $runKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+        if ($null -eq $runKey) { return }
+        $prefix = (Join-Path $InstallRoot 'versions').TrimEnd('\') + '\'
+        foreach ($name in $runKey.GetValueNames()) {
+            $raw = [string]$runKey.GetValue($name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $trimmed = $raw.Trim()
+            $target = if ($trimmed.StartsWith('"')) {
+                $end = $trimmed.IndexOf('"', 1)
+                if ($end -gt 1) { $trimmed.Substring(1, $end - 1) } else { $trimmed.Trim('"') }
+            } else { $trimmed }
+            if ($target.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $newValue = '"' + $Executable + '" --user-data-dir="' + $UserDataDir + '"'
+                $runKey.SetValue($name, $newValue, [Microsoft.Win32.RegistryValueKind]::String)
+            }
+        }
+    } finally {
+        if ($null -ne $runKey) { $runKey.Dispose() }
+    }
+}
+
 function Set-PofisShortcut([string]$Executable) {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($ShortcutPath)) | Out-Null
     $shell = New-Object -ComObject WScript.Shell
@@ -355,6 +378,7 @@ try {
             Assert-RequiredFiles $current $previous.version
             Write-Host "Pofis güncel ($($previous.version))"
             Set-PofisShortcut (Join-Path $current 'Pofis.exe')
+            Update-PofisAutoStart (Join-Path $current 'Pofis.exe')
             Register-Pofis $current $previous.version
             # Load the verified package's cleanup functions without executing a local script file.
             . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $InstallRoot 'uninstall.ps1'))))
@@ -383,6 +407,7 @@ try {
     Write-AtomicJson $statePath $state
     $stage = $null
     Set-PofisShortcut (Join-Path $target 'Pofis.exe')
+    Update-PofisAutoStart (Join-Path $target 'Pofis.exe')
     Register-Pofis $target $manifest.version
     . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $InstallRoot 'uninstall.ps1'))))
     Remove-PofisVersions $InstallRoot $directory

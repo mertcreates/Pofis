@@ -108,3 +108,35 @@ export function presentMeal(menu: MealMenu): MealPresentation {
     ],
   };
 }
+
+export function formatMealSummary(menu: MealMenu | null): string | null {
+  if (!menu || menu.dishes.length === 0) return null;
+  const presented = presentMeal(menu);
+  const raw = presented.kind === "structured"
+    ? presented.mains.join(" · ")
+      || presented.vegetarian?.name
+      || presented.sides.slice(0, 2).map((side) => side.name).join(" · ")
+    : presented.dishes.slice(0, 2).map((dish) => dish.name.trim()).filter(Boolean).join(" · ");
+  const summary = raw.trim();
+  return summary || null;
+}
+
+export function formatMealText(menu: MealMenu | null): string | null {
+  if (!menu || menu.dishes.length === 0) return null;
+  const presented = presentMeal(menu);
+  if (presented.kind === "structured") {
+    const lines: string[] = [];
+    if (presented.mains.length > 0) {
+      lines.push(`${ui.mealLabels.main}: ${presented.mains.join(" · ")}`);
+    }
+    if (presented.vegetarian) {
+      lines.push(`${ui.mealLabels.vegetarian}: ${presented.vegetarian.name}`);
+    }
+    for (const side of presented.sides) {
+      lines.push(`${side.label}: ${side.name}`);
+    }
+    return lines.length > 0 ? lines.join("\n") : null;
+  }
+  const lines = presented.dishes.map((dish) => dish.name.trim()).filter(Boolean);
+  return lines.length > 0 ? lines.join("\n") : null;
+}

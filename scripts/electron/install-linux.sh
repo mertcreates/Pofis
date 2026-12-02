@@ -438,6 +438,13 @@ def main(argv=None):
                 finish_transaction(root, profile, desktop_dir, rollback=True)
                 raise
             finish_transaction(root, profile, desktop_dir)
+            autostart = config / "autostart" / "app.pofis.client.desktop"
+            if autostart.is_file() and not autostart.is_symlink():
+                escaped_exec = str(app / "pofis").replace("%", "%%").replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$").replace("\\", "\\\\")
+                with contextlib.suppress(OSError):
+                    text = autostart.read_text(encoding="utf-8")
+                    if any(line.startswith("Exec=") and escaped_exec in line for line in text.splitlines()):
+                        autostart.unlink(missing_ok=True)
             print(f"Pofis kaldırıldı. Profil korundu: {profile}")
             return
         profile.mkdir(parents=True, exist_ok=True)
