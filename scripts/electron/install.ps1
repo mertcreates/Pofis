@@ -21,23 +21,173 @@ function Get-DownloadUri([string]$Value, [Uri]$Base) {
     return $uri
 }
 
-function Save-Download([Uri]$Uri, [string]$Target) {
-    $response = $null; $inputStream = $null; $outputStream = $null
+function Save-Download(
+    [Uri]$Uri,
+    [string]$Target,
+    [long]$ExpectedSize = 0,
+    [int]$MaxAttempts = 5,
+    [int]$BaseRetryDelayMs = 2000,
+    [int]$TimeoutMs = 0,
+    [int]$ReadWriteTimeoutMs = 0
+) {
+    if ([IO.File]::Exists($Target)) { throw "İndirme tamamlanamadı: $($Uri.AbsolutePath) (hedef dosya zaten var)" }
+    $part = "$Target.part"
+    if ([IO.File]::Exists($part)) { [IO.File]::Delete($part) }
+    $connectTimeout = if ($TimeoutMs -gt 0) { $TimeoutMs } elseif ($ExpectedSize -gt 0) { 120000 } else { 30000 }
+    $readTimeout = if ($ReadWriteTimeoutMs -gt 0) { $ReadWriteTimeoutMs } elseif ($ExpectedSize -gt 0) { 90000 } else { 30000 }
+    $interactive = $false
+    if ($ExpectedSize -gt 0) { try { $interactive = -not [Console]::IsOutputRedirected } catch {} }
+    $resume = $ExpectedSize -gt 0
+    $offset = [long]0
+    $completed = $false
+    $lastReason = 'bağlantı kesildi'
+    $lastTimeout = $false
     try {
-        # Stream the archive directly; Windows PowerShell's web cmdlet copies large responses through its pipeline.
-        $request = [Net.HttpWebRequest]::Create($Uri)
-        $request.Timeout = 180000
-        $request.ReadWriteTimeout = 180000
-        $response = $request.GetResponse()
-        $null = Get-DownloadUri $response.ResponseUri.AbsoluteUri $null
-        $inputStream = $response.GetResponseStream()
-        $outputStream = [IO.File]::Open($Target, [IO.FileMode]::CreateNew)
-        $inputStream.CopyTo($outputStream)
-    } catch { throw "İndirme tamamlanamadı: $($Uri.AbsolutePath)" }
-    finally {
-        if ($outputStream) { $outputStream.Dispose() }
-        if ($inputStream) { $inputStream.Dispose() }
-        if ($response) { $response.Dispose() }
+        for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+            if (-not $resume) {
+                $offset = [long]0
+                if ([IO.File]::Exists($part)) { [IO.File]::Delete($part) }
+            } elseif ([IO.File]::Exists($part)) {
+                $offset = ([IO.FileInfo]::new($part)).Length
+            } else {
+                $offset = [long]0
+            }
+            $response = $null; $inputStream = $null; $outputStream = $null
+            $wroteProgress = $false
+            $retryable = $false
+            $discardPart = $false
+            try {
+                # Stream via HttpWebRequest to inherit Windows proxy/TLS settings without buffering in memory.
+                $currentUri = $Uri
+                for ($hop = 0; $hop -lt 10; $hop++) {
+                    $request = [Net.HttpWebRequest]::Create($currentUri)
+                    $request.AllowAutoRedirect = $false
+                    $request.UserAgent = 'Pofis-Installer/1.1'
+                    $request.Timeout = $connectTimeout
+                    $request.ReadWriteTimeout = $readTimeout
+                    if ($offset -gt 0) { $request.AddRange($offset) }
+                    $candidate = $request.GetResponse()
+                    $status = [int]$candidate.StatusCode
+                    if ($status -in @(301, 302, 303, 307, 308)) {
+                        $location = $candidate.Headers['Location']
+                        $candidate.Dispose()
+                        if ([string]::IsNullOrWhiteSpace($location)) { throw 'Yönlendirme adresi eksik.' }
+                        $nextUri = Get-DownloadUri $location $currentUri
+                        if ($currentUri.Scheme -eq 'https' -and $nextUri.Scheme -ne 'https') {
+                            throw 'İndirme yönlendirmesi HTTPS olmalı.'
+                        }
+                        $currentUri = $nextUri
+                        continue
+                    }
+                    $response = $candidate
+                    break
+                }
+                if ($null -eq $response) { throw 'Çok fazla yönlendirme.' }
+                $null = Get-DownloadUri $response.ResponseUri.AbsoluteUri $null
+                $status = [int]$response.StatusCode
+                $fileMode = [IO.FileMode]::Create
+                if ($offset -gt 0) {
+                    $contentRange = $response.Headers['Content-Range']
+                    if ($status -eq 206 -and $contentRange -match ('^bytes\s+' + $offset + '-')) {
+                        $fileMode = [IO.FileMode]::Append
+                    } else {
+                        $resume = $false
+                        $offset = [long]0
+                    }
+                }
+                $expectedRemaining = $response.ContentLength
+                $inputStream = $response.GetResponseStream()
+                $outputStream = [IO.File]::Open($part, $fileMode)
+                $buffer = New-Object byte[] 65536
+                $written = [long]0
+                $total = $offset
+                $lastReport = [DateTime]::MinValue
+                while ($true) {
+                    $read = $inputStream.Read($buffer, 0, $buffer.Length)
+                    if ($read -le 0) { break }
+                    $total += $read
+                    if ($ExpectedSize -gt 0 -and $total -gt $ExpectedSize) {
+                        throw [InvalidOperationException]::new('İndirilen dosya beklenen boyutu aşıyor.')
+                    }
+                    $outputStream.Write($buffer, 0, $read)
+                    $written += $read
+                    if ($interactive) {
+                        $now = [DateTime]::UtcNow
+                        if (($now - $lastReport).TotalMilliseconds -ge 500 -or $total -eq $ExpectedSize) {
+                            $percent = [Math]::Min(100, [int][Math]::Floor(($total * 100.0) / $ExpectedSize))
+                            Write-Host -NoNewline ("`r  {0}% ({1:N1} / {2:N1} MB)   " -f $percent, ($total / 1MB), ($ExpectedSize / 1MB))
+                            $wroteProgress = $true
+                            $lastReport = $now
+                        }
+                    }
+                }
+                if ($wroteProgress) { Write-Host ''; $wroteProgress = $false }
+                if ($expectedRemaining -ge 0 -and $written -ne $expectedRemaining) {
+                    throw [IO.IOException]::new('İndirme bağlantısı tamamlanmadan kesildi.')
+                }
+                $completed = $true
+                break
+            } catch {
+                if ($wroteProgress) { Write-Host '' }
+                $ex = $_.Exception
+                while ($ex -is [Management.Automation.MethodInvocationException] -and $ex.InnerException) {
+                    $ex = $ex.InnerException
+                }
+                $lastTimeout = $false
+                if ($ex -is [Net.WebException]) {
+                    if ($ex.Response -is [Net.HttpWebResponse]) {
+                        $httpStatus = [int]$ex.Response.StatusCode
+                        $ex.Response.Dispose()
+                        $lastReason = "HTTP $httpStatus"
+                        if ($httpStatus -eq 416 -and $resume) {
+                            $discardPart = $true
+                            $retryable = $true
+                        } elseif ($httpStatus -in @(408, 429, 500, 502, 503, 504)) {
+                            $retryable = $true
+                        }
+                    } else {
+                        $lastTimeout = $ex.Status -eq [Net.WebExceptionStatus]::Timeout
+                        $lastReason = if ($lastTimeout) { 'zaman aşımı' } else { $ex.Message }
+                        $retryable = $ex.Status -ne [Net.WebExceptionStatus]::TrustFailure
+                    }
+                } elseif ($ex -is [IO.IOException]) {
+                    $inner = $ex.InnerException
+                    while ($inner) {
+                        if ($inner -is [Net.Sockets.SocketException] -and $inner.SocketErrorCode -eq [Net.Sockets.SocketError]::TimedOut) {
+                            $lastTimeout = $true
+                            break
+                        }
+                        $inner = $inner.InnerException
+                    }
+                    $lastReason = if ($lastTimeout) { 'zaman aşımı' } else { $ex.Message }
+                    $retryable = $true
+                } else {
+                    $lastReason = $ex.Message
+                }
+            } finally {
+                if ($outputStream) { $outputStream.Dispose() }
+                if ($inputStream) { $inputStream.Dispose() }
+                if ($response) { $response.Dispose() }
+            }
+            if ($retryable -and $attempt -lt $MaxAttempts) {
+                if ($discardPart -and [IO.File]::Exists($part)) { [IO.File]::Delete($part) }
+                Write-Host "İndirme kesildi, yeniden deneniyor ($($attempt + 1)/$MaxAttempts)…"
+                $delayMs = [int]($BaseRetryDelayMs * [Math]::Pow(2, $attempt - 1))
+                if ($delayMs -gt 0) { Start-Sleep -Milliseconds $delayMs }
+                continue
+            }
+            break
+        }
+        if ($completed) {
+            [IO.File]::Move($part, $Target)
+            return
+        }
+        if ($lastTimeout) {
+            throw "İndirme tamamlanamadı: $($Uri.AbsolutePath) (zaman aşımı). Ağ bağlantını kontrol edip yeniden dene."
+        }
+        throw "İndirme tamamlanamadı: $($Uri.AbsolutePath) ($lastReason)"
+    } finally {
+        if ([IO.File]::Exists($part)) { [IO.File]::Delete($part) }
     }
 }
 
@@ -389,7 +539,7 @@ try {
     }
     Write-Host 'Pofis indiriliyor…'
     $archive = Join-Path $InstallRoot ([Guid]::NewGuid().ToString('N') + '.zip')
-    Save-Download (Get-DownloadUri $manifest.url $source) $archive
+    Save-Download (Get-DownloadUri $manifest.url $source) $archive $manifest.size
     Write-Host 'Paket doğrulanıyor…'
     if ((Get-Item -LiteralPath $archive).Length -ne $manifest.size -or
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $manifest.sha256) { throw 'Paket bütünlüğü doğrulanamadı. Mevcut kurulum korundu.' }

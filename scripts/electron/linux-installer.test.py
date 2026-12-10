@@ -7,6 +7,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import time
 import types
 import unittest
 import http.server
@@ -335,6 +336,146 @@ class InstallerTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     REAL_DOWNLOAD(url, self.base / f"bad-{index}", bad)
         finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_real_loopback_download_resumes_retries_and_reports_errors(self):
+        payload = bytes((i * 29 + 5) & 0xFF for i in range(64 * 1024))
+        expected = dict(size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        counts = {}
+        lock = threading.Lock()
+        stop_event = threading.Event()
+        ranges = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                with lock:
+                    count = counts.get(self.path, 0) + 1
+                    counts[self.path] = count
+                    ranges.setdefault(self.path, []).append(self.headers.get("Range"))
+                self.close_connection = True
+                if self.path == "/truncated":
+                    if count == 1:
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload[:16384])
+                        self.wfile.flush()
+                        return
+                    rest = payload[16384:]
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes 16384-{len(payload) - 1}/{len(payload)}")
+                    self.send_header("Content-Length", str(len(rest)))
+                    self.end_headers()
+                    self.wfile.write(rest)
+                elif self.path == "/ignore-range":
+                    if count == 1:
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload[:8192])
+                        self.wfile.flush()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                elif self.path == "/range-416":
+                    if count == 1:
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload[:8192])
+                        self.wfile.flush()
+                        return
+                    if count == 2:
+                        self.send_response(416)
+                        self.end_headers()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                elif self.path == "/flaky-503":
+                    if count == 1:
+                        self.send_response(503)
+                        self.end_headers()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                elif self.path == "/missing-404":
+                    self.send_response(404)
+                    self.end_headers()
+                elif self.path == "/stall-once":
+                    if count == 1:
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload[:512])
+                        self.wfile.flush()
+                        stop_event.wait(1.0)
+                        return
+                    rest = payload[512:]
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes 512-{len(payload) - 1}/{len(payload)}")
+                    self.send_header("Content-Length", str(len(rest)))
+                    self.end_headers()
+                    self.wfile.write(rest)
+                elif self.path == "/stall-always":
+                    stop_event.wait(1.0)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            for name, path, timeout in (
+                ("truncated.tar.gz", "/truncated", 2.0),
+                ("ignore.tar.gz", "/ignore-range", 2.0),
+                ("range416.tar.gz", "/range-416", 2.0),
+                ("flaky.tar.gz", "/flaky-503", 2.0),
+                ("stallonce.tar.gz", "/stall-once", 0.15),
+            ):
+                target = self.base / name
+                REAL_DOWNLOAD(f"{base}{path}", target, expected, max_attempts=5, base_delay=0.01, timeout=timeout)
+                self.assertEqual(target.read_bytes(), payload)
+                self.assertFalse(target.with_name(target.name + ".part").exists())
+            self.assertEqual(ranges["/truncated"], [None, "bytes=16384-"])
+            self.assertEqual(ranges["/ignore-range"], [None, "bytes=8192-"])
+            self.assertEqual(ranges["/range-416"], [None, "bytes=8192-", None])
+            self.assertEqual(ranges["/stall-once"], [None, "bytes=512-"])
+            self.assertEqual(counts["/flaky-503"], 2)
+
+            existing = self.base / "existing.tar.gz"
+            existing.write_bytes(b"keep")
+            with self.assertRaisesRegex(RuntimeError, "hedef"):
+                REAL_DOWNLOAD(f"{base}/flaky-503", existing, expected, max_attempts=5, base_delay=0.01)
+            self.assertEqual(existing.read_bytes(), b"keep")
+
+            missing_out = self.base / "missing.tar.gz"
+            with self.assertRaisesRegex(RuntimeError, "HTTP 404"):
+                REAL_DOWNLOAD(f"{base}/missing-404", missing_out, expected, max_attempts=5, base_delay=0.01)
+            self.assertEqual(counts["/missing-404"], 1)
+            self.assertFalse(missing_out.exists())
+            self.assertFalse(missing_out.with_name(missing_out.name + ".part").exists())
+
+            stalled_out = self.base / "stalled.tar.gz"
+            with self.assertRaisesRegex(RuntimeError, "zaman aşımına uğradı"):
+                REAL_DOWNLOAD(f"{base}/stall-always", stalled_out, expected, max_attempts=2, base_delay=0.01, timeout=0.15)
+            self.assertEqual(counts["/stall-always"], 2)
+            self.assertFalse(stalled_out.exists())
+            self.assertFalse(stalled_out.with_name(stalled_out.name + ".part").exists())
+        finally:
+            stop_event.set()
             server.shutdown()
             server.server_close()
             thread.join()

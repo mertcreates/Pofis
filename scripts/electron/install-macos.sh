@@ -14,15 +14,60 @@ older() {
   (( a < x || (a == x && b < y) || (a == x && b == y && c < z) ))
 }
 
+curl_fetch() { /usr/bin/curl "$@"; }
+sleep_retry() { /bin/sleep "$1"; }
+
 download() {
-  local protocols='=https'
-  case "$1" in
+  local url="$1" target="$2" mode="${3:-manifest}" protocols='=https'
+  case "$url" in
     https://*) ;;
     http://127.0.0.1:*/*|http://localhost:*/*) protocols='=http,https' ;;
     *) die 'İndirme adresi HTTPS olmalı; yerel testte yalnız loopback HTTP kullanılabilir.'; return 1 ;;
   esac
-  /usr/bin/curl -fLsS --proto "$protocols" --proto-redir '=https' \
-    --connect-timeout 15 --max-time 180 --output "$2" "$1" || { die 'İndirme tamamlanamadı. Mevcut kurulum korundu.'; return 1; }
+  local attempt max_attempts=5 delay=2 resume=true force_http1=false http_code code
+  local -a args
+  for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
+    args=(-fL --proto "$protocols" --proto-redir '=https' -A 'Pofis-Installer/1.1'
+      --connect-timeout 30 --write-out '%{http_code}' --output "$target")
+    if [[ "$mode" == package ]]; then
+      args+=(--speed-limit 1024 --speed-time 90 --max-time 1800)
+      if [[ "$resume" == true && -s "$target" ]]; then args+=(-C -); fi
+      if [[ "$force_http1" == true ]]; then args+=(--http1.1); fi
+      if [[ -t 2 ]]; then args+=(-#); else args+=(-sS); fi
+    else
+      if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+      args+=(-sS --max-time 60)
+    fi
+    http_code=''
+    code=0
+    http_code="$(curl_fetch "${args[@]}" "$url")" || code=$?
+    if (( code == 0 )) && [[ "$http_code" != 416 ]]; then return 0; fi
+    if [[ "$mode" == package ]] && (( code == 33 )); then
+      resume=false
+      if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+    elif [[ "$mode" == package && "$http_code" == 416 ]]; then
+      if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+    elif (( code == 22 )) && [[ "$http_code" =~ ^4[0-9][0-9]$ && "$http_code" != 408 && "$http_code" != 429 ]]; then
+      if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+      die "İndirme tamamlanamadı (HTTP $http_code). Mevcut kurulum korundu."; return 1
+    elif (( code == 92 )); then
+      force_http1=true
+    elif (( code != 6 && code != 7 && code != 18 && code != 22 && code != 28 && code != 35 && code != 52 && code != 55 && code != 56 )); then
+      if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+      die 'İndirme tamamlanamadı. Mevcut kurulum korundu.'; return 1
+    fi
+    if (( attempt == max_attempts )); then break; fi
+    printf 'İndirme kesildi, yeniden deneniyor (%d/%d)…\n' "$((attempt + 1))" "$max_attempts" >&2
+    sleep_retry "$delay"
+    delay=$((delay * 2))
+  done
+  if [[ "$target" != /dev/null ]]; then /bin/rm -f "$target"; fi
+  if (( code == 28 )); then
+    die 'İndirme tamamlanamadı (zaman aşımı). Ağ bağlantını kontrol edip komutu yeniden çalıştırabilirsin. Mevcut kurulum korundu.'; return 1
+  elif [[ "$http_code" =~ ^[45][0-9][0-9]$ ]]; then
+    die "İndirme tamamlanamadı (HTTP $http_code). Mevcut kurulum korundu."; return 1
+  fi
+  die 'İndirme tamamlanamadı. Mevcut kurulum korundu.'; return 1
 }
 
 assert_bundle() {
@@ -300,7 +345,7 @@ main() {
   trap 'exit 143' TERM HUP
   printf '%s\n' "$$" > "$install_root/install.lock/pid"
   work="$(/usr/bin/mktemp -d "$install_root/download.XXXXXX")"
-  download "$manifest_url" "$work/manifest.json"
+  download "$manifest_url" "$work/manifest.json" manifest
   local version sha size url directory record old_sha
   version="$(json "$work/manifest.json" version)"
   sha="$(json "$work/manifest.json" sha256)"
@@ -331,7 +376,7 @@ main() {
     "$version/Pofis-$version-darwin-$arch.zip") url="${manifest_url%/*}/$url" ;;
   esac
   printf 'Pofis indiriliyor…\n'
-  download "$url" "$work/package.zip"
+  download "$url" "$work/package.zip" package
   printf 'Paket doğrulanıyor…\n'
   [[ "$(/usr/bin/stat -f %z "$work/package.zip")" == "$size" && \
     "$(/usr/bin/shasum -a 256 "$work/package.zip" | /usr/bin/awk '{print $1}')" == "$sha" ]] || { die 'Paket boyutu veya SHA-256 değeri eşleşmiyor.'; return 1; }
