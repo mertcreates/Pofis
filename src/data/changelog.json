@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.4.1",
+    "publishedOn": "2026-12-14",
+    "summary": "Çalışma hızı iyileştirmeleri, daha dayanıklı kurulum indirmeleri ve Next.js güncellemesi.",
+    "fixes": [
+      "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve yarım kalan indirmeyi sürdürme desteğiyle düzeltildi."
+    ],
+    "maintenance": [
+      "Takvim hesaplamaları, Ofis ritmi, Yakalanan anlar, Bize Özel kampanya ayrıştırması, yemek görseli eşleştirmesi, çok sayfalı PDKS yüklemesi ve canlı saat güncellemeleri hızlandırıldı.",
+      "Next.js 16.5.1 sürümüne yükseltildi."
+    ]
+  },
+  {
     "version": "1.4.0",
     "publishedOn": "2026-12-02",
     "summary": "Bize Özel avantajları, yemek menüsü görselleri, resmî tatil takvimi, yeni bildirimler ve yenilenen masaüstü güncelleme akışı.",
@@ -15,7 +27,6 @@
     ],
     "maintenance": [
       "Geçmiş haftalara geçişler hızlandırıldı.",
-      "Takvim hesaplamaları, Ofis ritmi, Yakalanan anlar, Bize Özel kampanya ayrıştırması, yemek görseli eşleştirmesi, çok sayfalı PDKS yüklemesi ve canlı saat güncellemeleri hızlandırıldı.",
       "Uygulamadaki pencereler dış alana tıklayarak da kapatılabiliyor."
     ]
   },

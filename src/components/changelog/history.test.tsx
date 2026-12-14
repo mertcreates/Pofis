@@ -18,7 +18,7 @@ test("ChangelogHistory başlangıçta son beş sürümü ve eski sürümleri aç
     `Daha eski sürümleri göster (${bundledChangelog.length - INITIAL_VISIBLE_RELEASES})`,
   );
 
-  // 1.4.0 özeti, kalın konu başlıkları, kbd kısayolları ve Telegram komutları ayrıştırılır.
+  // Güncel sürüm özeti ile 1.4.0 konu başlıkları, kbd kısayolları ve Telegram komutları ayrıştırılır.
   expect(bundledChangelog[0].summary).toBeTruthy();
   expect(html(".changelog-summary").first().text()).toBe(bundledChangelog[0].summary ?? "");
   expect(html(".changelog-note-lead").first().text()).toBe("Bize Özel:");
@@ -52,6 +52,7 @@ test("ChangelogHistory kurulu sürümden yeni sürümlerde Yeni sürüm rozetini
     <ChangelogHistory opening={0} installedVersion="1.3.0" />,
   ));
 
+  expect(html("#surum-1-4-1 .changelog-badge.is-new").text()).toBe("Yeni sürüm");
   expect(html("#surum-1-4-0 .changelog-badge.is-new").text()).toBe("Yeni sürüm");
   expect(html("#surum-1-3-0 .changelog-badge.is-current").text()).toBe("Bu sürüm");
   expect(html("#surum-1-3-0").attr("aria-current")).toBe("true");
