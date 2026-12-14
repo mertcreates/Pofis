@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { needsSecondTick } from "@/data/clock";
 import { useClock } from "@/data/use-clock";
 import { dateKey } from "@/domain/rules/calendar";
 import type { prepareReport } from "@/domain/report";
@@ -29,20 +30,33 @@ export function ReportContent({ prepared, initialNow, today, isCurrent, liveCloc
   onMomentDiscovered?: (moments: PofiMomentRecord[]) => void;
 }) {
   const report = useRef<ReportTableHandle>(null);
-  const clock = useClock(initialNow, liveClock && isCurrent ? "second" : false);
+  const [liveToday, setLiveToday] = useState(() => {
+    if (!liveClock || !isCurrent) return false;
+    const day = prepared(initialNow).days.find(item => item.date === today);
+    return needsSecondTick(day, initialNow);
+  });
+  const clock = useClock(initialNow, !liveClock || !isCurrent ? false : liveToday ? "second" : "minute");
   // The outer date owner replaces the projector at midnight; never call yesterday's projector with today's clock.
   const now = dateKey(clock) === today ? clock : initialNow;
-  const { days } = prepared(now);
+  const { days } = useMemo(() => prepared(now), [prepared, now]);
   const todayReport = days.find(day => day.date === today);
-  function selectDay(date: string) {
+  const nextLiveToday = Boolean(liveClock && isCurrent && needsSecondTick(todayReport, now));
+  useEffect(() => {
+    setLiveToday(nextLiveToday);
+  }, [nextLiveToday]);
+  const minuteNow = Math.floor(now / 60_000) * 60_000;
+  const selectDay = useCallback((date: string) => {
     if (date < today) report.current?.openDay(date);
     else onEditPlan(date);
-  }
+  }, [today, onEditPlan]);
+  const openTodayRecords = useCallback(() => {
+    report.current?.openDay(today);
+  }, [today]);
   return <section className="dashboard" aria-label={ui.personRecords(owner)}>
-    <DashboardMetrics targetSeconds={targetSeconds} days={days} today={today} isCurrent={isCurrent} week={week} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} onSelectDay={selectDay} onOpenRecords={() => report.current?.openDay(today)} />
+    <DashboardMetrics targetSeconds={targetSeconds} days={days} today={today} isCurrent={isCurrent} week={week} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} onSelectDay={selectDay} onOpenRecords={openTodayRecords} />
     {isCurrent && <div className="middle-grid">
       <WeekChart days={days} today={today} start={week} current />
-      {todayReport && <PofiPanel key={today} day={todayReport} now={now} onOpen={onOpenRoom} onMomentDiscovered={onMomentDiscovered} />}
+      {todayReport && <PofiPanel key={today} day={todayReport} now={minuteNow} onOpen={onOpenRoom} onMomentDiscovered={onMomentDiscovered} />}
     </div>}
     <ReportTable ref={report} days={days} today={today} compact={!isCurrent || !!todayReport} leaveDays={leaveDays} halfLeaveDays={halfLeaveDays} lockedDays={lockedDays} userLockedDays={userLockedDays} planBusy={planBusy} onToggleLeave={onToggleLeave} />
   </section>;

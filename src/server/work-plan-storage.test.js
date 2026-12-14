@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { createWorkPlanStorage } from "./work-plan-storage.js";
+import { createWorkPlanStorage, getCanonicalWorkPlansJson } from "./work-plan-storage.js";
 import { workPlanSessionId } from "./work-plan-identity.js";
 import { emptyWorkPlans } from "../domain/rules/work-plan";
 import { PdksError } from "./pdks.js";
@@ -27,7 +27,7 @@ const bob = "b".repeat(64);
 const sevenHours = { defaultPlan: [420, 420, 420, 420, 420, 0, 0], weekOverrides: {} };
 const sixHours = { defaultPlan: [360, 360, 360, 360, 360, 0, 0], weekOverrides: {} };
 
-test("yeni hafta taslağı diskten yeniden açılır ve diğer hesaba geçmez", async () => {
+test("hesap planları ayrı saklanır, kanonik revizyon üretir, eşzamanlı çatışmayı ayırır ve bozuk kaydı korumaz", async () => {
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     const initial = await store.load(alice, active);
@@ -38,9 +38,6 @@ test("yeni hafta taslağı diskten yeniden açılır ve diğer hesaba geçmez", 
     expect((await reopened.load(alice, active)).plans.independentWeek).toEqual(independentWeek);
     expect((await reopened.load(bob, active)).plans.independentWeek).toBeUndefined();
   });
-});
-
-test("hesap planları ayrı saklanır ve yeniden açılır; kanonik plan aynı revizyonu üretir", async () => {
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     const initial = await store.load(alice, active);
@@ -62,9 +59,6 @@ test("hesap planları ayrı saklanır ve yeniden açılır; kanonik plan aynı r
     expect(await createWorkPlanStorage(directory).load(alice, active)).toEqual(saved);
     expect((await fs.readdir(directory)).sort()).toEqual([`${alice}.json`, `${bob}.json`]);
   });
-});
-
-test("aynı revizyona eşzamanlı yazılarda biri çatışır; kuyruk sonraki yazıda çalışır", async () => {
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     const first = await store.load(alice, active);
@@ -80,9 +74,6 @@ test("aynı revizyona eşzamanlı yazılarda biri çatışır; kuyruk sonraki ya
     await store.save(alice, sixHours, current.revision, authorization);
     expect((await store.load(alice, active)).plans).toEqual(sixHours);
   });
-});
-
-test("bozuk ve okunamayan kayıt varsayılan sayılmaz veya üzerine yazılmaz", async () => {
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     const initial = await store.load(alice, active);
@@ -122,7 +113,7 @@ test("yeniden adlandırma hatası veya yazı sırasında biten oturum son kaydı
   });
 });
 
-test("başlamış plan kaydı tamamlanmadan çıkış bitmez; yeni kayıtlar reddedilir", async () => {
+test("başlamış plan kaydı, oturum süresi dolması ve başarısız değişim çıkış sırasını doğru eşgüdümler", async () => {
   await fixture(async directory => {
     const id = "c".repeat(64);
     const session = { id, expiresAt: Date.now() + 60_000, client: { self: { accountKey: alice } } };
@@ -151,9 +142,6 @@ test("başlamış plan kaydı tamamlanmadan çıkış bitmez; yeni kayıtlar red
     await expect(store.save(alice, sixHours, saved.value.revision, sessionAuthorization))
       .rejects.toMatchObject({ code: "SESSION_EXPIRED" });
   });
-});
-
-test("dosya değişimi kabul edildikten sonra oturum süresi dolsa da kayıt tamamlanır", async () => {
   await fixture(async directory => {
     let now = 1_000;
     const id = "c".repeat(64);
@@ -179,9 +167,6 @@ test("dosya değişimi kabul edildikten sonra oturum süresi dolsa da kayıt tam
     expect(await expired).toBeNull();
     expect((await store.load(alice, active)).plans).toEqual(sevenHours);
   });
-});
-
-test("plan dosyası değişimi başarısız olduğunda bekleyen çıkış tamamlanır", async () => {
   await fixture(async directory => {
     const id = "c".repeat(64);
     const session = { id, expiresAt: Date.now() + 60_000, client: { self: { accountKey: alice } } };
@@ -216,7 +201,7 @@ test("plan dosyası değişimi başarısız olduğunda bekleyen çıkış tamaml
   });
 });
 
-test("hesap anahtarı ve oturum bağlayıcısı biçimlenir; geçersiz anahtar dosyaya erişmez", async () => {
+test("hesap anahtarı biçimlenir ve kanonik JSON önbelleği harici değişimde geçersizlenir", async () => {
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     expect(() => store.load("../escape", active)).toThrow();
@@ -226,5 +211,23 @@ test("hesap anahtarı ve oturum bağlayıcısı biçimlenir; geçersiz anahtar d
     expect(one).not.toBe("c".repeat(64));
     expect(workPlanSessionId({ id: "d".repeat(64) })).not.toBe(one);
     expect(await fs.readdir(directory)).toEqual([]);
+  });
+  await fixture(async directory => {
+    const store = createWorkPlanStorage(directory);
+    const initial = await store.load(alice, active);
+    const saved = await store.save(alice, sevenHours, initial.revision, authorization);
+    expect(Object.keys(saved)).toEqual(["plans", "revision"]);
+    expect(getCanonicalWorkPlansJson(saved)).toBe(JSON.stringify(saved.plans));
+
+    const loaded = await store.load(alice, active);
+    expect(Object.keys(loaded)).toEqual(["plans", "revision"]);
+    expect(getCanonicalWorkPlansJson(loaded)).toBe(JSON.stringify(loaded.plans));
+
+    // Dosya dışarıdan değiştirildiğinde eski önbellek dönmez.
+    await fs.writeFile(join(directory, `${alice}.json`), JSON.stringify(sixHours));
+    const refreshed = await store.load(alice, active);
+    expect(refreshed.plans).toEqual(sixHours);
+    expect(getCanonicalWorkPlansJson(refreshed)).toBe(JSON.stringify(sixHours));
+    expect(refreshed.revision).not.toBe(saved.revision);
   });
 });

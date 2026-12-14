@@ -31,13 +31,16 @@ test("2026 ve 2027 resmî tatilleri geçerli takvim tarihlerinden ve hafta içi 
   expect(PUBLIC_HOLIDAYS.some(h => h.date.startsWith("2026-"))).toBe(true);
   expect(PUBLIC_HOLIDAYS.some(h => h.date.startsWith("2027-"))).toBe(true);
   const seen = new Set<string>();
+  const issues: string[] = [];
   for (const holiday of PUBLIC_HOLIDAYS) {
-    expect(isDateKey(holiday.date)).toBe(true);
-    expect(seen.has(holiday.date)).toBe(false);
+    if (!isDateKey(holiday.date)) issues.push(`${holiday.date}: invalid date key`);
+    if (seen.has(holiday.date)) issues.push(`${holiday.date}: duplicate date`);
     seen.add(holiday.date);
-    expect(["full", "half"]).toContain(holiday.kind);
-    expect(publicHolidayForDate(holiday.date)).toEqual(holiday);
+    if (holiday.kind !== "full" && holiday.kind !== "half") issues.push(`${holiday.date}: invalid kind=${holiday.kind}`);
+    const lookedUp = publicHolidayForDate(holiday.date);
+    if (JSON.stringify(lookedUp) !== JSON.stringify(holiday)) issues.push(`${holiday.date}: lookup mismatch`);
   }
+  expect(issues).toEqual([]);
   expect(publicHolidayForDate("2026-10-15")).toBeNull();
   expect(publicHolidayForDate("invalid")).toBeNull();
 

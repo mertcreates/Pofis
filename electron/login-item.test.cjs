@@ -4,23 +4,25 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { buildDesktopEntry, createLoginItem, linuxAutostartPath } = require("./login-item.cjs");
 
-test.each(["darwin", "win32"])("%s oturum açılışı tercihi Electron login ayarlarına bağlanır", platform => {
-  let openAtLogin = false;
-  const calls = [];
-  const app = {
-    getLoginItemSettings: () => ({ openAtLogin }),
-    setLoginItemSettings: next => {
-      calls.push(next);
-      openAtLogin = next.openAtLogin;
-    },
-  };
-  const item = createLoginItem({ platform, app });
-  expect(item.get()).toBe(false);
-  item.set(true);
-  expect(item.get()).toBe(true);
-  item.set(false);
-  expect(item.get()).toBe(false);
-  expect(calls).toEqual([{ openAtLogin: true }, { openAtLogin: false }]);
+test("darwin ve win32 oturum açılışı tercihi Electron login ayarlarına bağlanır", () => {
+  for (const platform of ["darwin", "win32"]) {
+    let openAtLogin = false;
+    const calls = [];
+    const app = {
+      getLoginItemSettings: () => ({ openAtLogin }),
+      setLoginItemSettings: next => {
+        calls.push(next);
+        openAtLogin = next.openAtLogin;
+      },
+    };
+    const item = createLoginItem({ platform, app });
+    expect(item.get()).toBe(false);
+    item.set(true);
+    expect(item.get()).toBe(true);
+    item.set(false);
+    expect(item.get()).toBe(false);
+    expect(calls).toEqual([{ openAtLogin: true }, { openAtLogin: false }]);
+  }
 });
 
 test("Linux oturum açılışı XDG autostart desktop dosyasını oluşturur ve kaldırır", () => {

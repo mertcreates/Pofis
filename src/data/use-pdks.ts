@@ -100,6 +100,7 @@ export function usePdks(
     if (lifecycle.isMutating()) return;
     invalidate();
     setRememberWarning("");
+    if (observeDesktopSession && document.visibilityState !== "visible") return;
     void checkSession().then(active => { if (active) requestRefresh(); });
   });
   const onRememberedInvalid = useEffectEvent((cleanupFailed: boolean) => {
@@ -163,7 +164,9 @@ export function usePdks(
       loaded: (nextReport, result) => {
         setAnalyticsUserId(readAnalyticsUserId(result));
         dispatch({ type: "report-loaded", report: nextReport });
-        if (!observeDesktopSession) void window.pofisNotifications?.refresh().catch(() => console.warn(ui.serverDiagnostics.backgroundRefreshFailed));
+        if (!observeDesktopSession && week === (activeCurrentWeek ?? currentWeek ?? weekStart(dateKey(Date.now())))) {
+          void window.pofisNotifications?.refresh().catch(() => console.warn(ui.serverDiagnostics.backgroundRefreshFailed));
+        }
         if (cachePastWeeks && !observeDesktopSession && activeCurrentWeek) {
           void lifecycle.prefetchClosedWeek(addDays(week, -7), state.workPlanSession, activeCurrentWeek, (prefetchError) => {
             void verifySessionAfterExpiry(prefetchError);
@@ -211,18 +214,24 @@ export function usePdks(
         });
       if (!mutation.isCurrent()) return;
       sessionEstablished = true;
+      let session: unknown = result;
       if (desktop) {
-        const saved = result as { remembered: boolean; cleanupFailed?: boolean };
+        const saved = result as { remembered: boolean; cleanupFailed?: boolean; workPlanSession?: string };
         setRememberWarning(saved.cleanupFailed ? ui.connectionFields.rememberCleanupFailed
           : remember && !saved.remembered ? ui.connectionFields.rememberSaveFailed : "");
+        if (typeof saved.workPlanSession === "string") {
+          session = { connected: true, workPlanSession: saved.workPlanSession };
+        } else {
+          session = await api("/api/session");
+          if (!mutation.isCurrent()) return;
+          if (!readSessionResponse(session, "/api/session", "GET"))
+            throw new ApiError(ui.apiErrors.responseUnreadable, 200, "INVALID_RESPONSE", {
+              apiPath: "/api/session", apiMethod: "GET", diagnostic: ui.apiErrors.invalidSessionResponse,
+            });
+        }
+      } else {
+        readSessionResponse(result, "/api/session", "POST");
       }
-      else readSessionResponse(result, "/api/session", "POST");
-      const session = desktop ? await api("/api/session") : result;
-      if (!mutation.isCurrent()) return;
-      if (desktop && !readSessionResponse(session, "/api/session", "GET"))
-        throw new ApiError(ui.apiErrors.responseUnreadable, 200, "INVALID_RESPONSE", {
-          apiPath: "/api/session", apiMethod: "GET", diagnostic: ui.apiErrors.invalidSessionResponse,
-        });
       const workPlanSession = readWorkPlanSession(session);
       setAnalyticsUserId(null);
       dispatch({ type: "connected", workPlanSession });

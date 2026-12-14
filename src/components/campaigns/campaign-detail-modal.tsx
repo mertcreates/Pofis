@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, Phone, Star } from "lucide-react";
 import Modal from "@/components/modal.js";
 import {
@@ -114,15 +114,28 @@ export function CampaignDetailModal({
     }
   }
 
-  const endDateLabel = formatCampaignEndDate(campaign.endDate);
+  const endDateLabel = useMemo(() => formatCampaignEndDate(campaign.endDate), [campaign.endDate]);
   const metaDescription = `${campaign.category} · ${cityLabel(campaign.city)} · ${ui.campaigns.validUntil(endDateLabel)}`;
-  const safeWebsite = campaign.website ? extractSafeHttpsUrl(campaign.website) : null;
-  const safePortalUrl = isSafeCampaignPortalUrl(campaign.portalUrl) ? campaign.portalUrl : null;
-  const facts = [
-    { label: ui.campaigns.whoLabel, value: campaign.eligibility },
-    campaign.requirement ? { label: ui.campaigns.howLabel, value: campaign.requirement } : null,
-    campaign.channel ? { label: ui.campaigns.channelLabel, value: campaign.channel } : null,
-  ].filter((fact): fact is { label: string; value: string } => fact !== null);
+  const safeWebsite = useMemo(
+    () => (campaign.website ? extractSafeHttpsUrl(campaign.website) : null),
+    [campaign.website],
+  );
+  const safePortalUrl = useMemo(
+    () => (isSafeCampaignPortalUrl(campaign.portalUrl) ? campaign.portalUrl : null),
+    [campaign.portalUrl],
+  );
+  const tokenizedDetails = useMemo(
+    () => campaign.details.map((line) => tokenizeDetailLinks(line)),
+    [campaign.details],
+  );
+  const facts = useMemo(
+    () => [
+      { label: ui.campaigns.whoLabel, value: campaign.eligibility },
+      campaign.requirement ? { label: ui.campaigns.howLabel, value: campaign.requirement } : null,
+      campaign.channel ? { label: ui.campaigns.channelLabel, value: campaign.channel } : null,
+    ].filter((fact): fact is { label: string; value: string } => fact !== null),
+    [campaign.eligibility, campaign.requirement, campaign.channel],
+  );
   const hasContactInfo = campaign.phones.length > 0 || campaign.emails.length > 0 || Boolean(campaign.address);
 
   const codesBlock = campaign.codes.length > 0 && (
@@ -259,9 +272,9 @@ export function CampaignDetailModal({
         <section className="campaign-details-section" aria-label={ui.campaigns.detailsHeading}>
           <h3>{ui.campaigns.detailsHeading}</h3>
           <ul className="campaign-details-list">
-            {campaign.details.map((line, index) => (
+            {tokenizedDetails.map((tokens, index) => (
               <li key={index}>
-                {tokenizeDetailLinks(line).map((token, tokenIndex) =>
+                {tokens.map((token, tokenIndex) =>
                   token.type === "link" ? (
                     <a
                       key={`${token.href}-${tokenIndex}`}

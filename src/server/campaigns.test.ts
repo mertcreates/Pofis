@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CampaignSourceError, createCampaignSource } from "./campaigns";
+import { CampaignSourceError, createCampaignSource, getSerializedCampaigns } from "./campaigns";
 
 const validRecord = {
   id: "camp-1",
@@ -80,4 +80,17 @@ test("kaynak hatası, şema kayması veya boyut aşımı önbelleğe alınmaz ve
   now += 6 * 60 * 1000;
   expect((await source()).campaigns).toHaveLength(1);
   expect(calls).toBe(6);
+});
+
+test("getSerializedCampaigns kampanya nesnesiyle aynı JSON baytlarını saklar ve önbellekte korur", async () => {
+  const source = createCampaignSource(
+    async () => new Response(JSON.stringify([validRecord]), { status: 200 }),
+    () => Date.parse("2026-12-01T10:00:00Z"),
+  );
+  const first = await source();
+  const second = await source();
+  expect(second).toBe(first);
+  const serialized = getSerializedCampaigns(first);
+  expect(serialized).toBeDefined();
+  expect(JSON.parse(new TextDecoder().decode(serialized))).toEqual(first);
 });

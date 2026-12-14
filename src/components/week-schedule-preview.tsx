@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ui } from "@/lib/ui-text.js";
 import { completeWeekPlan, referenceWeekTarget, readWeekPlan, editRequiredMinutes, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, resolveWeekPlan, type IndependentWeekPlan, type ScheduleDraft, type ScheduleClockDraft, type PlanDay, type WeekTimes, type WorkPlan } from "@/domain/rules/work-plan";
 import { previewWeekSchedule, resetScheduleDay } from "@/domain/rules/week-schedule";
@@ -22,19 +22,67 @@ const clock = (seconds: number) => {
   return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 };
 
+const EMPTY_TIMES: WeekTimes = {};
+const EMPTY_NUMBERS: readonly number[] = [];
+
 export function IndependentWeekSchedule({ plan, week, ready, saved, onChange }: { plan: WorkPlan; week: string; ready: boolean; saved?: IndependentWeekPlan; onChange?: (value: IndependentWeekPlan) => void }) {
   const [selectedDay, setSelectedDay] = useState(0);
   const [draft, setDraft] = useState<IndependentWeekPlan>(() => saved ?? { plan, ...emptyDraft() });
-  function change(next: IndependentWeekPlan) { setDraft(next); onChange?.(next); }
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const pendingRef = useRef<IndependentWeekPlan | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPending = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (pendingRef.current !== null) {
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      onChangeRef.current?.(pending);
+    }
+  }, []);
+
+  useEffect(() => () => flushPending(), [flushPending]);
+
+  const onScenarioChange = useCallback(
+    (next: ScheduleDraft) => {
+      setDraft(current => {
+        const updated = { ...next, plan: current.plan };
+        pendingRef.current = updated;
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(flushPending, 250);
+        return updated;
+      });
+    },
+    [flushPending],
+  );
+
+  const onScenarioReset = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    pendingRef.current = null;
+    const reset = { plan, ...emptyDraft() };
+    setDraft(reset);
+    onChangeRef.current?.(reset);
+  }, [plan]);
+
   // Dates only align weekdays for the existing rule owner; this scenario has no real records or "today".
-  const days: PlanDay[] = weekDates(week).map(date => ({ date, state: "future", recordedSeconds: null }));
-  const resolved = resolveWeekPlan(days, draft.plan, week);
-  return <WeekSchedulePreview week={week} today="" days={days} resolved={resolved} plan={draft.plan} defaultPlan={draft.plan} times={{}} leaveDays={[]}
-    scenarioDraft={draft} onScenarioChange={next => change({ ...next, plan: draft.plan })} onScenarioReset={() => change({ plan, ...emptyDraft() })}
+  const days = useMemo<PlanDay[]>(
+    () => weekDates(week).map(date => ({ date, state: "future", recordedSeconds: null })),
+    [week],
+  );
+  const resolved = useMemo(() => resolveWeekPlan(days, draft.plan, week), [days, draft.plan, week]);
+  return <WeekSchedulePreview week={week} today="" days={days} resolved={resolved} plan={draft.plan} defaultPlan={draft.plan} times={EMPTY_TIMES} leaveDays={EMPTY_NUMBERS}
+    scenarioDraft={draft} onScenarioChange={onScenarioChange} onScenarioReset={onScenarioReset}
     ready={ready} selectedDay={selectedDay} onSelectDay={setSelectedDay} />;
 }
 
-export function WeekSchedulePreview({ week, today, days, resolved: savedResolved, plan, defaultPlan, zeroOpenDays = [], userLockedDays = [], times, leaveDays: savedLeaves, halfLeaveDays = [], ready, selectedDay, onSelectDay, scenarioDraft, onScenarioChange, onScenarioReset, onApplyToWeek }: {
+export const WeekSchedulePreview = memo(function WeekSchedulePreview({ week, today, days, resolved: savedResolved, plan, defaultPlan, zeroOpenDays = [], userLockedDays = [], times, leaveDays: savedLeaves, halfLeaveDays = [], ready, selectedDay, onSelectDay, scenarioDraft, onScenarioChange, onScenarioReset, onApplyToWeek }: {
   week: string;
   today: string;
   days: readonly (PlanDay & { firstEntry?: number | null; lastExit?: number | null })[];
@@ -367,4 +415,4 @@ export function WeekSchedulePreview({ week, today, days, resolved: savedResolved
     </div></div>
     {needsCompletion && valid && !equalPlan && !lastPlan && <p id={`${id}-completion-capacity`} className="work-plan-capacity">{copy.completionCapacity}</p>}
   </section>;
-}
+});

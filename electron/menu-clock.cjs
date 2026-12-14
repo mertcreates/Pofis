@@ -2,16 +2,32 @@ const { readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } = require("
 const { dirname } = require("node:path");
 
 // The target exit is computed by the existing notification/report engine.
+const ISTANBUL_FIXED_OFFSET_MS = 3 * 3600_000;
+const ISTANBUL_FIXED_FROM_MS = Date.UTC(2016, 9, 30, 0, 0, 0);
 const istanbulDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
 });
 const istanbulClock = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+const pad2 = value => (value < 10 ? `0${value}` : String(value));
 function dateKey(now) {
+  if (Number.isFinite(now) && now >= ISTANBUL_FIXED_FROM_MS) {
+    const d = new Date(now + ISTANBUL_FIXED_OFFSET_MS);
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  }
   const parts = istanbulDate.formatToParts(now);
   const part = type => parts.find(item => item.type === type).value;
   return `${part("year")}-${part("month")}-${part("day")}`;
+}
+function formatIstanbulClock(at) {
+  if (Number.isFinite(at) && at >= ISTANBUL_FIXED_FROM_MS) {
+    const sec = Math.floor((at + ISTANBUL_FIXED_OFFSET_MS) / 1000);
+    const minute = Math.floor(sec / 60) % 60;
+    const hour = Math.floor(sec / 3600) % 24;
+    return `${pad2(hour)}:${pad2(minute)}`;
+  }
+  return istanbulClock.format(at);
 }
 function formatTrayCountdown(goal, now = Date.now()) {
   if (!goal || !Number.isFinite(goal.at) || goal.date !== dateKey(now)) return "";
@@ -30,7 +46,7 @@ function formatDurationMinutes(minutes) {
 }
 function formatTrayTooltip(goal, fallback, now = Date.now()) {
   if (!goal || !Number.isFinite(goal.at) || goal.date !== dateKey(now)) return fallback;
-  const exitClock = istanbulClock.format(goal.at);
+  const exitClock = formatIstanbulClock(goal.at);
   const remaining = goal.at - now;
   if (remaining > 0) {
     return `Pofis · Çıkış ${exitClock} · ${formatDurationMinutes(Math.ceil(remaining / 60000))} kaldı`;

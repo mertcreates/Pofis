@@ -126,38 +126,68 @@ function isLoginResponse(html, url) {
     });
 }
 
+const PROFILE_SPAN_RE =
+  /<span\b[^>]*\bid=(["'])([^"']*_RPPersonel_LblKisiAdiSoyadi)\1[^>]*>([\s\S]*?)<\/span>/gi;
+
+function extractProfileName(html) {
+  if (!html.includes("_RPPersonel_LblKisiAdiSoyadi")) return "";
+  if (html.split("_RPPersonel_LblKisiAdiSoyadi").length === 2) {
+    PROFILE_SPAN_RE.lastIndex = 0;
+    const match = PROFILE_SPAN_RE.exec(html);
+    if (match && !PROFILE_SPAN_RE.exec(html)) {
+      const body = match[3];
+      if (!body.includes("<") && !body.includes("&")) return body.trim();
+    }
+  }
+  const $ = load(html);
+  const names = $('span[id$="_RPPersonel_LblKisiAdiSoyadi"]');
+  return names.length === 1 ? names.text().trim() : "";
+}
+
+function inlineScripts($) {
+  return $("script:not([src])")
+    .map((_, script) => $(script).text())
+    .get();
+}
+
 function collectFieldNames($, root) {
   const names = new Set();
   root.find("input[name], select[name], textarea[name]").each((_, element) => {
-    const field = $(element);
-    const type = (field.attr("type") || "").toLowerCase();
+    const attribs = element.attribs ?? {};
+    const type = (attribs.type || "").toLowerCase();
     if (
-      field.is("[disabled]") ||
+      "disabled" in attribs ||
       ["submit", "button", "image", "file", "reset"].includes(type)
     )
       return;
-    if (["checkbox", "radio"].includes(type) && !field.is("[checked]")) return;
-    const name = field.attr("name");
+    if ((type === "checkbox" || type === "radio") && !("checked" in attribs))
+      return;
+    const name = attribs.name;
     if (name !== undefined) names.add(name);
   });
   return names;
 }
 
-function collectFormFields($, root, fallback$ = null) {
+function collectFormFields($, root, fallback = null) {
   const entries = [];
   let hasEmptyHiddenField = false;
   root.find("input[name], select[name], textarea[name]").each((_, element) => {
-    const field = $(element);
-    const type = (field.attr("type") || "").toLowerCase();
+    const attribs = element.attribs ?? {};
+    const type = (attribs.type || "").toLowerCase();
     if (
-      field.is("[disabled]") ||
+      "disabled" in attribs ||
       ["submit", "button", "image", "file", "reset"].includes(type)
     )
       return;
-    if (["checkbox", "radio"].includes(type) && !field.is("[checked]")) return;
-    const name = field.attr("name");
+    if ((type === "checkbox" || type === "radio") && !("checked" in attribs))
+      return;
+    const name = attribs.name;
     if (name === undefined) return;
-    const value = field.val();
+    const value =
+      element.name === "input"
+        ? (attribs.value ??
+          (type === "checkbox" || type === "radio" ? "on" : ""))
+        : $(element).val();
     for (const item of Array.isArray(value) ? value : [value ?? ""]) {
       entries.push([name, item]);
       if (name.endsWith("$I") && !item) hasEmptyHiddenField = true;
@@ -165,13 +195,9 @@ function collectFormFields($, root, fallback$ = null) {
   });
   // DevExpress fills hidden field values on submit; the original HTML leaves them empty.
   if (hasEmptyHiddenField) {
-    const scripts = $("script:not([src])")
-      .map((_, script) => $(script).text())
-      .get();
-    if (fallback$ && fallback$ !== $) {
-      fallback$("script:not([src])").each((_, script) => {
-        scripts.push(fallback$(script).text());
-      });
+    const scripts = [...inlineScripts($)];
+    if (fallback?.$ && fallback.$ !== $) {
+      scripts.push(...(fallback.scripts ??= inlineScripts(fallback.$)));
     }
     for (const entry of entries) {
       const [name, value] = entry;
@@ -210,6 +236,7 @@ function extractForm($, url) {
   return {
     $,
     view$: $,
+    scripts: null,
     fields,
     url: readSourceUrl(formAction || url, url).href,
     formAction,
@@ -272,14 +299,34 @@ export function readCallback(body) {
   );
 }
 
-async function callback(client, form, id, argument, grid = false) {
+async function callback(
+  client,
+  form,
+  id,
+  argument,
+  grid = false,
+  { signal, skipFormUpdate = false } = {},
+) {
   const fields = new URLSearchParams(form.fields);
   fields.set("__EVENTTARGET", "");
   fields.set("__EVENTARGUMENT", "");
   fields.set("__CALLBACKID", id.replaceAll("_", "$"));
   fields.set("__CALLBACKPARAM", `c0:${argument}`);
-  const response = await client.request(form.url, fields);
+  const response = await client.request(form.url, fields, { signal });
   const result = readCallback(response.html);
+  const fragment$ = load(result.html);
+
+  if (skipFormUpdate) {
+    return {
+      $: form.$,
+      view$: fragment$,
+      scripts: form.scripts,
+      fields: form.fields,
+      url: response.url,
+      formAction: form.formAction,
+      knownTargets: form.knownTargets,
+    };
+  }
 
   const knownTargets = form.knownTargets ?? new Map();
   let previousNames = knownTargets.get(id);
@@ -305,15 +352,13 @@ async function callback(client, form, id, argument, grid = false) {
     previousNames = collectFieldNames(target$, scope);
   }
 
-  const fragment$ = load(result.html);
-  const fragmentEntries = collectFormFields(fragment$, fragment$.root(), form.$);
-  const nextFields = new URLSearchParams(form.fields);
-  for (const name of previousNames) nextFields.delete(name);
+  const fragmentEntries = collectFormFields(fragment$, fragment$.root(), form);
   const nextNames = new Set();
-  for (const [name] of fragmentEntries) {
-    if (!nextNames.has(name)) {
-      nextNames.add(name);
-      nextFields.delete(name);
+  for (const [name] of fragmentEntries) nextNames.add(name);
+  const nextFields = new URLSearchParams();
+  for (const [name, value] of form.fields) {
+    if (!previousNames.has(name) && !nextNames.has(name)) {
+      nextFields.append(name, value);
     }
   }
   for (const [name, value] of fragmentEntries) {
@@ -330,6 +375,7 @@ async function callback(client, form, id, argument, grid = false) {
   return {
     $: form.$,
     view$: fragment$,
+    scripts: form.scripts,
     fields: nextFields,
     url: readSourceUrl(formAction || response.url, response.url).href,
     formAction,
@@ -337,7 +383,7 @@ async function callback(client, form, id, argument, grid = false) {
   };
 }
 
-async function callbackPage(client, form, id, index) {
+async function callbackPage(client, form, id, index, options = {}) {
   const name = id.replaceAll("_", "$");
   const command = `8|GOTOPAGE${String(index).length}|${index}`;
   const arg = (key, value) => (value ? `${key}|${value.length};${value};` : "");
@@ -346,7 +392,7 @@ async function callbackPage(client, form, id, index) {
     arg("KV", form.fields.get(`${name}$DXKVInput`)) +
     arg("FR", form.fields.get(`${name}$DXFocusedRowInput`)) +
     arg("GB", command);
-  return callback(client, form, id, argument, true);
+  return callback(client, form, id, argument, true, options);
 }
 
 function tableFor($, suffix) {
@@ -385,48 +431,62 @@ function column(headers, names) {
   return index;
 }
 
+function nodeText(node) {
+  if (!node) return "";
+  if (node.type === "text") return node.data || "";
+  const children = node.children;
+  if (!children?.length) return "";
+  let text = "";
+  for (let i = 0; i < children.length; i++) text += nodeText(children[i]);
+  return text;
+}
+
 function parsePassagesFromForm(form) {
   const $ = form.view$ ?? form.$;
   const table = tableFor($, PASSAGES_GRID);
   const headers = headersFor($, table);
   const dateIndex = column(headers, ["tarih"]);
   const directionIndex = column(headers, ["islemturu"]);
-  const rows = table
-    .find('tr[id*="DXDataRow"]')
-    .map((_, row) => {
-      const cells = $(row).children("td");
-      const match = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})$/.exec(
-        cells.eq(dateIndex).text().trim(),
+  const dataRows = table.find('tr[id*="DXDataRow"]');
+  const rows = [];
+  for (let i = 0; i < dataRows.length; i++) {
+    const children = dataRows[i].children || [];
+    const cells = [];
+    for (let j = 0; j < children.length; j++) {
+      const child = children[j];
+      if (child.type === "tag" && child.name === "td") cells.push(child);
+    }
+    const match = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})$/.exec(
+      nodeText(cells[dateIndex]).trim(),
+    );
+    if (!match)
+      throw new PdksError(
+        ui.sourceErrors.reportDateUnreadable,
+        "SOURCE_CHANGED",
       );
-      if (!match)
+    const [, day, month, year, time] = match;
+    const date = `${year}-${month}-${day}`;
+    if (sourceTimestamp(date, time) === null)
+      throw new PdksError(
+        ui.sourceErrors.reportDateUnreadable,
+        "SOURCE_CHANGED",
+      );
+    const rawDirection = nodeText(cells[directionIndex]).trim();
+    let direction;
+    if (rawDirection === "Giriş") direction = "in";
+    else if (rawDirection === "Çıkış") direction = "out";
+    else {
+      const sourceDirection = normalize(rawDirection);
+      if (sourceDirection === "giris") direction = "in";
+      else if (sourceDirection === "cikis") direction = "out";
+      else
         throw new PdksError(
-          ui.sourceErrors.reportDateUnreadable,
+          ui.sourceErrors.passageDirectionUnreadable,
           "SOURCE_CHANGED",
         );
-      const [, day, month, year, time] = match;
-      const date = `${year}-${month}-${day}`;
-      if (sourceTimestamp(date, time) === null)
-        throw new PdksError(
-          ui.sourceErrors.reportDateUnreadable,
-          "SOURCE_CHANGED",
-        );
-      const rawDirection = cells.eq(directionIndex).text().trim();
-      let direction;
-      if (rawDirection === "Giriş") direction = "in";
-      else if (rawDirection === "Çıkış") direction = "out";
-      else {
-        const sourceDirection = normalize(rawDirection);
-        if (sourceDirection === "giris") direction = "in";
-        else if (sourceDirection === "cikis") direction = "out";
-        else
-          throw new PdksError(
-            ui.sourceErrors.passageDirectionUnreadable,
-            "SOURCE_CHANGED",
-          );
-      }
-      return { date, time, direction };
-    })
-    .get();
+    }
+    rows.push({ date, time, direction });
+  }
 
   const id = table.attr("id").replace(/_DXMainTable$/, "");
   const pager = $(
@@ -528,19 +588,39 @@ export class PdksClient {
     this.self = null;
     this.queue = Promise.resolve();
     this.lastRequestAt = this.clock();
+    this._dirtyVersion = 0;
+    this._savedDirtyVersion = 0;
   }
 
-  run(action) {
+  run(action, signal) {
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    let removeAbortListener;
+    const abortPromise = signal
+      ? new Promise((_, reject) => {
+          const onAbort = () => reject(signal.reason);
+          signal.addEventListener("abort", onAbort, { once: true });
+          removeAbortListener = () => signal.removeEventListener("abort", onAbort);
+        })
+      : null;
+    const flushState = async () => {
+      const version = this._dirtyVersion;
+      if (version === this._savedDirtyVersion) return;
+      await this.onStateChange?.();
+      this._savedDirtyVersion = Math.max(this._savedDirtyVersion, version);
+    };
     const result = this.queue
-      .then(action)
+      .then(() => {
+        signal?.throwIfAborted();
+        return action();
+      })
       .then(
         async (value) => {
-          await this.onStateChange?.();
+          await flushState();
           return value;
         },
         async (error) => {
           try {
-            await this.onStateChange?.();
+            await flushState();
           } catch {
             // The persistence hook logs its failure; preserve the original action error.
           }
@@ -548,7 +628,9 @@ export class PdksClient {
         },
       );
     this.queue = result.catch(() => {});
-    return result;
+    if (!abortPromise) return result;
+    result.catch(() => {});
+    return Promise.race([result, abortPromise]).finally(() => removeAbortListener?.());
   }
 
   async request(path, fields, { signal, probeSession = true } = {}) {
@@ -575,6 +657,7 @@ export class PdksClient {
       const cookie = await this.jar.getCookieString(url.href);
       signal?.throwIfAborted();
       this.lastRequestAt = this.clock();
+      ++this._dirtyVersion;
       this.onRequest?.();
       try {
         response = await this.fetchImpl(url, {
@@ -630,8 +713,10 @@ export class PdksClient {
       const cookies = response.headers.getSetCookie();
       for (const cookie of cookies) await this.jar.setCookie(cookie, url.href);
       if (cookies.length) {
+        const cookieVersion = ++this._dirtyVersion;
         try {
           await this.onStateChange?.();
+          this._savedDirtyVersion = Math.max(this._savedDirtyVersion, cookieVersion);
         } catch (error) {
           // Classify the source response before surfacing a secondary disk error.
           persistenceError ||= error;
@@ -746,13 +831,8 @@ export class PdksClient {
 
   async checkSession(signal) {
     const page = await this.request(PROFILE_PATH, undefined, { signal });
-    const $ = load(page.html);
-    const names = $('span[id$="_RPPersonel_LblKisiAdiSoyadi"]');
-    if (
-      names.length !== 1 ||
-      !this.self?.name ||
-      names.text().trim() !== this.self.name
-    )
+    const name = extractProfileName(page.html);
+    if (!name || !this.self?.name || name !== this.self.name)
       throw new PdksError(
         ui.sourceErrors.selfReportUnverified,
         "SOURCE_CHANGED",
@@ -762,9 +842,9 @@ export class PdksClient {
     return page.status;
   }
 
-  async openReport(path) {
+  async openReport(path, signal) {
     try {
-      return await this.request(path);
+      return await this.request(path, undefined, { signal });
     } catch (error) {
       if (
         !(error instanceof PdksError) ||
@@ -778,7 +858,7 @@ export class PdksClient {
         throw error;
       this.reportRecoveryAfter = this.clock() + REPORT_RECOVERY_COOLDOWN_MS;
       try {
-        return await this.request(path, undefined, { probeSession: false });
+        return await this.request(path, undefined, { signal, probeSession: false });
       } catch (retryError) {
         if (retryError instanceof PdksError) {
           retryError.details.recoveryAttempts = 1;
@@ -825,13 +905,11 @@ export class PdksClient {
     }
   }
 
-  async personalProfile() {
+  async personalProfile(signal) {
     if (this.self?.name) return this.self;
-    const main = await this.request(PROFILE_PATH);
-    const $main = load(main.html);
-    const names = $main('span[id$="_RPPersonel_LblKisiAdiSoyadi"]');
-    const name = names.text().trim();
-    if (names.length !== 1 || !name)
+    const main = await this.request(PROFILE_PATH, undefined, { signal });
+    const name = extractProfileName(main.html);
+    if (!name)
       throw new PdksError(
         ui.sourceErrors.selfReportUnverified,
         "SOURCE_CHANGED",
@@ -854,50 +932,110 @@ export class PdksClient {
     return "postback";
   }
 
-  report(id, from, to) {
+  report(id, from, to, { signal } = {}) {
     if (!isOwnReport(id))
       return Promise.reject(
         new PdksError(ui.apiErrors.invalidPerson, "INVALID_INPUT", 400),
       );
+    if (signal?.aborted) return Promise.reject(signal.reason);
     const now = this.clock();
     const key = JSON.stringify([id, from, to, dateKey(now)]);
-    if (this.reportCache?.key === key && this.reportCache.expiresAt > now)
+    const cached = this.reportCacheMap?.get(key);
+    if (cached) {
+      if (cached.expiresAt > now) {
+        this.reportCacheMap.delete(key);
+        this.reportCacheMap.set(key, cached);
+        this.reportCache = cached;
+        return Promise.resolve(structuredClone(cached.value));
+      }
+      this.reportCacheMap.delete(key);
+    } else if (this.reportCache?.key === key && this.reportCache.expiresAt > now) {
       return Promise.resolve(structuredClone(this.reportCache.value));
+    }
     const pending = (this.pendingReports ||= new Map());
-    if (pending.has(key))
-      return pending.get(key).then((value) => structuredClone(value));
-    const result = this.run(async () => {
-      const person = await this.personalProfile();
-      const passages = await this.personalPassages(from, to);
-      return {
-        person: {
-          id,
-          name: person.name,
-          unit: person.unit,
-          title: person.title,
-        },
-        from,
-        to,
-        passages,
-        fetchedAt: new Date(this.clock()).toISOString(),
+    let entry = pending.get(key);
+    if (!entry) {
+      const controller = new AbortController();
+      const promise = this.run(async () => {
+        const person = await this.personalProfile(controller.signal);
+        const passages = await this.personalPassages(from, to, controller.signal);
+        return {
+          person: {
+            id,
+            name: person.name,
+            unit: person.unit,
+            title: person.title,
+          },
+          from,
+          to,
+          passages,
+          fetchedAt: new Date(this.clock()).toISOString(),
+        };
+      }, controller.signal)
+        .then((value) => {
+          if (!this.signal?.aborted && !controller.signal.aborted) {
+            const cacheEntry = {
+              key,
+              expiresAt: this.clock() + SOURCE_POLICY.reportCacheMs,
+              value,
+            };
+            const map = (this.reportCacheMap ||= new Map());
+            for (const [k, item] of map) {
+              if (item.expiresAt <= this.clock()) map.delete(k);
+            }
+            map.delete(key);
+            if (map.size >= 16) {
+              const oldest = map.keys().next().value;
+              if (oldest !== undefined) map.delete(oldest);
+            }
+            map.set(key, cacheEntry);
+            this.reportCache = cacheEntry;
+          }
+          return value;
+        })
+        .finally(() => {
+          if (pending.get(key) === entry) pending.delete(key);
+        });
+      promise.catch(() => {});
+      entry = { promise, controller, subscribers: 0 };
+      pending.set(key, entry);
+    }
+    entry.subscribers++;
+    if (!signal) {
+      return entry.promise.then((value) => structuredClone(value));
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        entry.subscribers--;
+        if (entry.subscribers <= 0) {
+          if (pending.get(key) === entry) pending.delete(key);
+          entry.controller.abort(signal.reason);
+        }
+        reject(signal.reason);
       };
-    })
-      .then((value) => {
-        if (!this.signal?.aborted)
-          this.reportCache = {
-            key,
-            expiresAt: this.clock() + SOURCE_POLICY.reportCacheMs,
-            value,
-          };
-        return value;
-      })
-      .finally(() => pending.delete(key));
-    pending.set(key, result);
-    return result.then((value) => structuredClone(value));
+      signal.addEventListener("abort", onAbort, { once: true });
+      entry.promise.then(
+        (value) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          resolve(structuredClone(value));
+        },
+        (error) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      );
+    });
   }
 
-  async personalPassages(from, to) {
-    const page = await this.openReport(PASSAGES_PATH);
+  async personalPassages(from, to, signal) {
+    const page = await this.openReport(PASSAGES_PATH, signal);
     const form = readForm(page.html, page.url);
     if (
       new URL(form.url).pathname !==
@@ -931,7 +1069,7 @@ export class PdksClient {
     }
     fields.set(`${prefix}$cbTumIslemNoktalari`, "C");
     const panel = "ctl00_ContentPlaceHolder1_ASPxRoundPanel1_CBPItems";
-    let current = await callback(this, { ...form, fields }, panel, "List");
+    let current = await callback(this, { ...form, fields }, panel, "List", false, { signal });
     let result = parsePassagesFromForm(current);
     if (result.page.current !== 1)
       throw new PdksError(
@@ -950,7 +1088,10 @@ export class PdksClient {
     if (count > SOURCE_POLICY.maxPages)
       throw new PdksError(ui.sourceErrors.tooManyRows, "TOO_MANY_RESULTS", 400);
     for (let index = 1; index < count; index++) {
-      current = await callbackPage(this, result.form, result.page.id, index);
+      current = await callbackPage(this, result.form, result.page.id, index, {
+        signal,
+        skipFormUpdate: index === count - 1,
+      });
       result = parsePassagesFromForm(current);
       if (
         result.page.current !== index + 1 ||

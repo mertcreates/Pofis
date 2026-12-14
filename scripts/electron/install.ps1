@@ -310,9 +310,10 @@ function Confirm-PofisClose([string]$Message, [switch]$ForceClose) {
 
 function Wait-PofisClosed {
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    $pollMs = if ((Test-Path Variable:script:CloseWaitPollMs) -and $script:CloseWaitPollMs -gt 0) { [int]$script:CloseWaitPollMs } else { 200 }
     do {
         if (@(Get-InstalledProcess).Count -eq 0) { return $true }
-        Start-Sleep -Milliseconds 200
+        Start-Sleep -Milliseconds $pollMs
     } while ([DateTime]::UtcNow -lt $deadline)
     return $false
 }

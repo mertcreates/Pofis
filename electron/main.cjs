@@ -59,9 +59,9 @@ async function report(status, message) {
   }
 }
 
-async function focusAndReport() {
+async function focusAndReport({ skipHealthCheck = false } = {}) {
   if (!ready || quitting || reportingFailure) return;
-  if (!window || window.isDestroyed() || window.webContents.isDestroyed() || !(await server.isHealthy())) {
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed() || (!skipHealthCheck && !(await server.isHealthy()))) {
     await report("error", ui.desktop.notReady);
     return;
   }
@@ -146,8 +146,8 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
         { type: "separator" }, { label: ui.desktop.bringAllToFront, role: "front" },
       ] },
     ] : [];
+    const blockAnalytics = process.env.POFIS_TEST_BLOCK_ANALYTICS === "1";
     installPermissions(session.defaultSession, () => (!window || window.isDestroyed() ? null : window.webContents));
-    isolateAcceptanceAnalytics(session.defaultSession, process.env.POFIS_TEST_BLOCK_ANALYTICS === "1");
     session.defaultSession.on("will-download", (event) => event.preventDefault());
     server = createDesktopServer({
       root: serverDirectory,
@@ -156,26 +156,12 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       planDirectory: join(app.getPath("userData"), "work-plans"),
       onUnexpectedExit: fail,
     });
-    serverOrigin = await server.start();
-    if (quitting) return;
-    // Keep Chromium storage on one origin while the server can move to a free port.
-    // This intercepts only this Electron session, never the other local application.
-    const transport = createDesktopTransport({ serverOrigin,
-      fetch: (url, options) => session.defaultSession.fetch(url, options) });
-    session.defaultSession.protocol.handle("http", scenario
-      ? require("./scenarios.cjs").createScenarioTransport({ runtime: scenario, transport, reportAccess: scenarioLibrary.reportAccess }) : transport);
-    if (scenario) {
-      // The isolated profile may load only this app's loopback server, including inner transport hops.
-      session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
-        let allowed = false;
-        if (URL.canParse(details.url)) {
-          allowed = [ORIGIN, serverOrigin].includes(new URL(details.url).origin);
-        }
-        callback({ cancel: !allowed });
-      });
-      stopScenarioClock = require("./scenarios.cjs").installScenarioClock({ ipcMain, runtime: scenario,
-        getWindows: () => [window, mini?.getWindow()] });
-    }
+    const serverReady = server.start();
+    const preload = app.isPackaged ? join(__dirname, "..", "server", "preload.cjs")
+      : join(__dirname, "..", ".next", "standalone", "preload.cjs");
+    const runtimePath = app.isPackaged ? join(__dirname, "..", "server", "pofis-notifications.cjs")
+      : join(__dirname, "..", ".next", "standalone", "pofis-notifications.cjs");
+    const { installDesktopNotifications } = require(runtimePath);
     const openUpdateModal = () => {
       mini?.hide?.();
       showWindow();
@@ -205,8 +191,7 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       title: scenarioMode ? `${product.name} · Senaryo` : product.name, width: 1280, height: 900, minWidth: 800, minHeight: 600,
       show: false, autoHideMenuBar: true,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true,
-        additionalArguments, preload: app.isPackaged ? join(__dirname, "..", "server", "preload.cjs")
-          : join(__dirname, "..", ".next", "standalone", "preload.cjs") },
+        additionalArguments, preload },
     });
     if (scenario) window.webContents.on("preload-error", (_event, _path, error) => {
       console.error("Senaryo preload yüklenemedi:", error.message);
@@ -216,8 +201,6 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       if (quitting || reportingFailure || !window || window.isDestroyed()) return;
       showNativeWindow({ app, window, platform: target.platform });
     };
-    const preload = app.isPackaged ? join(__dirname, "..", "server", "preload.cjs")
-      : join(__dirname, "..", ".next", "standalone", "preload.cjs");
     mini = createMiniWindow({ app, BrowserWindow, screen, ipcMain, preload,
       platform: target.platform, icon, showMain: showWindow, hideMain: () => window.hide(), isQuitting: () => quitting, additionalArguments,
       getAnchorBounds: () => background?.getBounds() });
@@ -270,22 +253,14 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       openUpdate: app.isPackaged && !scenarioMode ? openUpdateModal : null });
     registerMiniShortcut(globalShortcut, toggleMini);
     // The packaged-app smoke test drives the real menu action through the main inspector.
-    if (process.env.POFIS_TEST_BLOCK_ANALYTICS === "1")
+    if (blockAnalytics)
       app.on("pofis:acceptance:mini", () => void toggleMini());
     if (app.dock) app.dock.setMenu(Menu.buildFromTemplate([
       { label: ui.desktop.mini, click: () => void toggleMini() },
       { label: ui.desktop.open, click: showWindow },
     ]));
-    const runtimePath = app.isPackaged ? join(__dirname, "..", "server", "pofis-notifications.cjs")
-      : join(__dirname, "..", ".next", "standalone", "pofis-notifications.cjs");
-    notifications = require(runtimePath).installDesktopNotifications({ app, ipcMain, session: session.defaultSession,
-      Notification, safeStorage, powerMonitor, getWindow: () => window, getMiniWindow: () => mini.getWindow(), origin: ORIGIN, showWindow,
-      onGoal: goal => background?.setGoal(goal),
-      onProgress: snapshot => background?.setProgress(snapshot),
-      now: scenario?.now, rememberEnabled: !scenarioMode,
-      ...(scenario ? { telegramFetch: async () => { throw new Error("Senaryo modunda Telegram gönderilmez."); } } : {}) });
     window.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
-      if (isMainFrame && !isInPlace) notifications.pause();
+      if (isMainFrame && !isInPlace) notifications?.pause();
     });
     window.webContents.setWindowOpenHandler(createWindowOpenHandler({
       openExternal: url => shell.openExternal(url),
@@ -308,15 +283,67 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     window.webContents.on("will-redirect", restrictNavigation);
     window.webContents.on("will-attach-webview", (event) => event.preventDefault());
     window.webContents.on("render-process-gone", () => fail(new Error(ui.desktop.rendererClosed)));
+
+    serverOrigin = await serverReady;
+    if (quitting) return;
+    // Keep Chromium storage on one origin while the server can move to a free port.
+    // When serverOrigin === ORIGIN outside scenario mode, Chromium hits localhost directly
+    // without a main-process JS protocol proxy hop.
+    if (scenario) {
+      const transport = createDesktopTransport({ serverOrigin,
+        fetch: (url, options) => session.defaultSession.fetch(url, options) });
+      session.defaultSession.protocol.handle("http",
+        require("./scenarios.cjs").createScenarioTransport({ runtime: scenario, transport, reportAccess: scenarioLibrary.reportAccess }));
+      // The isolated profile may load only this app's loopback server, including inner transport hops.
+      session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
+        let allowed = false;
+        if (URL.canParse(details.url)) {
+          allowed = [ORIGIN, serverOrigin].includes(new URL(details.url).origin);
+        }
+        callback({ cancel: !allowed });
+      });
+      stopScenarioClock = require("./scenarios.cjs").installScenarioClock({ ipcMain, runtime: scenario,
+        getWindows: () => [window, mini?.getWindow()] });
+    } else if (serverOrigin !== ORIGIN) {
+      isolateAcceptanceAnalytics(session.defaultSession, blockAnalytics);
+      const transport = createDesktopTransport({ serverOrigin,
+        fetch: (url, options) => session.defaultSession.fetch(url, options) });
+      session.defaultSession.protocol.handle("http", transport);
+    } else {
+      const urls = blockAnalytics
+        ? [
+            "http://*/*",
+            "https://*.google-analytics.com/*",
+            "https://*.googletagmanager.com/*",
+            "https://analytics.google.com/*",
+          ]
+        : ["http://*/*"];
+      session.defaultSession.webRequest.onBeforeRequest({ urls }, (details, callback) => {
+        if (!URL.canParse(details.url)) {
+          callback({ cancel: true });
+          return;
+        }
+        const parsed = new URL(details.url);
+        if (parsed.protocol === "http:") {
+          callback({ cancel: parsed.origin !== ORIGIN });
+          return;
+        }
+        callback({ cancel: blockAnalytics });
+      });
+    }
+    notifications = installDesktopNotifications({ app, ipcMain, session: session.defaultSession,
+      Notification, safeStorage, powerMonitor, getWindow: () => window, getMiniWindow: () => mini.getWindow(), origin: ORIGIN,
+      fetchOrigin: scenario ? ORIGIN : serverOrigin, bypassCustomProtocolHandlers: !scenario, showWindow,
+      onGoal: goal => background?.setGoal(goal),
+      onProgress: snapshot => background?.setProgress(snapshot),
+      now: scenario?.now, rememberEnabled: !scenarioMode,
+      ...(scenario ? { telegramFetch: async () => { throw new Error("Senaryo modunda Telegram gönderilmez."); } } : {}) });
     await window.loadURL(ORIGIN);
     if (quitting) return;
     // Show the loaded page without waiting for a paint from an initially hidden window.
     ready = true;
-    await focusAndReport();
+    await focusAndReport({ skipHealthCheck: true });
     if (quitting) return;
-    setImmediate(() => {
-      void mini.prepare().catch(error => console.warn("Pofi Mini ön yüklenemedi:", error.message));
-    });
     if (app.isPackaged && !scenarioMode) {
       updateScheduler = createUpdateScheduler({
         check: () => checkForUpdates({

@@ -8,6 +8,7 @@ Testler yanlış hesap, veri kaybı, hesaplar arası sızıntı ve bozuk kullan�
 2. Gerçek üretim fonksiyonunu veya bileşenini çalıştırın; fixture yalnız dış bağımlılığı sağlasın.
 3. Tekrarı kaldırırken aynı riski koruyan testi gösterin. Farklı sınır, hata yolu, tüketici ve kalıcılık aşamalarını ayrı değerlendirin.
 4. Kullanıcı akışlarında görünür durum ve eylem sonuçlarını sınayın. İç sınıf, ikon veya çocuk düğüm sayısını yalnız kullanıcı sözleşmesi gerektiriyorsa sabitleyin.
+5. Veri tablolarını ve geniş koleksiyon denetimlerini ayrı küçük `test.each` veya döngü içi `expect()` çağrıları yerine bağlamlı ihlal toplayıcılarıyla (`expect(issues).toEqual([])`) senaryo testlerinde gruplayın; kapsamı azaltmadan test ve `expect()` gürültüsünü önleyin.
 
 Test kapsamını risk ve davranış üzerinden değerlendirin. Aynı yardımcıya yönelen hesap, adaptör ve kalıcılık testleri farklı hataları yakalayabilir.
 
@@ -50,3 +51,5 @@ Test veya otomasyon akışı yavaşladığında darboğazı ölçüp kalıcı ol
 - Bağımsız kabul hazırlıklarını önceki doğrulama adımlarıyla eşzamanlı başlatın.
 - `bun test` paketlerinde alt süreçleri `node:child_process` çıkış dinleyicileri yerine `Bun.spawn` (`proc.exited` / [alt süreç yardımcısı](../scripts/electron/exec-file.cjs)) üzerinden başlatın; hızlı çıkan süreçlerde macOS yükü altında çıkış olayının kaybolmasını önler.
 - CI `--parallel` değerini runner çekirdek sayısıyla sınırlayın; test başına birden çok Chromium/Electron süreci açan gerçek Electron testlerinde `test.concurrent` kullanmayın.
+- Aynı Electron/React koşucusunu kullanan bağımsız fixture'ları tek Electron başlangıcında ardışık temiz pencerelerle (`session.defaultSession.clearStorageData()`) ve paralel `Bun.build` ile yürütün.
+- Bağımsız alt süreç sınamalarında engelleyici `Bun.spawnSync` yerine [alt süreç yardımcısı](../scripts/electron/exec-file.cjs) ve `Promise.all` kullanın.

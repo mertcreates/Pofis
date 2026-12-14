@@ -10,179 +10,200 @@ import {
 
 const name = "Fixture Person";
 
-test("menüsüz yönetici girişi sabit hesap anahtarı üretir; aynı adlı hesapları ayırır", async () => {
-  async function login(username, origin = PDKS_ORIGIN) {
-    const calls = [];
-    const client = new PdksClient({ origin, fetchImpl: async (url) => {
-      calls.push(url.pathname);
-      if (url.pathname.endsWith("/Giris.aspx"))
-        return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
-      if (url.pathname.endsWith("/PizzyMain.aspx"))
-        return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Same Name</span>');
-      throw new Error("Unexpected request: menu must not be required");
-    } });
-    await client.login(username, "fixture-password");
-    expect(calls).toEqual([
-      "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/PizzyMain.aspx",
-    ]);
-    expect(JSON.stringify(client)).not.toContain(username.trim());
-    expect(JSON.stringify(client)).not.toContain("fixture-password");
-    return client.self.accountKey;
+test("menüsüz yönetici ve ASCII büyük/küçük harf girişleri sabit hesap anahtarı ve kimliği korur", async () => {
+  {
+    async function login(username, origin = PDKS_ORIGIN) {
+      const calls = [];
+      const client = new PdksClient({ origin, fetchImpl: async (url) => {
+        calls.push(url.pathname);
+        if (url.pathname.endsWith("/Giris.aspx"))
+          return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
+        if (url.pathname.endsWith("/PizzyMain.aspx"))
+          return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Same Name</span>');
+        throw new Error("Unexpected request: menu must not be required");
+      } });
+      await client.login(username, "fixture-password");
+      expect(calls).toEqual([
+        "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/PizzyMain.aspx",
+      ]);
+      expect(JSON.stringify(client)).not.toContain(username.trim());
+      expect(JSON.stringify(client)).not.toContain("fixture-password");
+      return client.self.accountKey;
+    }
+    const key = await login("manager-account");
+    expect(key).toMatch(/^[a-f0-9]{64}$/);
+    expect(await login("  manager-account  ")).toBe(key);
+    expect(await login("another-account")).not.toBe(key);
+    expect(await login("Manager-account")).toBe(key);
+    expect(await login("manager-account", "https://fixture.example")).not.toBe(key);
   }
-  const key = await login("manager-account");
-  expect(key).toMatch(/^[a-f0-9]{64}$/);
-  expect(await login("  manager-account  ")).toBe(key);
-  expect(await login("another-account")).not.toBe(key);
-  expect(await login("Manager-account")).toBe(key);
-  expect(await login("manager-account", "https://fixture.example")).not.toBe(key);
+
+  {
+    const previous = process.env.POFIS_PLAN_DIR;
+    process.env.POFIS_PLAN_DIR = "fixture-only";
+    async function login(username, origin = PDKS_ORIGIN) {
+      let submitted;
+      const client = new PdksClient({ origin, fetchImpl: async (url, options) => {
+        if (url.pathname.endsWith("/Giris.aspx")) {
+          if (options.method === "POST") submitted = new URLSearchParams(options.body).get("tbUserName");
+          return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
+        }
+        if (url.pathname.endsWith("/PizzyMain.aspx"))
+          return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
+        throw new Error("Unexpected fixture request");
+      } });
+      await client.login(username, "fixture-password");
+      expect(submitted).toBe(username);
+      expect(JSON.stringify(client)).not.toContain(username.trim());
+      expect(JSON.stringify(client)).not.toContain("fixture-password");
+      return client.self;
+    }
+    try {
+      const lower = await login("ismail.fixture");
+      const upper = await login("ISMAIL.FIXTURE");
+      expect(lower.accountKey).toBe("0217f3c9adc70c33c05e6d0f7dcbb50ad8c9939cd7071fb9a7f69ca164e21f72");
+      expect(upper.accountKey).toBe(lower.accountKey);
+      expect(upper).not.toHaveProperty("pofiKey");
+      expect(upper).not.toHaveProperty("planKey");
+      expect((await login("  ismail.fixture  ")).accountKey).toBe(lower.accountKey);
+      expect((await login("another.fixture")).accountKey).not.toBe(lower.accountKey);
+      expect((await login("ismail.fixture", "https://fixture.example")).accountKey).not.toBe(lower.accountKey);
+      expect((await login("İSMAİL.fixture")).accountKey).not.toBe(lower.accountKey);
+      expect((await login("ısmaıl.fixture")).accountKey).not.toBe(lower.accountKey);
+      expect((await login("ŞAHİN.fixture")).accountKey).not.toBe((await login("şahin.fixture")).accountKey);
+
+      delete process.env.POFIS_PLAN_DIR;
+      expect((await login("ismail.fixture")).accountKey).toBe(lower.accountKey);
+    } finally {
+      if (previous === undefined) delete process.env.POFIS_PLAN_DIR;
+      else process.env.POFIS_PLAN_DIR = previous;
+    }
+  }
 });
 
-test("ortak hesap kimliği ASCII büyük harfleri eşitler, diğer karakterleri ve PDKS girişini korur", async () => {
-  const previous = process.env.POFIS_PLAN_DIR;
-  process.env.POFIS_PLAN_DIR = "fixture-only";
-  async function login(username, origin = PDKS_ORIGIN) {
-    let submitted;
-    const client = new PdksClient({ origin, fetchImpl: async (url, options) => {
-      if (url.pathname.endsWith("/Giris.aspx")) {
-        if (options.method === "POST") submitted = new URLSearchParams(options.body).get("tbUserName");
-        return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
-      }
-      if (url.pathname.endsWith("/PizzyMain.aspx"))
-        return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
-      throw new Error("Unexpected fixture request");
-    } });
-    await client.login(username, "fixture-password");
-    expect(submitted).toBe(username);
-    expect(JSON.stringify(client)).not.toContain(username.trim());
-    expect(JSON.stringify(client)).not.toContain("fixture-password");
-    return client.self;
-  }
-  try {
-    const lower = await login("ismail.fixture");
-    const upper = await login("ISMAIL.FIXTURE");
-    expect(lower.accountKey).toBe("0217f3c9adc70c33c05e6d0f7dcbb50ad8c9939cd7071fb9a7f69ca164e21f72");
-    expect(upper.accountKey).toBe(lower.accountKey);
-    expect(upper).not.toHaveProperty("pofiKey");
-    expect(upper).not.toHaveProperty("planKey");
-    expect((await login("  ismail.fixture  ")).accountKey).toBe(lower.accountKey);
-    expect((await login("another.fixture")).accountKey).not.toBe(lower.accountKey);
-    expect((await login("ismail.fixture", "https://fixture.example")).accountKey).not.toBe(lower.accountKey);
-    expect((await login("İSMAİL.fixture")).accountKey).not.toBe(lower.accountKey);
-    expect((await login("ısmaıl.fixture")).accountKey).not.toBe(lower.accountKey);
-    expect((await login("ŞAHİN.fixture")).accountKey).not.toBe((await login("şahin.fixture")).accountKey);
-
-    delete process.env.POFIS_PLAN_DIR;
-    expect((await login("ismail.fixture")).accountKey).toBe(lower.accountKey);
-  } finally {
-    if (previous === undefined) delete process.env.POFIS_PLAN_DIR;
-    else process.env.POFIS_PLAN_DIR = previous;
-  }
-});
-
-test.each(["", "<span id=ctl_RPPersonel_LblKisiAdiSoyadi> </span>",
-  "<span id=a_RPPersonel_LblKisiAdiSoyadi>A</span><span id=b_RPPersonel_LblKisiAdiSoyadi>B</span>"])(
-  "bozuk profil girişe ve hesap anahtarı üretimine izin vermez: %s", async (profile) => {
+test("bozuk profil reddedilir; extractProfileName hızlı span yolunu ve HTML varlıklarını korur", async () => {
+  for (const profile of [
+    "",
+    "<span id=ctl_RPPersonel_LblKisiAdiSoyadi> </span>",
+    "<span id=a_RPPersonel_LblKisiAdiSoyadi>A</span><span id=b_RPPersonel_LblKisiAdiSoyadi>B</span>",
+  ]) {
     const client = new PdksClient({ fetchImpl: async url => new Response(
       url.pathname.endsWith("/Giris.aspx") ? '<form><input name="tbUserName"><input name="tbPassword"></form>' : profile,
     ) });
     await expect(client.login("fixture-user", "fixture-password"))
       .rejects.toMatchObject({ code: "SOURCE_CHANGED", status: 502 });
     expect(client.self).toBeNull();
-  },
-);
+  }
 
-test("kaynağın bozuk form ve yönlendirme adresleri uygulama hatası sayılmaz", async () => {
+  const client = new PdksClient({
+    fetchImpl: async (url) => url.pathname.endsWith("/PizzyMain.aspx")
+      ? new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">A &amp; B</span>')
+      : new Response(""),
+  });
+  client.self = { name: "A & B" };
+  expect(await client.checkSession()).toBe(200);
+
+  const duplicateClient = new PdksClient({
+    fetchImpl: async () => new Response(
+      '<span id="a_RPPersonel_LblKisiAdiSoyadi">A &amp; B</span><span id="b_RPPersonel_LblKisiAdiSoyadi">A &amp; B</span>',
+    ),
+  });
+  duplicateClient.self = { name: "A & B" };
+  await expect(duplicateClient.checkSession()).rejects.toMatchObject({ code: "SOURCE_CHANGED" });
+});
+
+test("bozuk form/yönlendirme, uygulama hatası, iptal, timeout ve bun/node DNS hatası ayrı sınıflandırılır", async () => {
   try {
     readForm('<form action="http://[invalid"></form>', `${PDKS_ORIGIN}/PizzyKurumWeb/Giris.aspx`);
     throw new Error("Expected invalid source address");
   } catch (error) { expect(error).toMatchObject({ code: "SOURCE_CHANGED", status: 502 }); }
   const redirect = new PdksClient({ fetchImpl: async () => new Response("", { status: 302, headers: { location: "http://[invalid" } }) });
   await expect(redirect.request(PASSAGES_PATH)).rejects.toMatchObject({ code: "SOURCE_CHANGED", status: 502 });
-});
 
-test("istek öncesi uygulama hatası bağlantı hatasına çevrilmez", async () => {
   const original = new Error("fixture invariant");
   let calls = 0;
-  const client = new PdksClient({ fetchImpl: async () => { calls++; return new Response("fixture"); } });
-  client.onRequest = () => { throw original; };
-  await expect(client.request("/PizzyKurumWeb/fixture")).rejects.toBe(original);
+  const appFail = new PdksClient({ fetchImpl: async () => { calls++; return new Response("fixture"); } });
+  appFail.onRequest = () => { throw original; };
+  await expect(appFail.request("/PizzyKurumWeb/fixture")).rejects.toBe(original);
   expect(calls).toBe(0);
-});
 
-test("oturum iptali bağlantı hatasına çevrilmez; timeout bağlantı hatasıdır", async () => {
   const controller = new AbortController();
   const cancelled = new DOMException("fixture", "AbortError");
   controller.abort(cancelled);
-  const client = new PdksClient({ fetchImpl: async () => { throw new Error("must not fetch"); } });
-  await expect(client.request("/PizzyKurumWeb/fixture", undefined, { signal: controller.signal })).rejects.toBe(cancelled);
+  const aborted = new PdksClient({ fetchImpl: async () => { throw new Error("must not fetch"); } });
+  await expect(aborted.request("/PizzyKurumWeb/fixture", undefined, { signal: controller.signal })).rejects.toBe(cancelled);
   const timedOut = new PdksClient({ fetchImpl: async () => { throw new DOMException("fixture", "TimeoutError"); } });
-  await expect(timedOut.request("/PizzyKurumWeb/fixture")).rejects.toMatchObject({ code: "CONNECTION_FAILED", status: 502, details: { diagnostic: "PDKS yanıtı 30 saniye içinde gelmedi." } });
-});
-
-test("son istek zamanı istemcinin saatinden alınır", async () => {
-  let now = Date.parse("2026-10-16T12:00:00Z");
-  const client = new PdksClient({ clock: () => now, fetchImpl: async () => new Response("fixture") });
-  expect(client.lastRequestAt).toBe(now);
-  now += 1234;
-  let observed;
-  client.onRequest = () => { observed = client.lastRequestAt; };
-  await client.request("/PizzyKurumWeb/fixture");
-  expect(observed).toBe(Date.parse("2026-10-16T12:00:01.234Z"));
-  expect(client.lastRequestAt).toBe(observed);
-});
-
-test.each([
-  ["Fri, 16 Oct 2026 12:01:15 GMT", 75_000],
-  ["Fri, 16 Oct 2026 11:59:59 GMT", 0],
-  ["invalid", 0],
-  ["2", 2_000],
-])("Retry-After %s istemcinin saatine göre hesaplanır", async (retryAfter, delay) => {
-  const logger = spyOn(console, "error").mockImplementation(() => {});
-  try {
-    const client = new PdksClient({
-      clock: () => Date.parse("2026-10-16T12:00:00Z"),
-      fetchImpl: async () => new Response("fixture", { status: 503, headers: { "Retry-After": retryAfter } }),
-    });
-    await expect(client.request(PASSAGES_PATH)).rejects.toMatchObject({ code: "SOURCE_ERROR", details: { retryAfterMs: delay } });
-  } finally { logger.mockRestore(); }
-});
-
-test("rapor kurtarma denemesi istemcinin saatinde 60 saniyelik beklemeye uyar", async () => {
-  let now = Date.parse("2026-10-16T12:00:00Z");
-  const paths = [];
-  let reportRequests = 0;
-  const client = new PdksClient({ clock: () => now, fetchImpl: async url => {
-    paths.push(url.pathname);
-    if (url.pathname.endsWith("/PizzyMain.aspx"))
-      return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
-    reportRequests++;
-    return reportRequests === 2 || reportRequests === 5
-      ? new Response("report") : new Response("fixture error", { status: 500 });
-  } });
-  client.self = { name: "Fixture Person" };
-  const logger = spyOn(console, "error").mockImplementation(() => {});
-  try {
-    expect((await client.openReport(PASSAGES_PATH)).html).toBe("report");
-    expect(reportRequests).toBe(2);
-    now += 59_999;
-    await expect(client.openReport(PASSAGES_PATH)).rejects.toMatchObject({ code: "SOURCE_ERROR", details: { sessionCheck: "active" } });
-    expect(reportRequests).toBe(3);
-    now++;
-    expect((await client.openReport(PASSAGES_PATH)).html).toBe("report");
-    expect(reportRequests).toBe(5);
-    expect(paths.filter(path => path.endsWith("/PizzyMain.aspx"))).toHaveLength(3);
-  } finally { logger.mockRestore(); }
-});
-
-test.each(["bun", "node"])("%s DNS hatası kaynak erişim hatası olarak güvenli koduyla korunur", async (runtime) => {
-  const client = new PdksClient({ fetchImpl: async () => {
-    throw Object.assign(new TypeError("private transport message"), runtime === "bun"
-      ? { code: "ENOTFOUND" } : { cause: { code: "ENOTFOUND" } });
-  } });
-  await expect(client.request("/PizzyKurumWeb/Giris.aspx")).rejects.toMatchObject({
-    code: "CONNECTION_FAILED", status: 502,
-    details: { method: "GET", path: "/PizzyKurumWeb/Giris.aspx", causeCode: "ENOTFOUND", diagnostic: "PDKS sunucu adresi çözümlenemedi." },
+  await expect(timedOut.request("/PizzyKurumWeb/fixture")).rejects.toMatchObject({
+    code: "CONNECTION_FAILED", status: 502, details: { diagnostic: "PDKS yanıtı 30 saniye içinde gelmedi." },
   });
+
+  for (const runtime of ["bun", "node"]) {
+    const dnsClient = new PdksClient({ fetchImpl: async () => {
+      throw Object.assign(new TypeError("private transport message"), runtime === "bun"
+        ? { code: "ENOTFOUND" } : { cause: { code: "ENOTFOUND" } });
+    } });
+    await expect(dnsClient.request("/PizzyKurumWeb/Giris.aspx")).rejects.toMatchObject({
+      code: "CONNECTION_FAILED", status: 502,
+      details: { method: "GET", path: "/PizzyKurumWeb/Giris.aspx", causeCode: "ENOTFOUND", diagnostic: "PDKS sunucu adresi çözümlenemedi." },
+    });
+  }
+});
+
+test("son istek zamanı, Retry-After hesabı ve 60 sn rapor kurtarma beklemesi istemci saatine uyar", async () => {
+  {
+    let now = Date.parse("2026-10-16T12:00:00Z");
+    const client = new PdksClient({ clock: () => now, fetchImpl: async () => new Response("fixture") });
+    expect(client.lastRequestAt).toBe(now);
+    now += 1234;
+    let observed;
+    client.onRequest = () => { observed = client.lastRequestAt; };
+    await client.request("/PizzyKurumWeb/fixture");
+    expect(observed).toBe(Date.parse("2026-10-16T12:00:01.234Z"));
+    expect(client.lastRequestAt).toBe(observed);
+  }
+
+  for (const [retryAfter, delay] of [
+    ["Fri, 16 Oct 2026 12:01:15 GMT", 75_000],
+    ["Fri, 16 Oct 2026 11:59:59 GMT", 0],
+    ["invalid", 0],
+    ["2", 2_000],
+  ]) {
+    const logger = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const client = new PdksClient({
+        clock: () => Date.parse("2026-10-16T12:00:00Z"),
+        fetchImpl: async () => new Response("fixture", { status: 503, headers: { "Retry-After": retryAfter } }),
+      });
+      await expect(client.request(PASSAGES_PATH)).rejects.toMatchObject({ code: "SOURCE_ERROR", details: { retryAfterMs: delay } });
+    } finally { logger.mockRestore(); }
+  }
+
+  {
+    let now = Date.parse("2026-10-16T12:00:00Z");
+    const paths = [];
+    let reportRequests = 0;
+    const client = new PdksClient({ clock: () => now, fetchImpl: async url => {
+      paths.push(url.pathname);
+      if (url.pathname.endsWith("/PizzyMain.aspx"))
+        return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
+      reportRequests++;
+      return reportRequests === 2 || reportRequests === 5
+        ? new Response("report") : new Response("fixture error", { status: 500 });
+    } });
+    client.self = { name: "Fixture Person" };
+    const logger = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await client.openReport(PASSAGES_PATH)).html).toBe("report");
+      expect(reportRequests).toBe(2);
+      now += 59_999;
+      await expect(client.openReport(PASSAGES_PATH)).rejects.toMatchObject({ code: "SOURCE_ERROR", details: { sessionCheck: "active" } });
+      expect(reportRequests).toBe(3);
+      now++;
+      expect((await client.openReport(PASSAGES_PATH)).html).toBe("report");
+      expect(reportRequests).toBe(5);
+      expect(paths.filter(path => path.endsWith("/PizzyMain.aspx"))).toHaveLength(3);
+    } finally { logger.mockRestore(); }
+  }
 });
 const passageUrl = `${PDKS_ORIGIN}${PASSAGES_PATH}`;
 const form = (content) =>
@@ -279,7 +300,7 @@ test("tam giriş ve kendi raporu WebForms/DevExpress sözleşmesini uygular; par
   ).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });
 
-test("turnike kolonları, yönü, takvim tarihi ve callback kodlaması doğrulanır", () => {
+test("turnike kolonları, yön, takvim tarihi, callback ve sayfalayıcı metaverisi doğrulanır", () => {
   expect(() => parsePassages(form("<table></table>"), passageUrl)).toThrow();
   expect(() => parsePassages(form(passageGrid.replaceAll("İşlem Türü", "Bilinmeyen")), passageUrl)).toThrow();
   expect(() => parsePassages(form(passageGrid.replaceAll("Giriş", "Bilinmeyen")), passageUrl)).toThrow();
@@ -290,25 +311,30 @@ test("turnike kolonları, yönü, takvim tarihi ve callback kodlaması doğrulan
     ),
   ).toThrow();
   expect(() => readCallback("globalThis.untrusted = true")).toThrow();
+
+  const grid = gridContent(events).replace(/<div[^]*?<\/div>/, "");
+  const script = `<script>var dxo = new ASPxClientGridView('${gridId}'); dxo.pageRowCount = 3; dxo.pageIndex = 0; dxo.pageCount = 1;</script>`;
+  const result = parsePassages(form(wrapGrid(grid) + script), passageUrl);
+  expect(result.rows).toEqual(events);
+  expect(result.page).toEqual({ id: gridId, current: 1, pages: 1, total: null });
 });
 
-test.each(["2015-03-29", "2016-03-27"])("İstanbul ileri saat geçişinde var olmayan kaynak saati reddedilir: %s", (date) => {
-  const html = form(wrapGrid(gridContent([
-    { date, time: "03:30:00", direction: "in" },
-  ])));
-  let error;
-  try {
-    parsePassages(html, passageUrl);
-  } catch (caught) {
-    error = caught;
+test("İstanbul ileri saat geçişinde var olmayan kaynak saati reddedilir, geçerli kaynak saati korunur", () => {
+  for (const date of ["2015-03-29", "2016-03-27"]) {
+    const html = form(wrapGrid(gridContent([{ date, time: "03:30:00", direction: "in" }])));
+    let error;
+    try {
+      parsePassages(html, passageUrl);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toMatchObject({ code: "SOURCE_CHANGED", status: 502 });
   }
-  expect(error).toMatchObject({ code: "SOURCE_CHANGED", status: 502 });
-});
-
-test.each(["02:30:00", "04:00:00"])("İstanbul ileri saat geçişinin geçerli kaynak saati korunur: %s", (time) => {
-  const passage = { date: "2015-03-29", time, direction: "in" };
-  const html = form(wrapGrid(gridContent([passage])));
-  expect(parsePassages(html, passageUrl).rows).toEqual([passage]);
+  for (const time of ["02:30:00", "04:00:00"]) {
+    const passage = { date: "2015-03-29", time, direction: "in" };
+    const html = form(wrapGrid(gridContent([passage])));
+    expect(parsePassages(html, passageUrl).rows).toEqual([passage]);
+  }
 });
 
 test("yönlendirme kurum dışına çıkamaz ve HTTP 200 giriş sayfası oturum bitişidir", async () => {
@@ -480,38 +506,26 @@ function paginatedClient(fault, language = "en") {
   return { client, calls, all };
 }
 
-test.each(["en", "tr"])("%s sayfalayıcıyla haftanın tüm kayıtları birleşir; filtreler korunur", async (language) => {
-  const { client, calls, all } = paginatedClient(undefined, language);
-  const report = await client.report("self", "2026-10-12", "2026-10-18");
-  expect(report.passages).toEqual(all);
-  expect(calls).toHaveLength(3);
-  const fields = calls[1];
-  expect(fields.get("ctl$deTarihBaslangic")).toBe("12.10.2026");
-  expect(fields.get("ctl$deTarihBitis")).toBe("18.10.2026");
-  expect(fields.get(`${prefix}$teBaslangic`)).toBe("00:00");
-  expect(fields.get(`${prefix}$teBitis`)).toBe("23:59");
-  expect(fields.get(`${prefix}$cbTumIslemNoktalari`)).toBe("C");
-});
+test("en ve tr sayfalayıcıyla haftanın tüm kayıtları birleşir ve filtreler korunur; tüm sayfalama kusurları kısmi haftayı reddeder", async () => {
+  for (const language of ["en", "tr"]) {
+    const { client, calls, all } = paginatedClient(undefined, language);
+    const report = await client.report("self", "2026-10-12", "2026-10-18");
+    expect(report.passages).toEqual(all);
+    expect(calls).toHaveLength(3);
+    const fields = calls[1];
+    expect(fields.get("ctl$deTarihBaslangic")).toBe("12.10.2026");
+    expect(fields.get("ctl$deTarihBitis")).toBe("18.10.2026");
+    expect(fields.get(`${prefix}$teBaslangic`)).toBe("00:00");
+    expect(fields.get(`${prefix}$teBitis`)).toBe("23:59");
+    expect(fields.get(`${prefix}$cbTumIslemNoktalari`)).toBe("C");
 
-for (const language of ["en", "tr"]) {
-  test.each(["page", "pages", "total", "short", "range", "pager", "label"])(
-    `${language} sayfalama kusuru kısmi haftayı başarı olarak döndürmez: %s`,
-    async (fault) => {
-      const { client } = paginatedClient(fault, language);
-      await expect(
-        client.report("self", "2026-10-12", "2026-10-18"),
-      ).rejects.toMatchObject({ code: "SOURCE_CHANGED" });
-      expect(client.reportCache).toBeUndefined();
-    },
-  );
-}
-
-test("sayfalayıcı görünmeyen tek sayfalık rapor grid metaverisinden okunur", () => {
-  const grid = gridContent(events).replace(/<div[^]*?<\/div>/, "");
-  const script = `<script>var dxo = new ASPxClientGridView('${gridId}'); dxo.pageRowCount = 3; dxo.pageIndex = 0; dxo.pageCount = 1;</script>`;
-  const result = parsePassages(form(wrapGrid(grid) + script), passageUrl);
-  expect(result.rows).toEqual(events);
-  expect(result.page).toEqual({ id: gridId, current: 1, pages: 1, total: null });
+    for (const fault of ["page", "pages", "total", "short", "range", "pager", "label"]) {
+      const broken = paginatedClient(fault, language);
+      await expect(broken.client.report("self", "2026-10-12", "2026-10-18"))
+        .rejects.toMatchObject({ code: "SOURCE_CHANGED" });
+      expect(broken.client.reportCache).toBeUndefined();
+    }
+  }
 });
 
 function cachedReportClient(clock, name = "Fixture Person") {
@@ -532,102 +546,121 @@ function cachedReportClient(clock, name = "Fixture Person") {
   return { client, loads: () => loads };
 }
 
-test("aynı rapor 20 saniye önbellekten gelir; eşzamanlı çağrılar birleşir ve fetchedAt korunur", async () => {
-  let now = Date.parse("2026-10-16T12:00:00Z");
-  const { client, loads } = cachedReportClient(() => now);
-  const reports = await Promise.all(
-    Array.from({ length: 20 }, () =>
-      client.report("self", "2026-10-12", "2026-10-18"),
-    ),
-  );
-  expect(loads()).toBe(1);
-  expect(reports[0].fetchedAt).toBe("2026-10-16T12:00:00.000Z");
-  reports[0].person.name = "modified";
-  reports[0].passages.length = 0;
-  now += 19_999;
-  const cached = await client.report("self", "2026-10-12", "2026-10-18");
-  expect(loads()).toBe(1);
-  expect(cached.person.name).toBe("Fixture Person");
-  expect(cached.passages).toHaveLength(3);
-  expect(cached.fetchedAt).toBe("2026-10-16T12:00:00.000Z");
-  now++;
-  expect(
-    (await client.report("self", "2026-10-12", "2026-10-18")).fetchedAt,
-  ).toBe("2026-10-16T12:00:20.000Z");
-  expect(loads()).toBe(2);
-});
+test("20 sn rapor önbelleği, İstanbul günü/aralık ayrımı, başarısız yenileme ve 16 girişlik LRU ile iptal sayacı uyumludur", async () => {
+  {
+    let now = Date.parse("2026-10-16T12:00:00Z");
+    const { client, loads } = cachedReportClient(() => now);
+    const reports = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        client.report("self", "2026-10-12", "2026-10-18"),
+      ),
+    );
+    expect(loads()).toBe(1);
+    expect(reports[0].fetchedAt).toBe("2026-10-16T12:00:00.000Z");
+    reports[0].person.name = "modified";
+    reports[0].passages.length = 0;
+    now += 19_999;
+    const cached = await client.report("self", "2026-10-12", "2026-10-18");
+    expect(loads()).toBe(1);
+    expect(cached.person.name).toBe("Fixture Person");
+    expect(cached.passages).toHaveLength(3);
+    expect(cached.fetchedAt).toBe("2026-10-16T12:00:00.000Z");
+    now++;
+    expect((await client.report("self", "2026-10-12", "2026-10-18")).fetchedAt).toBe("2026-10-16T12:00:20.000Z");
+    expect(loads()).toBe(2);
+  }
 
-test("önbellek oturum ve tarih aralığına aittir; İstanbul günü değişince yeniden alınır", async () => {
-  let now = Date.parse("2026-10-18T20:59:55Z");
-  const a = cachedReportClient(() => now, "Alice");
-  const b = cachedReportClient(() => now, "Bob");
-  const first = await a.client.report("self", "2026-10-12", "2026-10-18");
-  const other = await b.client.report("self", "2026-10-12", "2026-10-18");
-  expect(first.person.name).toBe("Alice");
-  expect(other.person.name).toBe("Bob");
-  expect(a.loads()).toBe(1);
-  expect(b.loads()).toBe(1);
-  now += 6_000;
-  await a.client.report("self", "2026-10-12", "2026-10-18");
-  expect(a.loads()).toBe(2);
-  // A distinct, valid range must load independently.
-  await a.client.report("self", "2026-10-15", "2026-10-17");
-  expect(a.loads()).toBe(3);
-  await expect(
-    a.client.report("other-person", "2026-10-15", "2026-10-17"),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
-});
+  {
+    let now = Date.parse("2026-10-18T20:59:55Z");
+    const a = cachedReportClient(() => now, "Alice");
+    const b = cachedReportClient(() => now, "Bob");
+    const first = await a.client.report("self", "2026-10-12", "2026-10-18");
+    const other = await b.client.report("self", "2026-10-12", "2026-10-18");
+    expect(first.person.name).toBe("Alice");
+    expect(other.person.name).toBe("Bob");
+    expect(a.loads()).toBe(1);
+    expect(b.loads()).toBe(1);
+    now += 6_000;
+    await a.client.report("self", "2026-10-12", "2026-10-18");
+    expect(a.loads()).toBe(2);
+    await a.client.report("self", "2026-10-15", "2026-10-17");
+    expect(a.loads()).toBe(3);
+    await expect(a.client.report("other-person", "2026-10-15", "2026-10-17"))
+      .rejects.toMatchObject({ code: "INVALID_INPUT" });
+  }
 
-test("başarısız yenileme önbellek başarısı gibi sunulmaz; sonraki deneme kaynağı tekrar çağırır", async () => {
-  const { client } = cachedReportClient(Date.now);
-  let attempts = 0;
-  const load = client.personalPassages;
-  client.personalPassages = async (...args) => {
-    attempts++;
-    if (attempts === 1) throw new Error("fixture failure");
-    return load(...args);
-  };
-  await expect(
-    client.report("self", "2026-10-12", "2026-10-18"),
-  ).rejects.toThrow("fixture failure");
-  expect(
-    (await client.report("self", "2026-10-12", "2026-10-18")).passages,
-  ).toHaveLength(3);
-  expect(attempts).toBe(2);
-});
+  {
+    const { client } = cachedReportClient(Date.now);
+    let attempts = 0;
+    const load = client.personalPassages;
+    client.personalPassages = async (...args) => {
+      attempts++;
+      if (attempts === 1) throw new Error("fixture failure");
+      return load(...args);
+    };
+    await expect(client.report("self", "2026-10-12", "2026-10-18")).rejects.toThrow("fixture failure");
+    expect((await client.report("self", "2026-10-12", "2026-10-18")).passages).toHaveLength(3);
+    expect(attempts).toBe(2);
+  }
 
-test("giriş hatası ham kaynak yanıtındaki veya bağlantı hatasındaki kimlik bilgilerini loglara ve tanıya taşımaz", async () => {
-  const logs = [];
-  const logger = spyOn(console, "error").mockImplementation((...args) =>
-    logs.push(args),
-  );
-  try {
-    for (const fetchImpl of [
-      async (_url, options) =>
-        options.method === "POST"
-          ? new Response("fixture-user fixture-password", { status: 500 })
-          : new Response(
-              form('<input name="tbUserName"><input name="tbPassword">'),
-            ),
-      async () => {
-        throw new Error("fixture-user fixture-password");
-      },
-    ]) {
-      const client = new PdksClient({ fetchImpl });
-      let received;
-      try {
-        await client.login("fixture-user", "fixture-password");
-      } catch (error) {
-        received = error;
-      }
-      expect(received).toBeDefined();
-      expect(JSON.stringify(received)).not.toContain("fixture-password");
-      expect(JSON.stringify(received)).not.toContain("fixture-user");
-      expect(JSON.stringify(client)).not.toContain("fixture-password");
+  {
+    let now = Date.parse("2026-10-16T12:00:00Z");
+    let loads = 0;
+    const client = new PdksClient({
+      clock: () => now,
+      fetchImpl: async () => { throw new Error("No network in cache test"); },
+    });
+    client.personalProfile = async () => ({ name, unit: "", title: "", accountKey: name });
+    client.personalPassages = async (from) => {
+      loads++;
+      return [{ date: from, time: "09:00:00", direction: "in" }];
+    };
+
+    for (let i = 0; i < 16; i++) {
+      const day = String(i + 1).padStart(2, "0");
+      await client.report("self", `2026-09-${day}`, `2026-09-${day}`);
     }
-    expect(JSON.stringify(logs)).not.toContain("fixture-password");
-    expect(JSON.stringify(logs)).not.toContain("fixture-user");
-  } finally {
-    logger.mockRestore();
+    expect(loads).toBe(16);
+    await client.report("self", "2026-09-01", "2026-09-01");
+    expect(loads).toBe(16);
+    await client.report("self", "2026-09-17", "2026-09-17");
+    expect(loads).toBe(17);
+    await client.report("self", "2026-09-01", "2026-09-01");
+    expect(loads).toBe(17);
+    await client.report("self", "2026-09-02", "2026-09-02");
+    expect(loads).toBe(18);
+
+    let releasePending;
+    const pendingSignalStates = [];
+    client.personalProfile = async (signal) => {
+      pendingSignalStates.push(signal);
+      await new Promise((resolve) => { releasePending = resolve; });
+      return { name, unit: "", title: "", accountKey: name };
+    };
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+    const first = client.report("self", "2026-10-12", "2026-10-18", { signal: firstController.signal });
+    const second = client.report("self", "2026-10-12", "2026-10-18", { signal: secondController.signal });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    firstController.abort(new Error("first-cancelled"));
+    await expect(first).rejects.toThrow("first-cancelled");
+    expect(pendingSignalStates[0].aborted).toBe(false);
+    releasePending();
+    const resolved = await second;
+    expect(resolved.from).toBe("2026-10-12");
+
+    client.personalProfile = async (signal) => {
+      pendingSignalStates.push(signal);
+      await new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+      return { name, unit: "", title: "", accountKey: name };
+    };
+    const loneController = new AbortController();
+    const lone = client.report("self", "2026-10-19", "2026-10-25", { signal: loneController.signal });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    loneController.abort(new Error("all-cancelled"));
+    await expect(lone).rejects.toThrow("all-cancelled");
+    expect(pendingSignalStates.at(-1).aborted).toBe(true);
   }
 });

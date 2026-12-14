@@ -122,7 +122,7 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
         if (ready && !stopping) onUnexpectedExit(failure);
       });
       const deadline = Date.now() + timeoutMs;
-      let pollDelay = 25;
+      let pollDelay = 15;
       while (!stopping && !failure && Date.now() < deadline) {
         // A port collision must never make us load another local application.
         if (await isHealthy()) {
@@ -131,7 +131,7 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
           return origin;
         }
         await delay(pollDelay, undefined, { signal: controller.signal }).catch(() => {});
-        pollDelay = Math.min(150, pollDelay * 2);
+        pollDelay = Math.min(50, Math.round(pollDelay * 1.6));
       }
       throw failure || new Error(stopping ? ui.desktop.startupCancelled : ui.desktop.serverTimeout);
     },

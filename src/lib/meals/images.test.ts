@@ -12,6 +12,7 @@ const catalog = rawCatalog as MealImageCatalog;
 const publicMealsDir = resolve(import.meta.dir, "../../../public/meals");
 
 test("bilinen yemekler ve kısaltmalı adlar yerel WebP görseline çözülür", () => {
+  const issues: string[] = [];
   for (const name of [
     "Lahmacun",
     "K.Lahana Salata",
@@ -28,19 +29,17 @@ test("bilinen yemekler ve kısaltmalı adlar yerel WebP görseline çözülür",
     "Revani",
   ]) {
     const resolved = findLocalMealImage(name);
-    expect(resolved).not.toBeNull();
-    expect(resolved?.source).toBe("local");
-    expect(resolved?.src).toMatch(/^\/meals\/[a-z0-9-]+\.webp$/u);
-    expect(resolved?.license.length).toBeGreaterThan(0);
+    if (!resolved) issues.push(`${name}: null`);
+    else if (resolved.source !== "local" || !/^\/meals\/[a-z0-9-]+\.webp$/u.test(resolved.src) || !resolved.license.length) {
+      issues.push(`${name}: invalid ${JSON.stringify(resolved)}`);
+    }
   }
+  expect(issues).toEqual([]);
 });
 
 test("genel kalemler ve katalog dışı yemekler yerel görsel döndürmez", () => {
-  expect(findLocalMealImage("İçecek")).toBeNull();
-  expect(findLocalMealImage("Meyve")).toBeNull();
-  expect(findLocalMealImage("Tatlı")).toBeNull();
-  expect(findLocalMealImage("   ")).toBeNull();
-  expect(findLocalMealImage("Bilinmeyen Özel Yemek Denemesi")).toBeNull();
+  expect(["İçecek", "Meyve", "Tatlı", "   ", "Bilinmeyen Özel Yemek Denemesi"].map(findLocalMealImage))
+    .toEqual([null, null, null, null, null]);
 });
 
 test("katalogdaki her asset dosyası public/meals altında gerçekten bulunur", () => {
@@ -48,11 +47,13 @@ test("katalogdaki her asset dosyası public/meals altında gerçekten bulunur", 
   expect(stats.uniqueAssets).toBeGreaterThan(100);
   expect(stats.mappedDishes).toBeGreaterThanOrEqual(280);
 
+  const issues: string[] = [];
   for (const [assetId, asset] of Object.entries(catalog.assets)) {
     const diskPath = resolve(publicMealsDir, asset.file);
-    expect(asset.src).toBe(`/meals/${asset.file}`);
-    expect(existsSync(diskPath)).toBe(true);
-    expect(statSync(diskPath).size).toBeGreaterThan(0);
-    expect(assetId.length).toBeGreaterThan(0);
+    if (!assetId.length) issues.push("empty assetId");
+    if (asset.src !== `/meals/${asset.file}`) issues.push(`${assetId}: src=${asset.src}`);
+    if (!existsSync(diskPath)) issues.push(`${assetId}: missing ${diskPath}`);
+    else if (statSync(diskPath).size <= 0) issues.push(`${assetId}: empty ${diskPath}`);
   }
+  expect(issues).toEqual([]);
 });

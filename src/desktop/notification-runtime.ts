@@ -15,7 +15,7 @@ import {
 import { readStoredPlans } from "@/lib/plan-storage.js";
 import { readReportResponse } from "@/data/report-response";
 import type { WorkPlans } from "@/domain/rules/work-plan";
-import { desktopProgress, notificationGoal, type DesktopProgressSnapshot } from "./notification-report";
+import { createNotificationReportEvaluator, type DesktopProgressSnapshot } from "./notification-report";
 import type { NotificationStore, NotificationAccount } from "./notification-store";
 import type { NotificationSession, NotificationReport, NotificationStatus } from "./notification-contract";
 import { DeliveryError, type TelegramCredentials, type TelegramPollResult } from "./telegram";
@@ -44,8 +44,8 @@ type Dependencies = {
   onUnavailable?(): void;
   nativeSupported: boolean;
   secureStorageAvailable(): boolean;
-  seal(value: TelegramCredentials): string;
-  unseal(value: string): TelegramCredentials;
+  seal(value: TelegramCredentials): string | Promise<string>;
+  unseal(value: string): TelegramCredentials | Promise<TelegramCredentials>;
   verifyTelegram(input: unknown, signal: AbortSignal): Promise<TelegramCredentials>;
   sendNative(title: string, body: string): Promise<void>;
   sendTelegram(credentials: TelegramCredentials, title: string, body: string, signal: AbortSignal): Promise<void>;
@@ -93,10 +93,12 @@ export function createNotificationRuntime(deps: Dependencies) {
   let telegramVersion = 0;
   let cachedMeal: { date: string; meal: MealSnapshot; fetchedAt: number; failed: boolean } | null = null;
   let mealInFlight: { date: string; promise: Promise<{ meal: MealSnapshot; unavailable: boolean }> } | null = null;
+  const reportEvaluator = createNotificationReportEvaluator();
   let telegramPollOffset: number | null = null;
   let activePoll: symbol | null = null;
   let nextTelegramPollAt = 0;
   let telegramPollError = false;
+  let telegramPollFailures = 0;
 
   function activeWeekReport(): NotificationReport | null {
     if (!report) return null;
@@ -109,9 +111,14 @@ export function createNotificationRuntime(deps: Dependencies) {
       telegram: { connected: !!credentials, label: credentials?.label ?? "" }, nativeSupported: deps.nativeSupported,
       secureStorageAvailable: deps.secureStorageAvailable(), lastRefreshAt, refreshError, recordError, deliveryErrors: { ...deliveryErrors } };
   }
-  const publishGoal = (goal = notificationGoal(activeWeekReport(), plans, now())) => deps.onGoal?.(goal);
-  const publishProgress = (snapshot = desktopProgress(activeWeekReport(), plans, now())) => deps.onProgress?.(snapshot);
-  const publish = () => { deps.onChange(status()); publishGoal(); publishProgress(); };
+  const publishGoal = (goal = reportEvaluator.goal(activeWeekReport(), plans, now())) => deps.onGoal?.(goal);
+  const publishProgress = (snapshot = reportEvaluator.progress(activeWeekReport(), plans, now())) => deps.onProgress?.(snapshot);
+  const publish = (at = now()) => {
+    deps.onChange(status());
+    const evaluated = reportEvaluator.evaluate(activeWeekReport(), plans, at);
+    deps.onGoal?.(evaluated.goal);
+    deps.onProgress?.(evaluated.progress);
+  };
   function expire() { pause(); deps.onExpired?.(); }
   function pause() {
     pendingSync = null;
@@ -122,6 +129,7 @@ export function createNotificationRuntime(deps: Dependencies) {
     session = null; account = null; plans = null; report = null; credentials = null;
     refreshing = null; lastRefreshAt = null; lastAttemptAt = 0; lastHeartbeatAt = 0; refreshError = ""; recordError = ""; deliveryErrors = {};
     cachedMeal = null; mealInFlight = null; telegramPollOffset = null; activePoll = null; nextTelegramPollAt = 0; telegramPollError = false;
+    telegramPollFailures = 0;
     eligibleSince = now();
     publish();
   }
@@ -186,6 +194,7 @@ export function createNotificationRuntime(deps: Dependencies) {
         : telegramPollOffset !== null && telegramPollOffset > 0 ? telegramPollOffset : undefined;
       const result = await deps.pollTelegram(activeCredentials, requestedOffset, controller.signal);
       if (activePoll !== pollToken || !pollStillValid()) return;
+      telegramPollFailures = 0;
       if (telegramPollError) {
         telegramPollError = false;
         delete deliveryErrors.telegram;
@@ -228,14 +237,17 @@ export function createNotificationRuntime(deps: Dependencies) {
       if (failure && (failure.code === 409 || failure.code === 401)) {
         deliveryErrors.telegram = failure.message;
         telegramPollError = true;
+        telegramPollFailures = 0;
         nextTelegramPollAt = now() + TELEGRAM_CONFLICT_BACKOFF_MS;
         publish();
         return;
       }
+      telegramPollFailures = Math.min(telegramPollFailures + 1, 5);
+      const defaultBackoff = Math.min(30_000 * 2 ** (telegramPollFailures - 1), 5 * 60_000);
       const backoff = failure?.retryAfterMs !== null && failure?.retryAfterMs !== undefined &&
           Number.isSafeInteger(failure.retryAfterMs) && failure.retryAfterMs >= 0
         ? failure.retryAfterMs
-        : 30_000;
+        : defaultBackoff;
       nextTelegramPollAt = now() + backoff;
     } finally {
       if (activePoll === pollToken) activePoll = null;
@@ -309,21 +321,32 @@ export function createNotificationRuntime(deps: Dependencies) {
         if (session && session.workPlanSession !== verified.workPlanSession) pause();
         throw new NotificationAccountChanged(ui.notificationErrors.accountChanged);
       }
-      if (session?.accountId !== verified.accountId || session?.expiresAt !== verified.expiresAt ||
-          session?.workPlanSession !== verified.workPlanSession) {
+      const sessionChanged =
+        session?.accountId !== verified.accountId ||
+        session?.expiresAt !== verified.expiresAt ||
+        session?.workPlanSession !== verified.workPlanSession;
+      if (sessionChanged) {
         pause();
         const loadingGeneration = generation;
         const loaded = await deps.store.load(verified.accountId);
         if (loadingGeneration !== generation || attempt !== syncVersion) return status();
-        account = loaded; session = verified;
+        let loadedCredentials: TelegramCredentials | null = null;
+        let telegramLoadError: string | null = null;
         if (loaded.telegram) {
-          try { credentials = deps.unseal(loaded.telegram); }
-          catch { deliveryErrors.telegram = ui.notificationErrors.telegramUnreadable; }
+          try { loadedCredentials = await deps.unseal(loaded.telegram); }
+          catch { telegramLoadError = ui.notificationErrors.telegramUnreadable; }
+          if (loadingGeneration !== generation || attempt !== syncVersion) return status();
         }
+        account = loaded;
+        session = verified;
+        credentials = loadedCredentials;
+        if (telegramLoadError) deliveryErrors.telegram = telegramLoadError;
       }
       plans = nextPlans;
       publish();
-      refreshAfterSync = true;
+      if (sessionChanged || !activeWeekReport() || Boolean(refreshError)) {
+        refreshAfterSync = true;
+      }
       return status();
     } finally {
       if (syncing === attempt) {
@@ -385,15 +408,17 @@ export function createNotificationRuntime(deps: Dependencies) {
           // Temporary transport failures retain the last successful report and fixed TTL.
         });
       }
-      const today = dateKey(now());
+      const currentNow = now();
+      const today = dateKey(currentNow);
       const currentWeek = weekStart(today);
       const reportStaleWeek = Boolean(report && (report.from !== currentWeek || report.to < today));
-      if (reportStaleWeek || now() - lastAttemptAt >= NOTIFICATION_POLICY.refreshMs) void refresh();
+      if (reportStaleWeek || currentNow - lastAttemptAt >= NOTIFICATION_POLICY.refreshMs) void refresh();
       if (!session || !account) return;
       const current = requireAccount();
-      const goal = notificationGoal(activeWeekReport(), plans, now());
+      const evaluated = reportEvaluator.evaluate(activeWeekReport(), plans, currentNow);
+      const goal = evaluated.goal;
       publishGoal(goal);
-      publishProgress();
+      publishProgress(evaluated.progress);
 
       let dailyMealSummary: string | null | undefined = undefined;
       if (deps.readMeal) {
@@ -474,7 +499,7 @@ export function createNotificationRuntime(deps: Dependencies) {
             if (event.kind === "dailyMeal") {
               stillValid = mealNotificationWindow(eventDate, account.preferences.mealTime)?.dueAt === event.dueAt;
             } else {
-              const latestGoal = notificationGoal(activeWeekReport(), plans, now());
+              const latestGoal = reportEvaluator.goal(activeWeekReport(), plans, now());
               if (event.kind === "morningBriefing") {
                 const latestBriefing = channelMorningBriefingNotification(
                   latestGoal,
@@ -590,6 +615,7 @@ export function createNotificationRuntime(deps: Dependencies) {
         activePoll = null;
         telegramPollOffset = null;
         nextTelegramPollAt = 0;
+        telegramPollFailures = 0;
         if (telegramPollError) {
           telegramPollError = false;
           delete deliveryErrors.telegram;
@@ -603,7 +629,8 @@ export function createNotificationRuntime(deps: Dependencies) {
       if (!deps.secureStorageAvailable()) throw new Error(ui.notificationErrors.secureStorageUnavailable);
       const verified = await deps.verifyTelegram(input, controller.signal);
       if (current.generation !== generation || version !== telegramVersion) throw new Error(ui.notificationErrors.telegramChanged);
-      const encrypted = deps.seal(verified);
+      const encrypted = await deps.seal(verified);
+      if (current.generation !== generation || version !== telegramVersion) throw new Error(ui.notificationErrors.telegramChanged);
       await persist(value => {
         if (version !== telegramVersion) throw new Error(ui.notificationErrors.telegramChanged);
         return { ...value, telegram: encrypted };
@@ -613,6 +640,7 @@ export function createNotificationRuntime(deps: Dependencies) {
       telegramPollOffset = null;
       nextTelegramPollAt = 0;
       telegramPollError = false;
+      telegramPollFailures = 0;
       delete deliveryErrors.telegram;
       publish();
       return status();
@@ -621,7 +649,7 @@ export function createNotificationRuntime(deps: Dependencies) {
       const current = requireAccount();
       telegramVersion++;
       await persist(value => { const next = { ...value }; delete next.telegram; return next; }, current);
-      credentials = null; activePoll = null; telegramPollOffset = null; nextTelegramPollAt = 0; telegramPollError = false;
+      credentials = null; activePoll = null; telegramPollOffset = null; nextTelegramPollAt = 0; telegramPollError = false; telegramPollFailures = 0;
       delete deliveryErrors.telegram; publish(); return status();
     },
     async test(channel: NotificationChannel) {

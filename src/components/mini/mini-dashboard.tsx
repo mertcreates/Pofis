@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpCircle, ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw, Utensils } from "lucide-react";
 import { useDesktopUpdate } from "../shell/desktop-update";
 import { shortRecordIssueLabel } from "../attendance/labels";
+import { needsSecondTick, type ClockCadence } from "@/data/clock";
 import { useClock } from "@/data/use-clock";
 import { usePdks } from "@/data/use-pdks";
 import { useWorkPlans } from "@/data/use-work-plans";
@@ -61,7 +62,9 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const now = useClock(initialNow, "second");
+  const [live, setLive] = useState(false);
+  const [cadence, setCadence] = useState<ClockCadence>("day");
+  const now = useClock(initialNow, cadence);
   const today = dateKey(now);
   const [week, setWeek] = useState(() => weekStart(today));
   const pdks = usePdks(week, { observeDesktopSession: true });
@@ -74,6 +77,9 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
   const [mealAttempt, setMealAttempt] = useState(0);
   const [mealLine, setMealLine] = useState<MiniMealLine | null>(null);
   const { update } = useDesktopUpdate();
+  useEffect(() => {
+    setCadence(pdks.connected !== true ? "day" : live ? "second" : "minute");
+  }, [pdks.connected, live]);
   useEffect(() => { setWeek(weekStart(today)); }, [today]);
   useEffect(() => {
     void window.pofisMini?.get().then(value => setPinned(value.pinned))
@@ -107,23 +113,25 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     return () => controller.abort();
   }, [showMeal, pdks.connected, today, mealAttempt]);
 
-  function openMain() {
+  const openMain = useCallback(() => {
     if (window.pofisMini) void window.pofisMini.openMain().catch(() => console.warn(ui.desktop.miniLoadFailed));
     else window.location.assign("/");
-  }
-  function togglePin() {
+  }, []);
+  const togglePin = useCallback(() => {
     void window.pofisMini?.pin().then(value => setPinned(value.pinned))
       .catch(() => console.warn(ui.desktop.miniLoadFailed));
-  }
-  function toggleMeal() {
-    const next = !showMeal;
-    setShowMeal(next);
-    try {
-      localStorage.setItem(MINI_MEAL_PREF_KEY, next ? "1" : "0");
-    } catch {
-      // Depolama yazılamazsa yalnız geçerli oturumda açık kalır.
-    }
-  }
+  }, []);
+  const toggleMeal = useCallback(() => {
+    setShowMeal(current => {
+      const next = !current;
+      try {
+        localStorage.setItem(MINI_MEAL_PREF_KEY, next ? "1" : "0");
+      } catch {
+        // Depolama yazılamazsa yalnız geçerli oturumda açık kalır.
+      }
+      return next;
+    });
+  }, []);
 
   return (
     <MiniDashboardCard
@@ -157,6 +165,7 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
       }}
       onRetryPlan={plans.retryRead ? () => { void plans.retryRead?.(); } : undefined}
       onOpenMain={openMain}
+      onLiveChange={setLive}
     />
   );
 }
@@ -187,6 +196,7 @@ export function MiniDashboardCard({
   onRefresh,
   onRetryPlan,
   onOpenMain,
+  onLiveChange,
 }: {
   panelRef?: React.Ref<HTMLElement>;
   now: number;
@@ -213,6 +223,7 @@ export function MiniDashboardCard({
   onRefresh?: () => void;
   onRetryPlan?: () => void;
   onOpenMain: () => void;
+  onLiveChange?: (live: boolean) => void;
 }) {
   const prepared = useMemo(() => {
     if (!report || !plansReady || report.from !== week) return null;
@@ -220,6 +231,10 @@ export function MiniDashboardCard({
   }, [report, stale, plansReady, plan, targetSeconds, zeroOpenDays, userLockedDays, week, today]);
   const presentation = useMemo(() => prepared?.(now) ?? null, [prepared, now]);
   const day = presentation?.days.find(value => value.date === today);
+  const isLive = connected === true && needsSecondTick(day, now);
+  useEffect(() => {
+    onLiveChange?.(isLive);
+  }, [onLiveChange, isLive]);
   const duration = day && (day.recordedSeconds !== null || day.liveSeconds !== null)
     ? day.source.total : null;
   const exitAt = day && day.source.exitGoalSeconds !== null

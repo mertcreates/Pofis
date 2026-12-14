@@ -89,6 +89,8 @@ for (const id of Object.keys(foods) as FoodId[]) {
   }
 }
 
+const EMPTY_FOODS: ReadonlySet<FoodId> = Object.freeze(new Set<FoodId>());
+
 export function identifyFood(name: string): ReadonlySet<FoodId> {
-  return aliases.get(normalizeFoodName(name)) ?? new Set<FoodId>();
+  return aliases.get(normalizeFoodName(name)) ?? EMPTY_FOODS;
 }

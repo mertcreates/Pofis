@@ -1,10 +1,9 @@
 const { test, expect } = require("bun:test");
 const http = require("node:http");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
 const { mkdtemp, readFile, rm, access } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
+const { execFile } = require("./exec-file.cjs");
 
 function loadInstallerScript(quote) {
   return `
@@ -17,33 +16,9 @@ function loadInstallerScript(quote) {
   `;
 }
 
-(process.platform === "win32" ? test : test.skip)("Windows indirmesi yönlendirmeyi izleyip baytları korur; HTTP hatası ve mevcut dosya reddedilir", async () => {
+(process.platform === "win32" ? test : test.skip)("Windows indirmesi yönlendirme, devam, yeniden deneme, hata reddi ve zaman aşımını tek süreçte doğrular", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-download-"));
-  const bytes = Buffer.alloc(1024 * 1024, 0x91);
-  const host = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
-    const path = new URL(request.url).pathname;
-    if (path === "/redirect") return new Response(null, { status: 302, headers: { Location: "/package.zip" } });
-    return path === "/package.zip" ? new Response(bytes) : new Response("missing", { status: 404 });
-  } });
-  const quote = text => "'" + text.replaceAll("'", "''") + "'";
-  const base = `http://127.0.0.1:${host.port}`;
-  const target = join(directory, "download.zip");
-  try {
-    await promisify(execFile)(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"), ["-NoProfile", "-Command", `
-      ${loadInstallerScript(quote)}
-      Save-Download ([Uri]${quote(base + "/redirect")}) ${quote(target)};
-      try { Save-Download ([Uri]${quote(base + "/package.zip")}) ${quote(target)}; throw 'existing file overwritten' }
-      catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
-      try { Save-Download ([Uri]${quote(base + "/missing")}) ${quote(join(directory, "missing.zip"))}; throw 'HTTP error accepted' }
-      catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
-      if (Test-Path -LiteralPath ${quote(join(directory, "missing.zip"))}) { throw 'HTTP error created a file' }
-    `], { windowsHide: true, timeout: 15000 });
-    expect(await readFile(target)).toEqual(bytes);
-  } finally { host.stop(true); await rm(directory, { recursive: true, force: true }); }
-}, 20000);
-
-(process.platform === "win32" ? test : test.skip)("Windows indirmesi yarım kalan akışı sürdürür, geçici hataları yineler ve zaman aşımını bildirir", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pofis-download-resilience-"));
+  const redirectBytes = Buffer.alloc(256 * 1024, 0x91);
   const full = Buffer.alloc(512 * 1024);
   for (let i = 0; i < full.length; i++) full[i] = (i * 31 + 7) & 0xff;
   const counts = new Map();
@@ -53,10 +28,21 @@ function loadInstallerScript(quote) {
     return next;
   };
   const timers = new Set();
+  const sockets = new Set();
   const server = http.createServer((req, res) => {
     const path = new URL(req.url, "http://127.0.0.1").pathname;
     const count = hit(path);
     const range = req.headers.range;
+    if (path === "/redirect") {
+      res.writeHead(302, { Location: "/package.zip" });
+      res.end();
+      return;
+    }
+    if (path === "/package.zip") {
+      res.writeHead(200, { "Content-Length": String(redirectBytes.length) });
+      res.end(redirectBytes);
+      return;
+    }
     if (path === "/truncated.zip") {
       if (count === 1) {
         res.writeHead(200, { "Content-Length": String(full.length) });
@@ -107,7 +93,7 @@ function loadInstallerScript(quote) {
       res.end(full);
       return;
     }
-    if (path === "/missing-404") {
+    if (path === "/missing" || path === "/missing-404") {
       res.writeHead(404);
       res.end("missing");
       return;
@@ -116,8 +102,9 @@ function loadInstallerScript(quote) {
       if (count === 1) {
         res.writeHead(200, { "Content-Length": String(full.length) });
         res.write(full.subarray(0, 4096));
-        const timer = setTimeout(() => { timers.delete(timer); res.destroy(); }, 1500);
+        const timer = setTimeout(() => { timers.delete(timer); res.destroy(); }, 450);
         timers.add(timer);
+        req.on("close", () => { clearTimeout(timer); timers.delete(timer); });
         return;
       }
       expect(range).toBe("bytes=4096-");
@@ -129,8 +116,9 @@ function loadInstallerScript(quote) {
     if (path === "/stall-always") {
       res.writeHead(200, { "Content-Length": String(full.length) });
       res.write(full.subarray(0, 1024));
-      const timer = setTimeout(() => { timers.delete(timer); res.destroy(); }, 1500);
+      const timer = setTimeout(() => { timers.delete(timer); res.destroy(); }, 450);
       timers.add(timer);
+      req.on("close", () => { clearTimeout(timer); timers.delete(timer); });
       return;
     }
     if (path === "/oversize.zip") {
@@ -146,9 +134,14 @@ function loadInstallerScript(quote) {
     res.writeHead(404);
     res.end();
   });
+  server.on("connection", socket => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const quote = text => "'" + text.replaceAll("'", "''") + "'";
   const base = `http://127.0.0.1:${server.address().port}`;
+  const target = join(directory, "download.zip");
   const truncatedOut = join(directory, "truncated.zip");
   const ignoreRangeOut = join(directory, "ignore-range.zip");
   const range416Out = join(directory, "range-416.zip");
@@ -159,51 +152,75 @@ function loadInstallerScript(quote) {
   const oversizeOut = join(directory, "oversize.zip");
   const badRedirectOut = join(directory, "bad-redirect.zip");
   try {
-    await promisify(execFile)(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"), ["-NoProfile", "-Command", `
+    await execFile(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"), ["-NoProfile", "-Command", `
       ${loadInstallerScript(quote)}
-      $size = ${full.length};
-      Save-Download ([Uri]${quote(base + "/truncated.zip")}) ${quote(truncatedOut)} $size 5 10;
-      Save-Download ([Uri]${quote(base + "/ignore-range.zip")}) ${quote(ignoreRangeOut)} $size 5 10;
-      Save-Download ([Uri]${quote(base + "/range-416.zip")}) ${quote(range416Out)} $size 5 10;
-      Save-Download ([Uri]${quote(base + "/flaky-503.zip")}) ${quote(flakyOut)} $size 5 10;
-      Save-Download ([Uri]${quote(base + "/stall-once.zip")}) ${quote(stallOnceOut)} $size 5 10 1000 250;
+      & {
+        Save-Download ([Uri]${quote(base + "/redirect")}) ${quote(target)};
+        try { Save-Download ([Uri]${quote(base + "/package.zip")}) ${quote(target)}; throw 'existing file overwritten' }
+        catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
+        try { Save-Download ([Uri]${quote(base + "/missing")}) ${quote(join(directory, "missing.zip"))}; throw 'HTTP error accepted' }
+        catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
+        if (Test-Path -LiteralPath ${quote(join(directory, "missing.zip"))}) { throw 'HTTP error created a file' }
+      }
+      & {
+        $size = ${full.length};
+        Save-Download ([Uri]${quote(base + "/truncated.zip")}) ${quote(truncatedOut)} $size 5 10;
+        Save-Download ([Uri]${quote(base + "/ignore-range.zip")}) ${quote(ignoreRangeOut)} $size 5 10;
+        Save-Download ([Uri]${quote(base + "/range-416.zip")}) ${quote(range416Out)} $size 5 10;
+        Save-Download ([Uri]${quote(base + "/flaky-503.zip")}) ${quote(flakyOut)} $size 5 10;
+        Save-Download ([Uri]${quote(base + "/stall-once.zip")}) ${quote(stallOnceOut)} $size 5 10 1000 150;
 
-      foreach ($case in @(
-        @{ Path='/missing-404'; Target=${quote(missingOut)}; Size=0; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /missing-404 (HTTP 404)' },
-        @{ Path='/stall-always'; Target=${quote(stallAlwaysOut)}; Size=$size; Attempts=2; ReadTimeout=200; Pattern='İndirme tamamlanamadı: /stall-always (zaman aşımı)*' },
-        @{ Path='/oversize.zip'; Target=${quote(oversizeOut)}; Size=$size; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /oversize.zip (*boyut*)' },
-        @{ Path='/bad-redirect'; Target=${quote(badRedirectOut)}; Size=$size; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /bad-redirect (*HTTPS*)' }
-      )) {
-        $failed = $false
-        try {
-          Save-Download ([Uri](${quote(base)} + $case.Path)) $case.Target $case.Size $case.Attempts 10 1000 $case.ReadTimeout
-        } catch {
-          $failed = $true
-          if ($_.Exception.Message -notlike $case.Pattern) {
-            throw "Beklenen hata deseni '$($case.Pattern)', gelen: '$($_.Exception.Message)'"
+        foreach ($case in @(
+          @{ Path='/missing-404'; Target=${quote(missingOut)}; Size=0; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /missing-404 (HTTP 404)' },
+          @{ Path='/stall-always'; Target=${quote(stallAlwaysOut)}; Size=$size; Attempts=2; ReadTimeout=150; Pattern='İndirme tamamlanamadı: /stall-always (zaman aşımı)*' },
+          @{ Path='/oversize.zip'; Target=${quote(oversizeOut)}; Size=$size; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /oversize.zip (*boyut*)' },
+          @{ Path='/bad-redirect'; Target=${quote(badRedirectOut)}; Size=$size; Attempts=5; ReadTimeout=1000; Pattern='İndirme tamamlanamadı: /bad-redirect (*HTTPS*)' }
+        )) {
+          $failed = $false
+          try {
+            Save-Download ([Uri](${quote(base)} + $case.Path)) $case.Target $case.Size $case.Attempts 10 1000 $case.ReadTimeout
+          } catch {
+            $failed = $true
+            if ($_.Exception.Message -notlike $case.Pattern) {
+              throw "Beklenen hata deseni '$($case.Pattern)', gelen: '$($_.Exception.Message)'"
+            }
           }
-        }
-        if (-not $failed) { throw "Hata bekleniyordu: $($case.Path)" }
-        if ((Test-Path -LiteralPath $case.Target) -or (Test-Path -LiteralPath ($case.Target + '.part'))) {
-          throw "Hata sonrası dosya bırakıldı: $($case.Target)"
+          if (-not $failed) { throw "Hata bekleniyordu: $($case.Path)" }
+          if ((Test-Path -LiteralPath $case.Target) -or (Test-Path -LiteralPath ($case.Target + '.part'))) {
+            throw "Hata sonrası dosya bırakıldı: $($case.Target)"
+          }
         }
       }
     `], { windowsHide: true, timeout: 25000 });
+    expect(await readFile(target)).toEqual(redirectBytes);
     for (const file of [truncatedOut, ignoreRangeOut, range416Out, flakyOut, stallOnceOut]) {
       expect(await readFile(file)).toEqual(full);
       await expect(access(`${file}.part`)).rejects.toHaveProperty("code", "ENOENT");
     }
-    expect(counts.get("/truncated.zip")).toBe(2);
-    expect(counts.get("/ignore-range.zip")).toBe(2);
-    expect(counts.get("/range-416.zip")).toBe(3);
-    expect(counts.get("/flaky-503.zip")).toBe(2);
-    expect(counts.get("/stall-once.zip")).toBe(2);
-    expect(counts.get("/missing-404")).toBe(1);
-    expect(counts.get("/stall-always")).toBe(2);
-    expect(counts.get("/oversize.zip")).toBe(1);
-    expect(counts.get("/bad-redirect")).toBe(1);
+    expect({
+      truncated: counts.get("/truncated.zip"),
+      ignoreRange: counts.get("/ignore-range.zip"),
+      range416: counts.get("/range-416.zip"),
+      flaky503: counts.get("/flaky-503.zip"),
+      stallOnce: counts.get("/stall-once.zip"),
+      missing404: counts.get("/missing-404"),
+      stallAlways: counts.get("/stall-always"),
+      oversize: counts.get("/oversize.zip"),
+      badRedirect: counts.get("/bad-redirect"),
+    }).toEqual({
+      truncated: 2,
+      ignoreRange: 2,
+      range416: 3,
+      flaky503: 2,
+      stallOnce: 2,
+      missing404: 1,
+      stallAlways: 2,
+      oversize: 1,
+      badRedirect: 1,
+    });
   } finally {
     for (const timer of timers) clearTimeout(timer);
+    for (const socket of sockets) socket.destroy();
     server.close();
     await rm(directory, { recursive: true, force: true });
   }

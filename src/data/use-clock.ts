@@ -6,7 +6,7 @@ import { startClock, type ClockCadence } from "./clock";
 import { applicationNow } from "./application-clock";
 
 export function useClock(initialNow: number, cadence: ClockCadence | false) {
-  const [now, setNow] = useState(() => cadence === "second" ? applicationNow() : initialNow);
+  const [now, setNow] = useState(() => cadence === "second" || cadence === "minute" ? applicationNow() : initialNow);
   useEffect(() => {
     if (!cadence) return;
     const clock = startClock(at => setNow(current =>

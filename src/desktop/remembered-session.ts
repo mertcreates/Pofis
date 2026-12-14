@@ -123,12 +123,15 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
     tail = next.catch(() => {}); // The caller receives the error; later operations remain usable.
     return next;
   }
-  async function request(method: "GET" | "POST" | "DELETE", credentials?: Credentials) {
+  async function requestRaw(method: "GET" | "POST" | "DELETE", credentials?: Credentials) {
     const result = await api("/api/session", {
       method,
       ...(credentials ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials) } : {}),
     }, (input, options) => fetch(String(input), options ?? {}));
-    return readSessionResponse(result, "/api/session", method);
+    return { connected: readSessionResponse(result, "/api/session", method), payload: result };
+  }
+  async function request(method: "GET" | "POST" | "DELETE", credentials?: Credentials) {
+    return (await requestRaw(method, credentials)).connected;
   }
   function scheduleRetry(error: unknown, force: boolean) {
     failures++;
@@ -208,8 +211,9 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
         const prepared = remember ? await store.prepare(credentials) : null;
         if (!remember) await store.clear();
         try {
+          let loginPayload: unknown;
           try {
-            await request("POST", credentials);
+            loginPayload = (await requestRaw("POST", credentials)).payload;
           } catch (error) {
             if (remember && version === generation && !stopped && !isCredentialFailure(error)) {
               let saved: Credentials | null = null;
@@ -223,16 +227,25 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
             }
             throw error;
           }
+          const rawWorkPlanSession = loginPayload && typeof loginPayload === "object" && !Array.isArray(loginPayload) &&
+            "workPlanSession" in loginPayload ? (loginPayload as { workPlanSession?: unknown }).workPlanSession : undefined;
+          const workPlanSession = typeof rawWorkPlanSession === "string" && /^[a-f0-9]{64}$/.test(rawWorkPlanSession)
+            ? rawWorkPlanSession
+            : undefined;
           if (prepared) {
             try { await prepared.commit(); }
             catch {
               // Do not reuse an older account after a successful account change.
-              try { await store.clear(); return { remembered: false }; }
-              catch { return { remembered: false, cleanupFailed: true }; }
+              try {
+                await store.clear();
+                return { remembered: false, ...(workPlanSession ? { workPlanSession } : {}) };
+              } catch {
+                return { remembered: false, cleanupFailed: true, ...(workPlanSession ? { workPlanSession } : {}) };
+              }
             }
           }
           if (version === generation && !stopped) disabled = false;
-          return { remembered: remember };
+          return { remembered: remember, ...(workPlanSession ? { workPlanSession } : {}) };
         } finally {
           if (prepared) await prepared.discard().catch(() => console.warn(ui.diagnostics.rememberCleanupFailed));
         }

@@ -14,35 +14,38 @@ const passage = (
   date = "2026-10-16",
 ): SourcePassage => ({ date, time, direction });
 
-test("turnikeden ilk giriş–son çıkış türetilir; ara çıkışlar düşülmez ve kaynak sırası değişmez", () => {
-  const events = [
-    passage("16:00:00", "out"),
-    passage("13:00:00", "in"),
-    passage("08:00:00", "in"),
-    passage("12:00:00", "out"),
-  ];
-  const before = structuredClone(events);
-  const rows = recordedRowsFromPassages(events);
-  expect(rows).toEqual([
-    { date: "2026-10-16", firstEntry: "08:00:00", lastExit: "16:00:00" },
-  ]);
-  expect(summaryRecord(rows[0])).toEqual({ record: "recorded", seconds: 8 * 3600 });
-  expect(events).toEqual(before);
-});
+test("turnikeden ilk giriş–son çıkış türetilir; boş/açık/eşleşmeyen hareketler sıfır süre uydurmaz", () => {
+  {
+    const events = [
+      passage("16:00:00", "out"),
+      passage("13:00:00", "in"),
+      passage("08:00:00", "in"),
+      passage("12:00:00", "out"),
+    ];
+    const before = structuredClone(events);
+    const rows = recordedRowsFromPassages(events);
+    expect(rows).toEqual([
+      { date: "2026-10-16", firstEntry: "08:00:00", lastExit: "16:00:00" },
+    ]);
+    expect(summaryRecord(rows[0])).toEqual({ record: "recorded", seconds: 8 * 3600 });
+    expect(events).toEqual(before);
+  }
 
-test.each([
-  [[], "empty", null],
-  [[passage("08:00:00", "in")], "open", null],
-  [[passage("12:00:00", "out")], "uncertain", null],
-  [[passage("07:00:00", "out"), passage("08:00:00", "in")], "open", null],
-  [[passage("25:00:00", "in"), passage("12:00:00", "out")], "uncertain", null],
-] as const)(
-  "boş/açık/eşleşmeyen hareketler kayıtlı sıfır süre uydurmaz: %s",
-  (events, record, seconds) => {
-    const rows = recordedRowsFromPassages([...events]);
-    expect(summaryRecord(rows[0])).toEqual({ record, seconds });
-  },
-);
+  const results = ([
+    [[], "empty", null],
+    [[passage("08:00:00", "in")], "open", null],
+    [[passage("12:00:00", "out")], "uncertain", null],
+    [[passage("07:00:00", "out"), passage("08:00:00", "in")], "open", null],
+    [[passage("25:00:00", "in"), passage("12:00:00", "out")], "uncertain", null],
+  ] as const).map(([events]) => summaryRecord(recordedRowsFromPassages([...events])[0]));
+  expect(results).toEqual([
+    { record: "empty", seconds: null },
+    { record: "open", seconds: null },
+    { record: "uncertain", seconds: null },
+    { record: "open", seconds: null },
+    { record: "uncertain", seconds: null },
+  ]);
+});
 
 test("günler birbirine karışmaz; hareket olmayan ve gelecek günler haftalık toplamı büyütmez", () => {
   const passages = [
@@ -65,15 +68,17 @@ test("günler birbirine karışmaz; hareket olmayan ve gelecek günler haftalık
   expect(view.days[6].state).toBe("future");
 });
 
-test.each([
-  ["2026-10-12", "2026-10-18", false],
-  ["2026-10-12", "2026-10-16", true],
-  ["2026-10-13", "2026-10-18", true],
-  ["2026-10-16", "2026-10-16", true],
-  ["2026-12-28", "2027-01-10", false],
-  ["2026-12-29", "2027-01-10", true],
-  ["2026-12-28", "2027-01-09", true],
-  ["2026-10-18", "2026-10-12", false],
-] as const)("rapor aralığı %s–%s kısmi hafta=%s", (from, to, partial) => {
-  expect(summarize([], from, to, "2026-10-16").partial).toBe(partial);
+test("rapor aralığı kısmi hafta kararını tam/kısmi sınırlarına göre belirler", () => {
+  const cases = [
+    ["2026-10-12", "2026-10-18", false],
+    ["2026-10-12", "2026-10-16", true],
+    ["2026-10-13", "2026-10-18", true],
+    ["2026-10-16", "2026-10-16", true],
+    ["2026-12-28", "2027-01-10", false],
+    ["2026-12-29", "2027-01-10", true],
+    ["2026-12-28", "2027-01-09", true],
+    ["2026-10-18", "2026-10-12", false],
+  ] as const;
+  expect(cases.map(([from, to]) => summarize([], from, to, "2026-10-16").partial))
+    .toEqual(cases.map(([, , partial]) => partial));
 });

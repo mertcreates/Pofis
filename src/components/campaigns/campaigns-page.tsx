@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, RefreshCw, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { InlineNotice } from "@/components/inline-notice";
 import {
@@ -17,12 +17,14 @@ import {
 import { useCampaigns, type CampaignDemoLoader, type CampaignsState } from "@/data/use-campaigns";
 import {
   cityLabel,
+  countCampaignCategories,
   daysUntilCampaignEnd,
   filterCampaigns,
   formatCampaignEndDate,
   formatCampaignUpdatedTime,
   groupCampaignSections,
-  summarizeCategoryCounts,
+  sortCampaigns,
+  summarizeCategories,
   summarizeCities,
   type CampaignSortMode,
 } from "@/lib/campaigns/formatting";
@@ -33,6 +35,103 @@ import "./campaigns.css";
 
 const MAX_SEGMENTED_CITIES = 4;
 const ENDING_SOON_DAYS = 14;
+
+const CampaignCard = memo(function CampaignCard({
+  item,
+  headingTag,
+  hideCategory,
+  hideFeaturedTag,
+  isFavorite,
+  isNew,
+  today,
+  onOpen,
+  onToggleFavorite,
+}: {
+  item: CampaignItem;
+  headingTag: "h2" | "h3";
+  hideCategory?: boolean;
+  hideFeaturedTag?: boolean;
+  isFavorite: boolean;
+  isNew: boolean;
+  today?: string;
+  onOpen: (item: CampaignItem) => void;
+  onToggleFavorite: (id: string) => void;
+}) {
+  const Heading = headingTag;
+  const favLabel = isFavorite
+    ? ui.campaigns.removeFavoriteFor(item.brand)
+    : ui.campaigns.addFavoriteFor(item.brand);
+  const formattedEnd = formatCampaignEndDate(item.endDate);
+  const daysLeft = daysUntilCampaignEnd(item.endDate, today);
+  const isEndingSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= ENDING_SOON_DAYS;
+  const endLabel = isEndingSoon
+    ? daysLeft === 0
+      ? ui.campaigns.endingToday
+      : daysLeft === 1
+        ? ui.campaigns.endingTomorrow
+        : ui.campaigns.endingInDays(daysLeft)
+    : ui.campaigns.endDateMeta(formattedEnd);
+  const metaLocation = hideCategory
+    ? cityLabel(item.city)
+    : `${item.category} · ${cityLabel(item.city)}`;
+
+  return (
+    <article
+      className={`campaign-card${item.featured ? " campaign-card--featured" : ""}`}
+    >
+      <div className="campaign-card-body">
+        <div className="campaign-card-top">
+          <Heading className="campaign-brand-heading">
+            <button
+              type="button"
+              className="campaign-card-open"
+              onClick={() => onOpen(item)}
+            >
+              <span className="campaign-brand">{item.brand}</span>
+            </button>
+          </Heading>
+          <div className="campaign-card-top-right">
+            <span className={`campaign-rate${item.rateSummary ? "" : " campaign-rate--muted"}`}>
+              {item.rateSummary ?? ui.campaigns.specialRate}
+            </span>
+            <button
+              type="button"
+              className="campaign-fav-btn"
+              data-favorited={isFavorite || undefined}
+              aria-pressed={isFavorite}
+              aria-label={favLabel}
+              title={favLabel}
+              onClick={() => onToggleFavorite(item.id)}
+            >
+              <Star size={15} fill={isFavorite ? "currentColor" : "none"} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {item.cardSummary && <p className="campaign-summary">{item.cardSummary}</p>}
+      </div>
+      <div className="campaign-card-meta">
+        <span className="campaign-meta-left">{metaLocation}</span>
+        <span className="campaign-meta-right">
+          {item.featured && !hideFeaturedTag && (
+            <span className="campaign-featured-tag">{ui.campaigns.featuredLabel}</span>
+          )}
+          {isNew && (
+            <span className="campaign-new-badge">{ui.campaigns.newBadge}</span>
+          )}
+          {item.codes.length > 0 && (
+            <span className="campaign-code-hint">{ui.campaigns.codeBadge}</span>
+          )}
+          <span
+            className={`campaign-end-date${isEndingSoon ? " campaign-end-date--soon" : ""}`}
+            title={ui.campaigns.validUntil(formattedEnd)}
+          >
+            {endLabel}
+          </span>
+        </span>
+      </div>
+    </article>
+  );
+});
 
 function CampaignsSkeleton() {
   return (
@@ -145,6 +244,9 @@ export function CampaignsView({
   const cities = useMemo(() => summarizeCities(campaigns), [campaigns]);
   const isSpecificCity = city !== "all" && city !== "general";
 
+  const activeFavoriteSet = favoritesOnly ? favoriteSet : undefined;
+  const baseCategories = useMemo(() => summarizeCategories(campaigns), [campaigns]);
+
   const contextForCategories = useMemo(
     () =>
       filterCampaigns(campaigns, {
@@ -154,29 +256,21 @@ export function CampaignsView({
         cityExclusive,
         codesOnly,
         favoritesOnly,
-        favoriteIds: favoriteSet,
+        favoriteIds: activeFavoriteSet,
       }),
-    [campaigns, query, city, cityExclusive, codesOnly, favoritesOnly, favoriteSet],
+    [campaigns, query, city, cityExclusive, codesOnly, favoritesOnly, activeFavoriteSet],
   );
   const categories = useMemo(
-    () => summarizeCategoryCounts(campaigns, contextForCategories),
-    [campaigns, contextForCategories],
+    () => countCampaignCategories(baseCategories, contextForCategories),
+    [baseCategories, contextForCategories],
   );
 
-  const filtered = useMemo(
-    () =>
-      filterCampaigns(campaigns, {
-        query,
-        category,
-        city,
-        cityExclusive,
-        codesOnly,
-        favoritesOnly,
-        favoriteIds: favoriteSet,
-        sortBy,
-      }),
-    [campaigns, query, category, city, cityExclusive, codesOnly, favoritesOnly, favoriteSet, sortBy],
-  );
+  const filtered = useMemo(() => {
+    const byCategory = category === "all"
+      ? contextForCategories
+      : contextForCategories.filter((item) => item.category === category);
+    return sortBy === "default" ? byCategory : sortCampaigns(byCategory, sortBy);
+  }, [contextForCategories, category, sortBy]);
 
   const cityOptions = useMemo(() => {
     const options = [
@@ -268,99 +362,10 @@ export function CampaignsView({
   const positionLabel =
     selectedIndex >= 0 && displayOrder.length > 1 ? `${selectedIndex + 1} / ${displayOrder.length}` : undefined;
 
-  function openCampaign(item: CampaignItem) {
+  const openCampaign = useCallback((item: CampaignItem) => {
     setSelectedId(item.id);
     onSelectCampaign?.(item);
-  }
-
-  function getItemPresentation(item: CampaignItem) {
-    const isFavorite = favoriteSet.has(item.id);
-    const isNew = newSet.has(item.id);
-    const favLabel = isFavorite
-      ? ui.campaigns.removeFavoriteFor(item.brand)
-      : ui.campaigns.addFavoriteFor(item.brand);
-    const formattedEnd = formatCampaignEndDate(item.endDate);
-    const daysLeft = daysUntilCampaignEnd(item.endDate, today);
-    const isEndingSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= ENDING_SOON_DAYS;
-    const endLabel = isEndingSoon
-      ? daysLeft === 0
-        ? ui.campaigns.endingToday
-        : daysLeft === 1
-          ? ui.campaigns.endingTomorrow
-          : ui.campaigns.endingInDays(daysLeft)
-      : ui.campaigns.endDateMeta(formattedEnd);
-
-    return { isFavorite, isNew, favLabel, formattedEnd, isEndingSoon, endLabel };
-  }
-
-  function renderCampaignCard(
-    item: CampaignItem,
-    options: { headingTag: "h2" | "h3"; hideCategory?: boolean; hideFeaturedTag?: boolean },
-  ) {
-    const Heading = options.headingTag;
-    const { isFavorite, isNew, favLabel, formattedEnd, isEndingSoon, endLabel } = getItemPresentation(item);
-    const metaLocation = options.hideCategory
-      ? cityLabel(item.city)
-      : `${item.category} · ${cityLabel(item.city)}`;
-
-    return (
-      <article
-        key={item.id}
-        className={`campaign-card${item.featured ? " campaign-card--featured" : ""}`}
-      >
-        <div className="campaign-card-body">
-          <div className="campaign-card-top">
-            <Heading className="campaign-brand-heading">
-              <button
-                type="button"
-                className="campaign-card-open"
-                onClick={() => openCampaign(item)}
-              >
-                <span className="campaign-brand">{item.brand}</span>
-              </button>
-            </Heading>
-            <div className="campaign-card-top-right">
-              <span className={`campaign-rate${item.rateSummary ? "" : " campaign-rate--muted"}`}>
-                {item.rateSummary ?? ui.campaigns.specialRate}
-              </span>
-              <button
-                type="button"
-                className="campaign-fav-btn"
-                data-favorited={isFavorite || undefined}
-                aria-pressed={isFavorite}
-                aria-label={favLabel}
-                title={favLabel}
-                onClick={() => onToggleFavorite(item.id)}
-              >
-                <Star size={15} fill={isFavorite ? "currentColor" : "none"} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          {item.cardSummary && <p className="campaign-summary">{item.cardSummary}</p>}
-        </div>
-        <div className="campaign-card-meta">
-          <span className="campaign-meta-left">{metaLocation}</span>
-          <span className="campaign-meta-right">
-            {item.featured && !options.hideFeaturedTag && (
-              <span className="campaign-featured-tag">{ui.campaigns.featuredLabel}</span>
-            )}
-            {isNew && (
-              <span className="campaign-new-badge">{ui.campaigns.newBadge}</span>
-            )}
-            {item.codes.length > 0 && (
-              <span className="campaign-code-hint">{ui.campaigns.codeBadge}</span>
-            )}
-            <span
-              className={`campaign-end-date${isEndingSoon ? " campaign-end-date--soon" : ""}`}
-              title={ui.campaigns.validUntil(formattedEnd)}
-            >
-              {endLabel}
-            </span>
-          </span>
-        </div>
-      </article>
-    );
-  }
+  }, [onSelectCampaign]);
 
   return (
     <section
@@ -666,13 +671,20 @@ export function CampaignsView({
                     </header>
                     <div className="campaigns-grid-wrap">
                       <div className="campaigns-grid">
-                        {section.items.map((item) =>
-                          renderCampaignCard(item, {
-                            headingTag: "h3",
-                            hideCategory: section.hideCategoryInItem,
-                            hideFeaturedTag: section.kind === "featured",
-                          }),
-                        )}
+                        {section.items.map((item) => (
+                          <CampaignCard
+                            key={item.id}
+                            item={item}
+                            headingTag="h3"
+                            hideCategory={section.hideCategoryInItem}
+                            hideFeaturedTag={section.kind === "featured"}
+                            isFavorite={favoriteSet.has(item.id)}
+                            isNew={newSet.has(item.id)}
+                            today={today}
+                            onOpen={openCampaign}
+                            onToggleFavorite={onToggleFavorite}
+                          />
+                        ))}
                       </div>
                     </div>
                   </section>
@@ -682,13 +694,20 @@ export function CampaignsView({
           ) : (
             <div className="campaigns-grid-wrap">
               <div className="campaigns-grid">
-                {filtered.map((item) =>
-                  renderCampaignCard(item, {
-                    headingTag: "h2",
-                    hideCategory: false,
-                    hideFeaturedTag: false,
-                  }),
-                )}
+                {filtered.map((item) => (
+                  <CampaignCard
+                    key={item.id}
+                    item={item}
+                    headingTag="h2"
+                    hideCategory={false}
+                    hideFeaturedTag={false}
+                    isFavorite={favoriteSet.has(item.id)}
+                    isNew={newSet.has(item.id)}
+                    today={today}
+                    onOpen={openCampaign}
+                    onToggleFavorite={onToggleFavorite}
+                  />
+                ))}
               </div>
             </div>
           )}

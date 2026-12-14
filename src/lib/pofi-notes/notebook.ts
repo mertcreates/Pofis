@@ -31,7 +31,8 @@ export function createPofiNotebook(
   for (const id of notes) {
     if (id.startsWith("special:"))
       throw new Error(ui.internalErrors.regularPoolContainsSpecialNote(id));
-    catalogue.resolve(id);
+    if (catalogue.has ? !catalogue.has(id) : !catalogue.resolve(id))
+      throw new Error(ui.internalErrors.unknownPofiNote(id));
   }
 
   const specialDays = new Map<

@@ -172,6 +172,7 @@ export function createSessionManager({
   async function maintain() {
     // Expiration removes and aborts sessions before its disk cleanup settles.
     const expiration = expireSessions();
+    const due = [];
     for (const [id, session] of sessions) {
       const state = session.keepAlive;
       if (!activeLease(session)) {
@@ -180,46 +181,59 @@ export function createSessionManager({
       }
       if (state.pending || !checkDue(session)) continue;
       state.pending = true;
-      session.client
-        .run(async () => {
-          if (sessions.get(id) !== session || !checkDue(session)) return;
-          state.checking = true;
-          state.controller = new AbortController();
-          try {
-            await session.client.checkSession(state.controller.signal);
-            state.failures = 0;
-            state.retryAt = 0;
-          } catch (error) {
-            if (sessions.get(id) !== session || !activeLease(session)) return;
-            if (
-              error instanceof PdksError &&
-              isSessionExpired(error)
-            ) {
-              await removeSession(id);
-              return;
-            }
-            state.failures++;
-            const backoff = Math.min(
-              KEEP_ALIVE_MS * 2 ** state.failures,
-              SESSION_POLICY.maxBackoffMs,
-            );
-            state.retryAt =
-              clock() + Math.max(backoff, error.details?.retryAfterMs || 0);
-            console.error(ui.serverDiagnostics.pdksKeepAliveFailed, error.code || error.name);
-          } finally {
-            state.checking = false;
-            state.controller = null;
-          }
-        })
-        .catch((error) => {
-          console.error(
-            ui.serverDiagnostics.pdksKeepAliveQueueFailed,
-            error.code || error.name,
-          );
-        })
-        .finally(() => {
-          state.pending = false;
-        });
+      due.push({ id, session, state });
+    }
+    if (due.length) {
+      const concurrency = Math.min(32, due.length);
+      let cursor = 0;
+      const runNext = () => {
+        while (cursor < due.length) {
+          const { id, session, state } = due[cursor++];
+          session.client
+            .run(async () => {
+              if (sessions.get(id) !== session || !checkDue(session)) return;
+              state.checking = true;
+              state.controller = new AbortController();
+              try {
+                await session.client.checkSession(state.controller.signal);
+                state.failures = 0;
+                state.retryAt = 0;
+              } catch (error) {
+                if (sessions.get(id) !== session || !activeLease(session)) return;
+                if (
+                  error instanceof PdksError &&
+                  isSessionExpired(error)
+                ) {
+                  await removeSession(id);
+                  return;
+                }
+                state.failures++;
+                const backoff = Math.min(
+                  KEEP_ALIVE_MS * 2 ** state.failures,
+                  SESSION_POLICY.maxBackoffMs,
+                );
+                state.retryAt =
+                  clock() + Math.max(backoff, error.details?.retryAfterMs || 0);
+                console.error(ui.serverDiagnostics.pdksKeepAliveFailed, error.code || error.name);
+              } finally {
+                state.checking = false;
+                state.controller = null;
+              }
+            })
+            .catch((error) => {
+              console.error(
+                ui.serverDiagnostics.pdksKeepAliveQueueFailed,
+                error.code || error.name,
+              );
+            })
+            .finally(() => {
+              state.pending = false;
+              runNext();
+            });
+          return;
+        }
+      };
+      for (let i = 0; i < concurrency; i++) runNext();
     }
     await expiration;
     if (clock() >= nextDiskCleanup) {

@@ -1,6 +1,5 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile } = require("./exec-file.cjs");
 const { mkdtemp, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -9,7 +8,7 @@ const quote = text => `'${text.replaceAll("'", "''")}'`;
 (process.platform === "win32" ? test : test.skip)("Windows arşivi iki açıcıyla doğrular; dış yol, bağlantı ve yinelenen dosyayı yazmadan reddeder", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-archive-"));
   try {
-    const { stdout } = await promisify(execFile)(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
+    const { stdout } = await execFile(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
       ["-NoProfile", "-NonInteractive", "-Command", `
         $ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; Add-Type -AssemblyName System.IO.Compression;
         $tokens=$null; $errors=$null;

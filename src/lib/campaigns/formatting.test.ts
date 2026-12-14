@@ -77,6 +77,22 @@ test("Türkçe arama, kapsayıcı şehir ve dinamik kategori filtreleri tutarlı
 
   expect(filterCampaigns(demoCampaigns, { query: "işbir", category: "all", city: "all" })
     .map((item) => item.id)).toEqual(["6e7a9f65-169d-4d15-944c-6d3a0e1d5bed"]);
+  // Arama samanlığı WeakMap önbelleğinden gelirken Türkçe İ/ı katlama sonucu aynı kalır.
+  expect(filterCampaigns(demoCampaigns, { query: "İŞBİR", category: "all", city: "all" })
+    .map((item) => item.id)).toEqual(["6e7a9f65-169d-4d15-944c-6d3a0e1d5bed"]);
+
+  const endingSoonSorted = filterCampaigns(demoCampaigns, {
+    query: "",
+    category: "all",
+    city: "all",
+    sortBy: "ending-soon",
+  });
+  for (let i = 1; i < endingSoonSorted.length; i++) {
+    const prev = endingSoonSorted[i - 1]!;
+    const curr = endingSoonSorted[i]!;
+    const cmp = prev.endDate.localeCompare(curr.endDate) || prev.brand.localeCompare(curr.brand, "tr");
+    expect(cmp).toBeLessThanOrEqual(0);
+  }
 
   // Şehir seçilince yerel fırsatlar önce, Türkiye geneli fırsatlar arkada birlikte gelir.
   expect(filterCampaigns(demoCampaigns, { query: "", category: "Sağlık", city: "İstanbul" })

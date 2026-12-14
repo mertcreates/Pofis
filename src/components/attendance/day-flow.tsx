@@ -11,12 +11,14 @@ import { shortRecordIssueLabel, stateLabel } from "./labels";
 import "./day-flow.css";
 
 function FlowTime({ at, date }: { at: number; date: string }) {
+  const full = formatClock(at);
+  const short = full === ui.time.empty ? full : full.slice(0, 5);
+  const seconds = full === ui.time.empty ? "" : full.slice(-2);
   const otherDay = dateKey(at) !== date ? formatDateLabel(dateKey(at), date) : null;
-  const label = `${formatClock(at)}${otherDay ? ` · ${otherDay}` : ""}`;
-  const seconds = formatClock(at).slice(-2);
+  const label = `${full}${otherDay ? ` · ${otherDay}` : ""}`;
   return <time dateTime={new Date(at).toISOString()} title={label} aria-label={label}>
-    {formatClock(at, false)}
-    {seconds !== "00" && <small className="rail-clock-seconds">:{seconds}</small>}
+    {short}
+    {seconds && seconds !== "00" && <small className="rail-clock-seconds">:{seconds}</small>}
     {otherDay && <small className="rail-other-day">{otherDay}</small>}
   </time>;
 }

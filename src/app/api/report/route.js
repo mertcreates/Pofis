@@ -29,8 +29,8 @@ export async function GET(request) {
     let report;
     let person;
     try {
-      report = await session.client.report(id, from, to);
-      person = await session.client.personalProfile();
+      report = await session.client.report(id, from, to, { signal: request.signal });
+      person = await session.client.personalProfile(request.signal);
     } catch (error) {
       // Revocation takes precedence over the transport error caused by its abort.
       assertSessionActive(session);

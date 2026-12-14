@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { isDateKey } from "../../domain/rules/calendar";
 import type { MealPresentation } from "./presentation";
 import { mealScenarios } from "./commentary/catalogue";
-import { matchingScenarios } from "./commentary/matching";
+import { matchingScenariosFromItems, collectFoodItems } from "./commentary/matching";
 import type { MealCommentary } from "./commentary/types";
 
 function hash(parts: readonly string[]): number {
@@ -21,13 +21,17 @@ export function getMealPofiCommentary(
 ): MealCommentary | null {
   if (!isDateKey(date)) throw new RangeError(ui.internalErrors.invalidMealCommentaryDate);
   if (typeof accountKey !== "string" || !accountKey.trim()) throw new Error(ui.internalErrors.missingPofiAccountKey);
-  const candidates = matchingScenarios(meal, mealScenarios);
+  const items = meal.kind === "structured" ? collectFoodItems(meal) : [];
+  const candidates = matchingScenariosFromItems(meal, items, mealScenarios);
   if (!candidates.length) return null;
 
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
   const dishes = candidates.filter((scenario) => scenario.kind === "dish");
-  const mainDishes = meal.kind === "structured"
-    ? matchingScenarios({ ...meal, sides: [] }, dishes)
+  const mainItems = meal.kind === "structured"
+    ? items.filter((item) => item.role === "main" || item.role === "vegetarian")
+    : [];
+  const mainDishes = meal.kind === "structured" && mainItems.length
+    ? matchingScenariosFromItems({ ...meal, sides: [] }, mainItems, dishes)
     : [];
   const priorities = [
     candidates.filter((scenario) => scenario.kind === "pair"),
@@ -38,11 +42,16 @@ export function getMealPofiCommentary(
   const eligible = priorities.find((pool) => pool.length) ?? candidates;
 
   // Rank stable IDs so rearranging content files doesn't change the chosen scenario.
-  const scenario = eligible.reduce((best, item) => {
+  let scenario = eligible[0];
+  let bestRank = hash([accountKey, date, scenario.id]);
+  for (let i = 1; i < eligible.length; i++) {
+    const item = eligible[i];
     const rank = hash([accountKey, date, item.id]);
-    const bestRank = hash([accountKey, date, best.id]);
-    return rank > bestRank || (rank === bestRank && item.id < best.id) ? item : best;
-  });
+    if (rank > bestRank || (rank === bestRank && item.id < scenario.id)) {
+      scenario = item;
+      bestRank = rank;
+    }
+  }
   const variant = index(day + hash([accountKey, scenario.id, "variant"]), scenario.variants.length);
   return {
     id: `meal:${scenario.id}:v${variant + 1}`,

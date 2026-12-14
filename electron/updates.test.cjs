@@ -18,31 +18,39 @@ function fixture(platform = "win32", arch = "x64", version = "0.1.1") {
     fetchManifest: async (...request) => { requests.push(request); return Response.json(manifest); } };
   return { manifest, requests, options };
 }
-test.each([["win32", "x64", "windows"], ["darwin", "arm64", "macos/arm64"], ["darwin", "x64", "macos/x64"], ["linux", "x64", "linux/x64"]])(
-  "%s/%s kendi manifestini denetler", async (platform, arch, path) => {
+test("platform manifest URL ve sayısal sürüm karşılaştırması; kapalı/iptal/boyut/biçim/ağ sınırları", async () => {
+  for (const [platform, arch, path] of [
+    ["win32", "x64", "windows"],
+    ["darwin", "arm64", "macos/arm64"],
+    ["darwin", "x64", "macos/x64"],
+    ["linux", "x64", "linux/x64"],
+  ]) {
     const f = fixture(platform, arch);
     expect(await checkForUpdates(f.options)).toEqual({ currentVersion: "0.1.0", version: "0.1.1", platform });
     expect(f.requests[0][0]).toBe(`https://pofis.app/releases/${path}/latest.json`);
     expect(f.requests[0][1]).toMatchObject({ cache: "no-store", credentials: "omit", redirect: "error" });
     expect(f.requests[0][1].signal).toBeInstanceOf(AbortSignal);
-  });
-test.each(["0.1.0", "0.0.9", "0.0.99"])("aynı veya eski %s sürümü bildirilmez", async version => {
-  expect(await checkForUpdates(fixture("win32", "x64", version).options)).toBeUndefined();
-});
-test.each([["0.1.9", "0.1.10"], ["0.9.99", "0.10.0"], ["0.99.99", "1.0.0"]])(
-  "%s → %s sayısal karşılaştırılır", async (current, next) => {
+  }
+
+  for (const version of ["0.1.0", "0.0.9", "0.0.99"]) {
+    expect(await checkForUpdates(fixture("win32", "x64", version).options)).toBeUndefined();
+  }
+  for (const [current, next] of [["0.1.9", "0.1.10"], ["0.9.99", "0.10.0"], ["0.99.99", "1.0.0"]]) {
     const f = fixture("win32", "x64", next);
     expect(await checkForUpdates({ ...f.options, currentVersion: current })).toMatchObject({ version: next });
-  });
-test("kapalı uygulamada istek yapılmaz; istek sırasında kapanırsa sonuç bırakılır", async () => {
-  const f = fixture();
-  expect(await checkForUpdates({ ...f.options, isActive: () => false })).toBeUndefined();
-  expect(f.requests).toHaveLength(0);
-  let active = true;
-  expect(await checkForUpdates({ ...f.options, isActive: () => active,
-    fetchManifest: async () => { active = false; return Response.json(f.manifest); } })).toBeUndefined();
+  }
+
+  {
+    const f = fixture();
+    expect(await checkForUpdates({ ...f.options, isActive: () => false })).toBeUndefined();
+    expect(f.requests).toHaveLength(0);
+    let active = true;
+    expect(await checkForUpdates({ ...f.options, isActive: () => active,
+      fetchManifest: async () => { active = false; return Response.json(f.manifest); } })).toBeUndefined();
+  }
 });
-test("bozuk veya hedefe uymayan manifestler reddedilir", async () => {
+
+test("bozuk/hedef-dışı manifest, HTTP/JSON/boyut/ağ hatası ve zaman aşımı reddedilir; geçerli sınır kabul edilir", async () => {
   const f = fixture();
   for (const invalid of [null, {}, { ...f.manifest, schemaVersion: 2 },
     { ...f.manifest, platform: "darwin" }, { ...f.manifest, arch: "arm64" },
@@ -52,21 +60,17 @@ test("bozuk veya hedefe uymayan manifestler reddedilir", async () => {
     { ...f.manifest, sha256: "bad" }, { ...f.manifest, url: "https://example.com/app.zip" }]) {
     await expect(checkForUpdates({ ...f.options, fetchManifest: async () => Response.json(invalid) })).rejects.toThrow();
   }
-});
-test("güncelleme manifestinde üst boyut sınırının altındaki değer kabul edilir", async () => {
-  const f = fixture();
+
   f.manifest.size = 2 ** 31 - 1;
   expect(await checkForUpdates(f.options)).toMatchObject({ version: "0.1.1" });
-});
-test("HTTP, JSON, boyut aşımı ve ağ hataları reddedilir", async () => {
+
   for (const fetchManifest of [async () => new Response("missing", { status: 404 }),
     async () => new Response("not json"),
     async () => new Response("{}", { headers: { "content-length": String(70 * 1024) } }),
     async () => { throw new Error("offline"); }]) {
     await expect(checkForUpdates({ ...fixture().options, fetchManifest })).rejects.toThrow();
   }
-});
-test("yanıt vermeyen istek zaman aşımında iptal edilir", async () => {
+
   await expect(checkForUpdates({ ...fixture().options, timeoutMs: 50,
     fetchManifest: (_url, { signal }) => new Promise((_resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
@@ -81,9 +85,12 @@ function bridgeFixture(platform = "win32", isPackaged = true, checkForUpdate) {
     checkForUpdate });
   return { handlers, copies, events, contents, event: { sender: contents, senderFrame: contents.mainFrame }, publish };
 }
-test.each([["win32", "irm https://pofis.app/install.ps1 | iex"],
-  ["darwin", "curl -fsSL https://pofis.app/install.sh | bash"], ["linux", "curl -fsSL https://pofis.app/install.sh | bash"]])(
-  "%s köprüsü bilgiyi saklar ve yalnız kullanıcı isteğinde sabit komutu kopyalar", (platform, command) => {
+test("köprü platform komutunu yalnız kullanıcı isteğinde kopyalar; yabancı pencere/origin/dev IPC reddedilir", () => {
+  for (const [platform, command] of [
+    ["win32", "irm https://pofis.app/install.ps1 | iex"],
+    ["darwin", "curl -fsSL https://pofis.app/install.sh | bash"],
+    ["linux", "curl -fsSL https://pofis.app/install.sh | bash"],
+  ]) {
     const f = bridgeFixture(platform);
     expect(f.handlers["pofis:update:get"](f.event)).toBeNull();
     expect(() => f.handlers["pofis:update:copy"](f.event)).toThrow();
@@ -93,8 +100,8 @@ test.each([["win32", "irm https://pofis.app/install.ps1 | iex"],
     expect(f.handlers["pofis:update:get"](f.event)).toEqual(f.events[0][1]);
     f.handlers["pofis:update:copy"](f.event);
     expect(f.copies).toEqual([command]);
-  });
-test("başka pencere, alt çerçeve, yabancı origin ve geliştirme IPC istekleri reddedilir", () => {
+  }
+
   const f = bridgeFixture();
   f.publish({ version: "0.1.1" });
   for (const event of [{ ...f.event, sender: {} }, { ...f.event, senderFrame: { url: ORIGIN } }])

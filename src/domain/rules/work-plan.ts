@@ -549,9 +549,22 @@ export function lockedDays(days: readonly PlanDay[], week: string, today: string
 // Plan persistence checks only nullability. Zero marks a locked day with unknown duration;
 // arithmetic always uses completedDaySeconds instead.
 export function planProtectionMarkers(days: readonly PlanDay[], week: string, today: string): (number | null)[] {
-  const completed = completedDaySeconds(days, week, today);
-  const locked = lockedDays(days, week, today);
-  return completed.map((seconds, day) => locked[day] ? seconds ?? 0 : null);
+  const markers: (number | null)[] = Array(7).fill(null);
+  const completed: (number | null)[] = Array(7).fill(null);
+  const locked = Array(7).fill(false) as boolean[];
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i];
+    if (weekStart(day.date) !== week || day.date >= today) continue;
+    const wd = weekday(day.date);
+    if (day.records?.length || day.recordedSeconds !== null) locked[wd] = true;
+    if (day.recordedSeconds !== null && (day.state === "recorded" || day.state === "uncertain")) {
+      completed[wd] = day.recordedSeconds;
+    }
+  }
+  for (let day = 0; day < 7; day++) {
+    if (locked[day]) markers[day] = completed[day] ?? 0;
+  }
+  return markers;
 }
 
 export function completedDaySeconds(days: readonly PlanDay[], week: string, today: string): (number | null)[] {
@@ -564,10 +577,37 @@ export function completedDaySeconds(days: readonly PlanDay[], week: string, toda
   return completed;
 }
 
+function buildPlanAdjustmentDays(
+  locked: readonly boolean[],
+  workingDays: readonly boolean[],
+  week: string,
+  today: string,
+  uncertainByDate: ReadonlyMap<string, boolean>,
+  userLockedDays: readonly number[],
+): boolean[] {
+  const dates = weekDates(week);
+  const eligible = Array<boolean>(7);
+  for (let index = 0; index < 7; index++) {
+    const date = dates[index];
+    eligible[index] =
+      date >= today &&
+      workingDays[index] &&
+      !locked[index] &&
+      !userLockedDays.includes(index) &&
+      !uncertainByDate.get(date);
+  }
+  return eligible;
+}
+
 export function planAdjustmentDays(days: readonly PlanDay[], plan: WorkPlan, week: string, today: string, zeroOpenDays: readonly number[] = [], userLockedDays: readonly number[] = []): boolean[] {
   const locked = lockedDays(days, week, today);
-  return weekDates(week).map((date, index) => date >= today && isOpenPlanDay(plan, index, zeroOpenDays) && !locked[index] && !userLockedDays.includes(index) &&
-    days.find(day => day.date === date)?.state !== "uncertain");
+  const workingDays = plan.map((_, day) => isOpenPlanDay(plan, day, zeroOpenDays));
+  const uncertainByDate = new Map<string, boolean>();
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i];
+    if (!uncertainByDate.has(day.date)) uncertainByDate.set(day.date, day.state === "uncertain");
+  }
+  return buildPlanAdjustmentDays(locked, workingDays, week, today, uncertainByDate, userLockedDays);
 }
 
 export function distributeRequiredSeconds(
@@ -588,13 +628,38 @@ export function distributeRequiredSeconds(
 
 export function resolveWeekPlan(days: readonly PlanDay[], plan: WorkPlan, today: string, partial = false, targetSeconds = weeklyTarget(plan), zeroOpenDays: readonly number[] = [], autoReduceSurplus: boolean = WORK_PLAN_POLICY.autoReduceSurplus, userLockedDays: readonly number[] = [], balanceMode: "automatic" | "manual" = "automatic") {
   const week = weekStart(days[0]?.date ?? today);
-  const completed = completedDaySeconds(days, week, today);
-  const locked = lockedDays(days, week, today);
+  const completed: (number | null)[] = Array(7).fill(null);
+  const locked = Array(7).fill(false) as boolean[];
+  const firstDayIndexByWeekday = [-1, -1, -1, -1, -1, -1, -1];
+  const dayWeekdays = new Array<number>(days.length);
+  const uncertainByDate = new Map<string, boolean>();
+  let todayIndex = -1;
+
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i];
+    const wd = weekday(day.date);
+    dayWeekdays[i] = wd;
+    if (todayIndex === -1 && day.date === today) todayIndex = i;
+    if (!uncertainByDate.has(day.date)) uncertainByDate.set(day.date, day.state === "uncertain");
+    if (weekStart(day.date) === week) {
+      if (firstDayIndexByWeekday[wd] === -1) firstDayIndexByWeekday[wd] = i;
+      if (day.date < today) {
+        if (day.records?.length || day.recordedSeconds !== null) locked[wd] = true;
+        if (day.recordedSeconds !== null && (day.state === "recorded" || day.state === "uncertain")) {
+          completed[wd] = day.recordedSeconds;
+        }
+      }
+    }
+  }
+
   const workingDays = plan.map((_, day) => isOpenPlanDay(plan, day, zeroOpenDays));
-  const eligible = planAdjustmentDays(days, plan, week, today, zeroOpenDays, userLockedDays);
+  const eligible = buildPlanAdjustmentDays(locked, workingDays, week, today, uncertainByDate, userLockedDays);
   let required = plan.map(minutes => Math.round(minutes * 60));
-  const previousDaysBalance = completed.reduce<number>((sum, seconds, index) =>
-    seconds === null ? sum : sum + Math.round(plan[index] * 60) - seconds, 0);
+  let previousDaysBalance = 0;
+  for (let index = 0; index < completed.length; index++) {
+    const seconds = completed[index];
+    if (seconds !== null) previousDaysBalance += required[index] - seconds;
+  }
   const balanceSeconds = targetSeconds - weeklyTarget(plan) + previousDaysBalance;
   let unallocatedSeconds = balanceSeconds;
   if (!partial && balanceMode === "automatic") {
@@ -602,8 +667,7 @@ export function resolveWeekPlan(days: readonly PlanDay[], plan: WorkPlan, today:
     required = distribution.seconds;
     unallocatedSeconds = distribution.unallocatedSeconds;
   }
-  const targets = days.map(day => required[weekday(day.date)]);
-  const todayIndex = days.findIndex(day => day.date === today);
+  const targets = dayWeekdays.map(wd => required[wd]);
   const dailySeconds = todayIndex === -1 ? 0 : targets[todayIndex];
   const blocked = partial;
   const todayWeekday = weekday(today);
@@ -614,10 +678,11 @@ export function resolveWeekPlan(days: readonly PlanDay[], plan: WorkPlan, today:
     : null;
   const displaySeconds = plan.map((minutes, index) => {
     if (completed[index] !== null) return completed[index]!;
-    const dayIndex = days.findIndex(day => weekStart(day.date) === week && weekday(day.date) === index);
+    const dayIndex = firstDayIndexByWeekday[index];
     return dayIndex === -1 ? Math.round(minutes * 60) : targets[dayIndex];
   });
-  const projectedWeeklySeconds = displaySeconds.reduce((sum, seconds) => sum + seconds, 0);
+  let projectedWeeklySeconds = 0;
+  for (let i = 0; i < displaySeconds.length; i++) projectedWeeklySeconds += displaySeconds[i];
   return { targets, workingDays, completed, locked, eligible, displaySeconds, unallocatedSeconds, projectedWeeklySeconds, weeklySeconds: targetSeconds, blocked, exitGoal, catchUp };
 }
 

@@ -25,12 +25,12 @@ export type TelegramPollResult = {
 };
 
 export function createTelegram(fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch) {
-  async function call(credentials: { token: string }, method: string, body: object, signal?: AbortSignal) {
+  async function call(credentials: { token: string }, method: string, body: object, signal?: AbortSignal, timeoutMs = 10_000) {
     let response;
     try {
       response = await fetchImpl(`https://api.telegram.org/bot${credentials.token}/${method}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-        redirect: "error", signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
+        redirect: "error", signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
       });
     } catch {
       // Fetch errors may contain the token-bearing URL. Keep them out of UI, IPC and logs.
@@ -95,15 +95,16 @@ export function createTelegram(fetchImpl: (url: string, init: RequestInit) => Pr
       await call(credentials, "sendMessage", { chat_id: credentials.chatId, text: `${title}\n\n${body}` }, signal);
     },
     async poll(credentials: TelegramCredentials, offset?: number, signal?: AbortSignal): Promise<TelegramPollResult> {
+      const timeout = offset === -1 ? 0 : 25;
       const body: Record<string, unknown> = {
-        timeout: 0,
+        timeout,
         limit: 20,
         allowed_updates: ["message"],
       };
       if (offset === -1 || (typeof offset === "number" && Number.isSafeInteger(offset) && offset > 0)) {
         body.offset = offset;
       }
-      const updates = await call(credentials, "getUpdates", body, signal);
+      const updates = await call(credentials, "getUpdates", body, signal, (timeout + 10) * 1000);
       if (!Array.isArray(updates)) return { messages: [], nextOffset: null };
       const messages: TelegramIncomingMessage[] = [];
       let maxUpdateId: number | null = null;

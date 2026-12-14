@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
+const { execFile } = require("../../../scripts/electron/exec-file.cjs") as typeof import("../../../scripts/electron/exec-file.cjs");
 
 // Each run gets a fresh module graph. The altered policy never touches repository files.
-function consumers(altered: boolean) {
+async function consumers(altered: boolean) {
   const script = `
     import { plugin } from "bun";
     if (${altered}) plugin({ name: "policy-change", setup(build) {
@@ -48,42 +49,42 @@ function consumers(altered: boolean) {
       mealWeek: getMealWeekDates("2026-01-01")
     }));
   `;
-  const result = Bun.spawnSync([process.execPath, "--eval", script], {
+  const { stdout } = await execFile(process.execPath, ["--eval", script], {
     cwd: resolve(import.meta.dir, "../../.."),
     env: process.env,
+    timeout: 10000,
   });
-  expect(result.exitCode, result.stderr.toString()).toBe(0);
-  return JSON.parse(result.stdout.toString());
+  return JSON.parse(stdout);
 }
 
-test("mevcut sınırlar form, doğrulama ve hata mesajlarında birlikte uygulanır", () => {
-  const result = consumers(false);
-  expect(result.field).toEqual({ min: "1", max: "120", value: "10" });
-  expect(result.presets).toEqual(["5 dk", "10 dk", "15 dk", "30 dk"]);
-  expect(result.acceptedLead).toBe(120);
-  expect(result.rejectedLead).toBe("Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.");
-  expect(result.rejectedMinimum).toBe(result.rejectedLead);
-  expect(result.acceptedPlan).toBe(960);
-  expect(result.rejectedPlan).toBeNull();
-  expect(result.planError).toBe("Günlük süre 0–16 saat arasında olmalı.");
-  expect(result.acceptedRange).toBeNull();
-  expect(result.rangeError).toBe("Bir sorguda en fazla 93 günlük aralık seç.");
-  expect(result.mealDate).toBe("2026-10-20");
-  expect(result.mealWeek).toEqual(["2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"]);
-});
-
-test("yalnız kural sahibi değişince form, sınır kararları, mesajlar ve yemek tarihi güncellenir", () => {
-  const result = consumers(true);
-  expect(result.field).toEqual({ min: "6", max: "20", value: "12" });
-  expect(result.presets).toEqual(["10 dk", "15 dk"]);
-  expect(result.acceptedLead).toBe(20);
-  expect(result.rejectedLead).toBe("Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.");
-  expect(result.rejectedMinimum).toBe(result.rejectedLead);
-  expect(result.acceptedPlan).toBe(720);
-  expect(result.rejectedPlan).toBeNull();
-  expect(result.planError).toBe("Günlük süre 0–12 saat arasında olmalı.");
-  expect(result.acceptedRange).toBeNull();
-  expect(result.rangeError).toBe("Bir sorguda en fazla 31 günlük aralık seç.");
-  expect(result.mealDate).toBe("2026-10-19");
-  expect(result.mealWeek).toEqual(["2025-12-28", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03"]);
+test("mevcut ve değiştirilmiş kural sınırları form, doğrulama, hata mesajları ve yemek takviminde birlikte uygulanır", async () => {
+  const [baseline, altered] = await Promise.all([consumers(false), consumers(true)]);
+  expect(baseline).toEqual({
+    field: { min: "1", max: "120", value: "10" },
+    presets: ["5 dk", "10 dk", "15 dk", "30 dk"],
+    acceptedLead: 120,
+    rejectedLead: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.",
+    rejectedMinimum: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.",
+    acceptedPlan: 960,
+    rejectedPlan: null,
+    planError: "Günlük süre 0–16 saat arasında olmalı.",
+    acceptedRange: null,
+    rangeError: "Bir sorguda en fazla 93 günlük aralık seç.",
+    mealDate: "2026-10-20",
+    mealWeek: ["2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"],
+  });
+  expect(altered).toEqual({
+    field: { min: "6", max: "20", value: "12" },
+    presets: ["10 dk", "15 dk"],
+    acceptedLead: 20,
+    rejectedLead: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.",
+    rejectedMinimum: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.",
+    acceptedPlan: 720,
+    rejectedPlan: null,
+    planError: "Günlük süre 0–12 saat arasında olmalı.",
+    acceptedRange: null,
+    rangeError: "Bir sorguda en fazla 31 günlük aralık seç.",
+    mealDate: "2026-10-19",
+    mealWeek: ["2025-12-28", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03"],
+  });
 });

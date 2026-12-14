@@ -8,6 +8,13 @@ const CACHE_MS = 60 * 60 * 1000;
 const EMPTY_CACHE_MS = 5 * 60 * 1000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
+const serializedCampaigns = new WeakMap<CampaignListResponse, Uint8Array<ArrayBuffer>>();
+const textEncoder = new TextEncoder();
+
+export function getSerializedCampaigns(result: CampaignListResponse): Uint8Array<ArrayBuffer> | undefined {
+  return serializedCampaigns.get(result);
+}
+
 export class CampaignSourceError extends Error {}
 
 type CampaignFetch = (url: URL, init: RequestInit) => Promise<Response>;
@@ -52,8 +59,16 @@ export function createCampaignSource(
   fetchImpl: CampaignFetch = fetch,
   clock: () => number = Date.now,
 ) {
-  let cache: { date: string; checkedAt: number; ttlMs: number; result: CampaignListResponse } | null = null;
-  let inFlight: { date: string; promise: Promise<CampaignListResponse> } | null = null;
+  let cache: {
+    date: string;
+    checkedAt: number;
+    ttlMs: number;
+    result: CampaignListResponse;
+  } | null = null;
+  let inFlight: {
+    date: string;
+    promise: Promise<CampaignListResponse>;
+  } | null = null;
 
   return async function getCampaigns(): Promise<CampaignListResponse> {
     const now = clock();
@@ -90,6 +105,7 @@ export function createCampaignSource(
           fetchedAt: new Date(checkedAt).toISOString(),
           campaigns,
         };
+        serializedCampaigns.set(result, textEncoder.encode(JSON.stringify(result)));
         const ttlMs = campaigns.length === 0 ? EMPTY_CACHE_MS : CACHE_MS;
         if (!cache || (activeDay >= cache.date && checkedAt >= cache.checkedAt)) {
           cache = { date: activeDay, checkedAt, ttlMs, result };

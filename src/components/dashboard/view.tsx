@@ -9,9 +9,9 @@ import { prepareReport, type Report } from "@/domain/report";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import { discoverMomentsFromPassages, mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
 import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
-import { createDemoMealLoader } from "@/demo/meals";
-import { createDemoCampaignLoader } from "@/demo/campaigns";
-import { createDemoRhythmLoader } from "@/demo/rhythm";
+import type { createDemoMealLoader } from "@/demo/meals";
+import type { createDemoCampaignLoader } from "@/demo/campaigns";
+import type { createDemoRhythmLoader } from "@/demo/rhythm";
 import { clearOfficeRhythmCache } from "@/data/use-office-rhythm";
 import { Connection } from "../connection";
 import AppShell from "../shell/app-shell.js";
@@ -36,6 +36,9 @@ type Source =
       kind: "demo";
       report: Report;
       reports?: readonly Report[];
+      mealLoader?: ReturnType<typeof createDemoMealLoader>;
+      campaignLoader?: ReturnType<typeof createDemoCampaignLoader>;
+      rhythmLoader?: ReturnType<typeof createDemoRhythmLoader>;
       refresh: () => void;
       firstWeek: string;
       capturedDate: string;
@@ -97,19 +100,9 @@ export function DashboardView({
   }, [prepared, now]);
   const days = presentation?.days ?? [];
   const weekLockedDays = useMemo(() => lockedDays(days, week, today), [days, week, today]);
-  const demoMealLoader = useMemo(
-    () => (data.kind === "demo" ? createDemoMealLoader(navigationDate) : undefined),
-    [data.kind, navigationDate],
-  );
-  const demoCampaignLoader = useMemo(
-    () => (data.kind === "demo" ? createDemoCampaignLoader() : undefined),
-    [data.kind],
-  );
-  const demoReports = data.kind === "demo" ? data.reports : undefined;
-  const demoRhythmLoader = useMemo(
-    () => (demoReports?.length ? createDemoRhythmLoader(demoReports, navigationDate) : undefined),
-    [demoReports, navigationDate],
-  );
+  const demoMealLoader = data.kind === "demo" ? data.mealLoader : undefined;
+  const demoCampaignLoader = data.kind === "demo" ? data.campaignLoader : undefined;
+  const demoRhythmLoader = data.kind === "demo" ? data.rhythmLoader : undefined;
   const momentScope = promptScope;
   const accountKey = data.kind === "pdks" && source ? readAnalyticsUserId(source) : null;
   const momentsStorageKey = `${momentScope}:${accountKey ?? ""}:${promptReset}`;
@@ -250,7 +243,7 @@ export function DashboardView({
       if (week === currentWeek) void refresh();
     }
   }, [liveClock, today, currentWeek, week, refresh, onWeekChange]);
-  function selectWeek(next: string) {
+  const selectWeek = useCallback((next: string) => {
     if (
       next !== weekStart(next) ||
       next > weekStart(navigationDate) ||
@@ -258,36 +251,58 @@ export function DashboardView({
     )
       return;
     onWeekChange(next);
-  }
+  }, [navigationDate, firstWeek, onWeekChange]);
+
+  const pdksVerifySession = pdks?.verifySessionAfterExpiry;
+  const pdksDisconnect = pdks?.disconnect;
+  const onCampaignSessionExpired = pdksVerifySession ?? noopSessionExpired;
+  const shellNotifications = useMemo(
+    () => (data.kind === "demo" ? data.notifications : { ...notifications, mode: (notifications.available ? "desktop" : "web") as "desktop" | "web" }),
+    [data, notifications],
+  );
+  const campaigns = useMemo(
+    () => (connected === true ? {
+      onSessionExpired: onCampaignSessionExpired,
+      loader: demoCampaignLoader,
+      today: navigationDate,
+      accountKey: data.kind === "demo" ? String(promptReset) : accountKey,
+    } : null),
+    [connected, onCampaignSessionExpired, demoCampaignLoader, navigationDate, data.kind, promptReset, accountKey],
+  );
+  const openRoom = useCallback(() => setDialog({ kind: "room" }), []);
+  const openPlanForDate = useCallback((date: string) => setDialog({ kind: "plan", initialDate: date }), []);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const onRefreshReport = useCallback(() => void refresh(), [refresh]);
+  const onDisconnect = useMemo(
+    () => (pdksDisconnect ? () => void pdksDisconnect() : undefined),
+    [pdksDisconnect],
+  );
+  const onSection = useCallback((section: string) => {
+    if (section === "meals") {
+      setDialog({ kind: "meals" });
+      return;
+    }
+    if (section === "settings") {
+      setDialog({ kind: "plan" });
+      return;
+    }
+    selectWeek(currentWeek);
+  }, [selectWeek, currentWeek]);
+
   return (
     <>
       <AppShell
         connected={!!connected}
         busy={busy}
         appearance={appearance}
-        notifications={data.kind === "demo" ? data.notifications : { ...notifications, mode: notifications.available ? "desktop" : "web" }}
-        campaigns={connected === true ? {
-          onSessionExpired: pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired,
-          loader: demoCampaignLoader,
-          today: navigationDate,
-          accountKey: data.kind === "demo" ? String(promptReset) : accountKey,
-        } : null}
+        notifications={shellNotifications}
+        campaigns={campaigns}
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}
         showMeals={connected === true}
         onContentActiveChange={setContentActive}
-        onSection={(section: string) => {
-          if (section === "meals") {
-            setDialog({ kind: "meals" });
-            return;
-          }
-          if (section === "settings") {
-            setDialog({ kind: "plan" });
-            return;
-          }
-          selectWeek(currentWeek);
-        }}
-        onDisconnect={pdks ? () => void pdks.disconnect() : undefined}
+        onSection={onSection}
+        onDisconnect={onDisconnect}
       >
         {workPlans.error && ((dialog?.kind !== "plan" && dialog?.kind !== "missing-leave") || !workPlans.ready) && (
           <InlineNotice tone="warning">
@@ -329,7 +344,7 @@ export function DashboardView({
               busy={busy}
               firstWeek={firstWeek}
               onSelect={selectWeek}
-              onRefresh={() => void refresh()}
+              onRefresh={onRefreshReport}
             />
             <div className="report-area" aria-busy={busy}>
               {stale && (
@@ -353,8 +368,8 @@ export function DashboardView({
                   lockedDays={weekLockedDays}
                   userLockedDays={workPlans.userLockedDays}
                   planBusy={!workPlans.ready || workPlans.saving}
-                  onOpenRoom={() => setDialog({ kind: "room" })}
-                  onEditPlan={date => setDialog({ kind: "plan", initialDate: date })}
+                  onOpenRoom={openRoom}
+                  onEditPlan={openPlanForDate}
                   onMomentDiscovered={handleMomentsDiscovered}
                   onToggleLeave={workPlans.ready && source.from === week ? (async (date, leave) => {
                     const dayIndex = weekday(date);
@@ -524,8 +539,8 @@ export function DashboardView({
         {connected && dialog?.kind === "meals" && (
           <MealMenuModal
             today={navigationDate}
-            onClose={() => setDialog(null)}
-            onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : async () => {}}
+            onClose={closeDialog}
+            onSessionExpired={onCampaignSessionExpired}
             loader={demoMealLoader}
           />
         )}

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { ui } from "@/lib/ui-text.js";
 import type { DayReport } from "@/domain/attendance";
 import { chartMaximum } from "@/domain/rules/progress.js";
@@ -9,7 +10,9 @@ import {
 } from "@/domain/time";
 import { weekday } from "@/domain/rules/calendar";
 import { Tooltip } from "../tooltip";
-export function WeekChart({
+const hourNumberFormat = new Intl.NumberFormat("tr-TR");
+
+export const WeekChart = memo(function WeekChart({
   days,
   today,
   start,
@@ -50,7 +53,7 @@ export function WeekChart({
               <span>
                 {index === 4
                   ? "0"
-                  : `${(((maximum / 3600) * (4 - index)) / 4).toLocaleString("tr-TR")} ${ui.hourShort}`}
+                  : `${hourNumberFormat.format(((maximum / 3600) * (4 - index)) / 4)} ${ui.hourShort}`}
               </span>
             </div>
           ))}
@@ -118,4 +121,4 @@ export function WeekChart({
       </div>
     </section>
   );
-}
+});

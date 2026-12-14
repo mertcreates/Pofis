@@ -2,7 +2,7 @@ const { expect, test } = require("bun:test");
 const { EventEmitter } = require("node:events");
 const { miniPosition, createMiniWindow } = require("./mini-window.cjs");
 
-test("menü çubuğu paneli ekrandan taşmaz; Windows tepsisi üstüne açılır", () => {
+test("Pofi Mini konumu, tek pencere yaşamı, sabitleme, IPC ve ana uygulamaya geçiş tutarlıdır", async () => {
   expect(miniPosition({ x: 1460, y: 0, width: 24, height: 24 },
     { x: 0, y: 0, width: 1512, height: 982 }, 356, 468, "darwin"))
     .toEqual({ x: 1156, y: 32 });
@@ -12,9 +12,7 @@ test("menü çubuğu paneli ekrandan taşmaz; Windows tepsisi üstüne açılır
   expect(miniPosition({ x: -1500, y: -900, width: 24, height: 24 },
     { x: -1512, y: -982, width: 1512, height: 982 }, 356, 280, "darwin"))
     .toEqual({ x: -1512, y: -868 });
-});
 
-test("Pofi Mini tek pencerede açılır, gizlenir, sabitlenir ve ana uygulamaya geçer", async () => {
   const instances = [];
   const handlers = new Map();
   let mainOpened = 0;
@@ -166,138 +164,158 @@ function loadingFixture(load, options = {}) {
   return { mini, windows, screen };
 }
 
-test.each(["darwin", "win32", "linux"])("%s Mini gösterilirken macOS uygulama odağı önce alınır; gizli hazırlık odak almaz", async platform => {
-  const calls = [];
-  const f = loadingFixture(() => Promise.resolve(), { platform,
-    app: { isHidden: () => false, focus: options => calls.push(["activate", options]) },
-    showMain: () => calls.push(["main"]),
-  });
-  try {
-    await f.mini.prepare();
-    expect(calls).toEqual([]);
-    const window = f.windows[0];
-    const nativeShow = window.show.bind(window);
-    window.show = () => { calls.push(["show"]); nativeShow(); };
-    window.focus = () => calls.push(["focus"]);
-    const expected = platform === "darwin"
-      ? [["activate", { steal: true }], ["show"], ["focus"]]
-      : [["show"], ["focus"]];
-    await f.mini.toggle();
-    expect(calls).toEqual(expected);
-    calls.length = 0;
-    await f.mini.toggle();
-    expect(calls).toEqual([]);
-    await f.mini.toggle();
-    expect(calls).toEqual(expected);
-    calls.length = 0;
-    window.emit("blur");
-    expect(window.visible).toBe(false);
-  } finally { f.mini.stop(); }
+test("darwin/win32/linux Mini gösterilirken macOS uygulama odağı önce alınır; gizli hazırlık odak almaz", async () => {
+  for (const platform of ["darwin", "win32", "linux"]) {
+    const calls = [];
+    const f = loadingFixture(() => Promise.resolve(), { platform,
+      app: { isHidden: () => false, focus: options => calls.push(["activate", options]) },
+      showMain: () => calls.push(["main"]),
+    });
+    try {
+      await f.mini.prepare();
+      expect(calls).toEqual([]);
+      const window = f.windows[0];
+      const nativeShow = window.show.bind(window);
+      window.show = () => { calls.push(["show"]); nativeShow(); };
+      window.focus = () => calls.push(["focus"]);
+      const expected = platform === "darwin"
+        ? [["activate", { steal: true }], ["show"], ["focus"]]
+        : [["show"], ["focus"]];
+      await f.mini.toggle();
+      expect(calls).toEqual(expected);
+      calls.length = 0;
+      await f.mini.toggle();
+      expect(calls).toEqual([]);
+      await f.mini.toggle();
+      expect(calls).toEqual(expected);
+      calls.length = 0;
+      window.emit("blur");
+      expect(window.visible).toBe(false);
+    } finally { f.mini.stop(); }
+  }
 });
 
-test("kısayol ve ekran değişimi güncel tray konumunu kullanır; elle taşınan panel yerini korur", async () => {
-  let anchor = { x: 900, y: 0, width: 18, height: 20 };
-  const f = loadingFixture(() => Promise.resolve(), { getAnchorBounds: () => anchor });
-  try {
-    await f.mini.toggle();
-    expect(f.windows[0].position).toEqual({ x: 644, y: 28 });
-    anchor = { x: 500, y: 0, width: 18, height: 20 };
-    f.screen.emit("display-metrics-changed");
-    expect(f.windows[0].position).toEqual({ x: 331, y: 28 });
-    f.windows[0].emit("will-move", {}, f.windows[0].getBounds());
-    f.windows[0].bounds = { ...f.windows[0].bounds, x: 80, y: 90 };
-    f.windows[0].position = { x: 80, y: 90 };
-    f.windows[0].emit("move");
-    anchor = { x: 800, y: 0, width: 18, height: 20 };
-    f.screen.emit("display-removed");
-    expect(f.windows[0].position).toEqual({ x: 80, y: 90 });
-    f.mini.hide(); await f.mini.toggle();
-    expect(f.windows[0].position).toEqual({ x: 631, y: 28 });
-  } finally { f.mini.stop(); }
+test("kısayol/ekran değişimi konum ve taşınan paneli korur; değişmeyen bounds tekrar uygulanmaz", async () => {
+  {
+    let anchor = { x: 900, y: 0, width: 18, height: 20 };
+    const f = loadingFixture(() => Promise.resolve(), { getAnchorBounds: () => anchor });
+    try {
+      await f.mini.toggle();
+      expect(f.windows[0].position).toEqual({ x: 644, y: 28 });
+      anchor = { x: 500, y: 0, width: 18, height: 20 };
+      f.screen.emit("display-metrics-changed");
+      expect(f.windows[0].position).toEqual({ x: 331, y: 28 });
+      f.windows[0].emit("will-move", {}, f.windows[0].getBounds());
+      f.windows[0].bounds = { ...f.windows[0].bounds, x: 80, y: 90 };
+      f.windows[0].position = { x: 80, y: 90 };
+      f.windows[0].emit("move");
+      anchor = { x: 800, y: 0, width: 18, height: 20 };
+      f.screen.emit("display-removed");
+      expect(f.windows[0].position).toEqual({ x: 80, y: 90 });
+      f.mini.hide(); await f.mini.toggle();
+      expect(f.windows[0].position).toEqual({ x: 631, y: 28 });
+    } finally { f.mini.stop(); }
+  }
+
+  {
+    const f = loadingFixture(() => Promise.resolve());
+    try {
+      await f.mini.toggle();
+      expect(f.windows[0].boundsChanges).toBe(1);
+      f.mini.hide(); await f.mini.toggle();
+      f.screen.emit("display-metrics-changed");
+      expect(f.windows[0].boundsChanges).toBe(1);
+      f.screen.getDisplayNearestPoint = () => ({ workArea: { x: 0, y: 0, width: 300, height: 200 } });
+      f.screen.emit("display-metrics-changed");
+      expect(f.windows[0].boundsChanges).toBe(2);
+      expect(f.windows[0].getBounds()).toEqual({ x: 0, y: 16, width: 284, height: 184 });
+    } finally { f.mini.stop(); }
+  }
 });
 
-test("ilk açılış tek yükleme yapar; tekrar açılış aynı renderer'ı anında kullanır", async () => {
-  const f = loadingFixture(() => Promise.resolve());
-  try {
-    await f.mini.toggle();
-    expect(f.windows[0].loads).toBe(1);
-    expect(f.windows[0].visible).toBe(true);
-    await f.mini.toggle();
-    expect(f.windows[0].visible).toBe(false);
-    const opening = f.mini.toggle();
-    expect(f.windows[0].visible).toBe(true);
-    await opening;
-    expect(f.windows[0].loads).toBe(1);
-    expect(f.windows[0].visible).toBe(true);
-  } finally { f.mini.stop(); }
+test("tek yükleme, gizli ön yükleme ve hazırlık/ilk yükleme sırasındaki hızlı tıklamalar tutarlıdır", async () => {
+  {
+    const f = loadingFixture(() => Promise.resolve());
+    try {
+      await f.mini.toggle();
+      expect(f.windows[0].loads).toBe(1);
+      expect(f.windows[0].visible).toBe(true);
+      await f.mini.toggle();
+      expect(f.windows[0].visible).toBe(false);
+      const opening = f.mini.toggle();
+      expect(f.windows[0].visible).toBe(true);
+      await opening;
+      expect(f.windows[0].loads).toBe(1);
+      expect(f.windows[0].visible).toBe(true);
+    } finally { f.mini.stop(); }
+  }
+
+  {
+    const f = loadingFixture(() => Promise.resolve());
+    try {
+      await f.mini.prepare();
+      await f.mini.prepare();
+      expect(f.windows).toHaveLength(1);
+      expect(f.windows[0].loads).toBe(1);
+      expect(f.windows[0].visible).toBe(false);
+      const opening = f.mini.toggle();
+      expect(f.windows[0].visible).toBe(true);
+      await opening;
+      expect(f.windows[0].loads).toBe(1);
+    } finally { f.mini.stop(); }
+  }
+
+  for (const clicks of [0, 1, 2, 3]) {
+    let release;
+    const f = loadingFixture(() => new Promise(resolve => { release = resolve; }));
+    try {
+      const pending = [f.mini.prepare(), ...Array.from({ length: clicks }, () => f.mini.toggle())];
+      expect(f.windows[0].loads).toBe(1);
+      expect(f.windows[0].visible).toBe(false);
+      release(); await Promise.all(pending);
+      expect(f.windows[0].visible).toBe(clicks % 2 === 1);
+    } finally { f.mini.stop(); }
+  }
+
+  for (const clicks of [2, 3]) {
+    let release;
+    const f = loadingFixture(() => new Promise(resolve => { release = resolve; }));
+    try {
+      const pending = Array.from({ length: clicks }, () => f.mini.toggle());
+      expect(f.windows[0].loads).toBe(1);
+      release();
+      await Promise.all(pending);
+      expect(f.windows[0].visible).toBe(clicks === 3);
+    } finally { f.mini.stop(); }
+  }
 });
 
-test("değişmeyen konum/boyut tekrar uygulanmaz; ekran değişimi tek bounds çağrısı yapar", async () => {
-  const f = loadingFixture(() => Promise.resolve());
-  try {
-    await f.mini.toggle();
-    expect(f.windows[0].boundsChanges).toBe(1);
-    f.mini.hide(); await f.mini.toggle();
-    f.screen.emit("display-metrics-changed");
-    expect(f.windows[0].boundsChanges).toBe(1);
-    f.screen.getDisplayNearestPoint = () => ({ workArea: { x: 0, y: 0, width: 300, height: 200 } });
-    f.screen.emit("display-metrics-changed");
-    expect(f.windows[0].boundsChanges).toBe(2);
-    expect(f.windows[0].getBounds()).toEqual({ x: 0, y: 16, width: 284, height: 184 });
-  } finally { f.mini.stop(); }
-});
+test("ön yükleme hatası ve renderer çökmesi sonraki açılışta toparlanır; durdurma yeniden oluşturmaz", async () => {
+  {
+    const f = loadingFixture(attempt => attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve());
+    try {
+      await expect(f.mini.prepare()).rejects.toThrow("offline");
+      expect(f.windows[0].destroyed).toBe(true);
+      await f.mini.toggle();
+      expect(f.windows).toHaveLength(2);
+      expect(f.windows[1].visible).toBe(true);
+      f.mini.stop();
+      await f.mini.prepare(); await f.mini.toggle();
+      expect(f.windows).toHaveLength(2);
+    } finally { f.mini.stop(); }
+  }
 
-test("ön yükleme gizli kalır; ilk tık hazır pencereyi yeni yükleme olmadan gösterir", async () => {
-  const f = loadingFixture(() => Promise.resolve());
-  try {
-    await f.mini.prepare();
-    await f.mini.prepare();
-    expect(f.windows).toHaveLength(1);
-    expect(f.windows[0].loads).toBe(1);
-    expect(f.windows[0].visible).toBe(false);
-    const opening = f.mini.toggle();
-    expect(f.windows[0].visible).toBe(true);
-    await opening;
-    expect(f.windows[0].loads).toBe(1);
-  } finally { f.mini.stop(); }
-});
-
-test.each([0, 1, 2, 3])("ön yükleme sürerken %i tıklama son görünürlük isteğini korur", async clicks => {
-  let release;
-  const f = loadingFixture(() => new Promise(resolve => { release = resolve; }));
-  try {
-    const pending = [f.mini.prepare(), ...Array.from({ length: clicks }, () => f.mini.toggle())];
-    expect(f.windows[0].loads).toBe(1);
-    expect(f.windows[0].visible).toBe(false);
-    release(); await Promise.all(pending);
-    expect(f.windows[0].visible).toBe(clicks % 2 === 1);
-  } finally { f.mini.stop(); }
-});
-
-test("ön yükleme hatası sonraki kullanıcı açılışında toparlanır; durdurma yeniden pencere oluşturmaz", async () => {
-  const f = loadingFixture(attempt => attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve());
-  try {
-    await expect(f.mini.prepare()).rejects.toThrow("offline");
-    expect(f.windows[0].destroyed).toBe(true);
-    await f.mini.toggle();
-    expect(f.windows).toHaveLength(2);
-    expect(f.windows[1].visible).toBe(true);
-    f.mini.stop();
-    await f.mini.prepare(); await f.mini.toggle();
-    expect(f.windows).toHaveLength(2);
-  } finally { f.mini.stop(); }
-});
-
-test("renderer çökerse sonraki açılış yeni pencere yükler", async () => {
-  const f = loadingFixture(() => Promise.resolve());
-  try {
-    await f.mini.toggle();
-    f.windows[0].webContents.emit("render-process-gone");
-    expect(f.windows[0].destroyed).toBe(true);
-    await f.mini.toggle();
-    expect(f.windows).toHaveLength(2);
-    expect(f.windows[1].loads).toBe(1);
-  } finally { f.mini.stop(); }
+  {
+    const f = loadingFixture(() => Promise.resolve());
+    try {
+      await f.mini.toggle();
+      f.windows[0].webContents.emit("render-process-gone");
+      expect(f.windows[0].destroyed).toBe(true);
+      await f.mini.toggle();
+      expect(f.windows).toHaveLength(2);
+      expect(f.windows[1].loads).toBe(1);
+    } finally { f.mini.stop(); }
+  }
 });
 
 test("ilk yüklemede çöken pencerenin geç yanıtı yeni açılışı bozamaz", async () => {
@@ -324,30 +342,18 @@ test("ilk yüklemede çöken pencerenin geç yanıtı yeni açılışı bozamaz"
   }
 });
 
-test.each([2, 3])("ilk yükleme sürerken %i tıklama son görünürlük isteğini korur", async clicks => {
-  let release;
-  const f = loadingFixture(() => new Promise(resolve => { release = resolve; }));
-  try {
-    const pending = Array.from({ length: clicks }, () => f.mini.toggle());
-    expect(f.windows[0].loads).toBe(1);
-    release();
-    await Promise.all(pending);
-    expect(f.windows[0].visible).toBe(clicks === 3);
-  } finally { f.mini.stop(); }
-});
+test("başarısız ilk yüklemeden toparlanır ve yükleme sırasında gizleme/durdurma pencereyi yeniden açmaz", async () => {
+  {
+    const f = loadingFixture(attempt => attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve());
+    try {
+      await expect(f.mini.toggle()).rejects.toThrow("offline");
+      expect(f.windows[0].destroyed).toBe(true);
+      await f.mini.toggle();
+      expect(f.windows).toHaveLength(2);
+      expect(f.windows[1].visible).toBe(true);
+    } finally { f.mini.stop(); }
+  }
 
-test("başarısız ilk yüklemeden sonra yeni pencereyle toparlanır", async () => {
-  const f = loadingFixture(attempt => attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve());
-  try {
-    await expect(f.mini.toggle()).rejects.toThrow("offline");
-    expect(f.windows[0].destroyed).toBe(true);
-    await f.mini.toggle();
-    expect(f.windows).toHaveLength(2);
-    expect(f.windows[1].visible).toBe(true);
-  } finally { f.mini.stop(); }
-});
-
-test("yükleme sırasında gizleme ve durdurma pencereyi yeniden açmaz", async () => {
   for (const action of ["hide", "stop"]) {
     let release;
     const f = loadingFixture(() => new Promise(resolve => { release = resolve; }));

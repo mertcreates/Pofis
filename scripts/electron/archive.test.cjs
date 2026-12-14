@@ -1,10 +1,8 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile: execute } = require("./exec-file.cjs");
 const { mkdtemp, mkdir, writeFile, readFile, rm, readdir } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
-const execute = promisify(execFile);
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 const windowsTest = process.platform === "win32" ? test : test.skip;
 
@@ -16,11 +14,16 @@ windowsTest(".NET ZIP native ve dotnet okuyucularıyla partial uzantısını, Un
   const extractedNative = join(directory, "extracted-native");
   const payload = "Türkçe içerik: ğüşiöç\n";
   try {
-    await mkdir(join(source, "empty directory"), { recursive: true });
-    await mkdir(join(source, "alt klasör"));
-    await writeFile(join(source, "alt klasör", "içerik.txt"), payload);
-    await writeFile(join(source, "boşluk ve Türkçe.txt"), payload);
-    await writeFile(join(source, ".hidden"), "hidden");
+    await Promise.all([
+      mkdir(join(source, "empty directory"), { recursive: true }),
+      mkdir(join(source, "alt klasör"), { recursive: true }),
+      mkdir(extractedNative),
+    ]);
+    await Promise.all([
+      writeFile(join(source, "alt klasör", "içerik.txt"), payload),
+      writeFile(join(source, "boşluk ve Türkçe.txt"), payload),
+      writeFile(join(source, ".hidden"), "hidden"),
+    ]);
     const powershell = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
     await execute(powershell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", `
       $ErrorActionPreference='Stop';
@@ -33,7 +36,6 @@ windowsTest(".NET ZIP native ve dotnet okuyucularıyla partial uzantısını, Un
       [IO.Compression.ZipFile]::ExtractToDirectory(${quote(archive)}, ${quote(extractedDotnet)});
     `], { windowsHide: true, timeout: 15000 });
     // An independent reader prevents shared encoding behavior from hiding broken names.
-    await mkdir(extractedNative);
     await execute(join(process.env.SystemRoot, "System32/tar.exe"), ["-xf", archive, "-C", extractedNative],
       { windowsHide: true, timeout: 15000 });
     for (const extracted of [extractedDotnet, extractedNative]) {

@@ -8,6 +8,7 @@ import {
   rename,
   rm,
   opendir,
+  stat,
 } from "node:fs/promises";
 import { join, format } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -90,11 +91,13 @@ export function createSessionStorage(directory) {
           directory,
           `${id}.${randomBytes(8).toString("hex")}.tmp`,
         );
+        let renamed = false;
         try {
           await writeFile(temporary, text, { mode: 0o600, flag: "wx" });
           await rename(temporary, sessionFile(id));
+          renamed = true;
         } finally {
-          await rm(temporary, { force: true });
+          if (!renamed) await rm(temporary, { force: true });
         }
       });
     },
@@ -107,32 +110,55 @@ export function createSessionStorage(directory) {
         if (error.code === "ENOENT") return;
         throw error;
       }
+      const candidates = [];
       for await (const file of entries) {
         const id = file.name.replace(/\.json$/, "");
         if (!file.isFile() || file.name !== `${id}.json` || !validSessionId(id))
           continue;
         if (activeIds?.has(id)) continue;
-        try {
-          await serialize(id, async () => {
-            const result = await readRawRecord(id);
-            if (result.status === "corrupt") {
-              console.error(
-                ui.serverDiagnostics.invalidPdksSessionRecordReauthenticationRequired,
-              );
-              await rm(sessionFile(id), { force: true });
-              return;
-            }
-            if (result.status === "ok" && result.record.expiresAt <= now) {
-              await rm(sessionFile(id), { force: true });
-            }
-          });
-        } catch (error) {
-          console.warn(
-            ui.serverDiagnostics.pdksSessionDiskCleanupFailed,
-            error?.code || error?.name || "UnknownError",
-          );
-        }
+        candidates.push(id);
       }
+      if (!candidates.length) return;
+      const expireCutoffMs = now - (SESSION_POLICY.ttlSeconds + 60) * 1000;
+      const concurrency = Math.min(16, candidates.length);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < candidates.length) {
+          const id = candidates[cursor++];
+          try {
+            await serialize(id, async () => {
+              const path = sessionFile(id);
+              try {
+                const info = await stat(path);
+                if (info.mtimeMs <= expireCutoffMs) {
+                  await rm(path, { force: true });
+                  return;
+                }
+              } catch (error) {
+                if (error.code === "ENOENT") return;
+                throw error;
+              }
+              const result = await readRawRecord(id);
+              if (result.status === "corrupt") {
+                console.error(
+                  ui.serverDiagnostics.invalidPdksSessionRecordReauthenticationRequired,
+                );
+                await rm(path, { force: true });
+                return;
+              }
+              if (result.status === "ok" && result.record.expiresAt <= now) {
+                await rm(path, { force: true });
+              }
+            });
+          } catch (error) {
+            console.warn(
+              ui.serverDiagnostics.pdksSessionDiskCleanupFailed,
+              error?.code || error?.name || "UnknownError",
+            );
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: concurrency }, worker));
     },
     async remove(id) {
       if (directory && validSessionId(id))

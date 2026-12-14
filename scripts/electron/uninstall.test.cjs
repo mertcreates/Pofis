@@ -1,10 +1,8 @@
 const { test, expect } = require("bun:test");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile: execute } = require("./exec-file.cjs");
 const { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 const { tmpdir } = require("node:os");
-const execute = promisify(execFile);
 const windowsTest = process.platform === "win32" ? test : test.skip;
 const quote = text => "'" + text.replaceAll("'", "''") + "'";
 const helper = resolve(__dirname, "../../electron/uninstall.ps1");
@@ -28,24 +26,26 @@ windowsTest("sürüm temizliği etkin sürümü korur; junction, bilinmeyen klas
   const version = "d".repeat(32);
   const marker = join(uninstallRoot, "versions", version, "keep.txt");
   try {
-    for (const name of [keep, old]) {
-      await mkdir(join(cleanupRoot, "versions", name), { recursive: true });
-      await writeFile(join(cleanupRoot, "versions", name, "runtime.txt"), name);
-    }
-    await writeFile(profile, "session");
-
-    await mkdir(join(boundaryRoot, "versions"), { recursive: true });
-    await mkdir(outside);
-    await writeFile(join(outside, "keep.txt"), "keep");
-    await symlink(outside, candidate, "junction");
-
-    await mkdir(join(uninstallRoot, "versions", version), { recursive: true });
-    await writeFile(marker, "keep");
-    await writeFile(join(uninstallRoot, "installed.json"), JSON.stringify({
-      schemaVersion: 1,
-      installRoot: uninstallRoot, shortcutPath: shortcut,
-      registryPath: "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Pofis-" + version,
-    }));
+    await Promise.all([
+      mkdir(join(cleanupRoot, "versions", keep), { recursive: true }),
+      mkdir(join(cleanupRoot, "versions", old), { recursive: true }),
+      mkdir(join(boundaryRoot, "versions"), { recursive: true }),
+      mkdir(outside),
+      mkdir(join(uninstallRoot, "versions", version), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(join(cleanupRoot, "versions", keep, "runtime.txt"), keep),
+      writeFile(join(cleanupRoot, "versions", old, "runtime.txt"), old),
+      writeFile(profile, "session"),
+      writeFile(join(outside, "keep.txt"), "keep"),
+      symlink(outside, candidate, "junction"),
+      writeFile(marker, "keep"),
+      writeFile(join(uninstallRoot, "installed.json"), JSON.stringify({
+        schemaVersion: 1,
+        installRoot: uninstallRoot, shortcutPath: shortcut,
+        registryPath: "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Pofis-" + version,
+      })),
+    ]);
 
     // Load helper AST once and run each scenario in its own child scope to share one PowerShell startup.
     const { stdout } = await run(`

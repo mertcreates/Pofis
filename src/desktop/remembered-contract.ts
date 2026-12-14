@@ -3,7 +3,7 @@ export type RememberedResult<T> = { ok: true; value: T } | {
 };
 
 export type DesktopRememberedSessionBridge = {
-  connect(input: { username: FormDataEntryValue | null; password: FormDataEntryValue | null; remember: boolean }): Promise<RememberedResult<{ remembered: boolean; cleanupFailed?: boolean }>>;
+  connect(input: { username: FormDataEntryValue | null; password: FormDataEntryValue | null; remember: boolean }): Promise<RememberedResult<{ remembered: boolean; cleanupFailed?: boolean; workPlanSession?: string }>>;
   disconnect(): Promise<RememberedResult<void>>;
   recover(force: boolean): Promise<RememberedResult<boolean>>;
   onRecovered(callback: () => void): () => void;

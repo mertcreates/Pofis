@@ -72,23 +72,42 @@ export function weekHolidayCoverageIssue(week: string): number | null {
   return null;
 }
 
+const MAX_WEEK_HOLIDAY_CACHE = 256;
+const EMPTY_WEEK_HOLIDAYS: Readonly<Partial<Record<number, PublicHoliday>>> = Object.freeze({});
+const weekHolidaysCache = new Map<string, Readonly<Partial<Record<number, PublicHoliday>>>>();
+const weekHolidayLeaveCache = new Map<string, { readonly full: readonly number[]; readonly half: readonly number[] }>();
+
+function setBoundedHolidayCache<T>(cache: Map<string, T>, key: string, value: T) {
+  if (cache.size >= MAX_WEEK_HOLIDAY_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
+
 export function publicHolidayForDate(date: string): PublicHoliday | null {
   if (!isDateKey(date)) return null;
   return HOLIDAY_BY_DATE.get(date) ?? null;
 }
 
 export function weekPublicHolidays(week: string): Readonly<Partial<Record<number, PublicHoliday>>> {
-  if (!isDateKey(week) || weekday(week) !== 0) return {};
+  if (!isDateKey(week) || weekday(week) !== 0) return EMPTY_WEEK_HOLIDAYS;
+  const cached = weekHolidaysCache.get(week);
+  if (cached) return cached;
   const holidays: Partial<Record<number, PublicHoliday>> = {};
   const dates = weekDates(week);
   for (let day = 0; day < 5; day++) {
     const holiday = HOLIDAY_BY_DATE.get(dates[day]);
     if (holiday) holidays[day] = holiday;
   }
-  return holidays;
+  const frozen = Object.freeze(holidays);
+  setBoundedHolidayCache(weekHolidaysCache, week, frozen);
+  return frozen;
 }
 
 export function weekHolidayLeaveDays(week: string): { full: number[]; half: number[] } {
+  const cached = weekHolidayLeaveCache.get(week);
+  if (cached) return { full: [...cached.full], half: [...cached.half] };
   const holidays = weekPublicHolidays(week);
   const full: number[] = [];
   const half: number[] = [];
@@ -98,5 +117,9 @@ export function weekHolidayLeaveDays(week: string): { full: number[]; half: numb
     if (holiday.kind === "full") full.push(day);
     else half.push(day);
   }
+  setBoundedHolidayCache(weekHolidayLeaveCache, week, {
+    full: Object.freeze([...full]),
+    half: Object.freeze([...half]),
+  });
   return { full, half };
 }

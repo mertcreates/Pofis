@@ -2,12 +2,15 @@
   {
     "version": "1.4.1",
     "publishedOn": "2026-12-14",
-    "summary": "Çalışma hızı iyileştirmeleri, daha dayanıklı kurulum indirmeleri ve Next.js güncellemesi.",
+    "summary": "Kapsamlı çalışma hızı iyileştirmeleri, daha hafif masaüstü açılışı, daha dayanıklı kurulum indirmeleri ve Next.js güncellemesi.",
     "fixes": [
       "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve yarım kalan indirmeyi sürdürme desteğiyle düzeltildi."
     ],
     "maintenance": [
-      "Takvim hesaplamaları, Ofis ritmi, Yakalanan anlar, Bize Özel kampanya ayrıştırması, yemek görseli eşleştirmesi, çok sayfalı PDKS yüklemesi ve canlı saat güncellemeleri hızlandırıldı.",
+      "Masaüstü uygulama açılışında sunucu başlatma ve yerel ağ istekleri doğrudan loopback yönlendirmesiyle hızlandırıldı; Pofi Mini ilk açılışta hazırlanır hâle getirildi.",
+      "Ana ekran ve Pofi Mini canlı saat güncellemeleri yalnızca etkin açık giriş varken saniyelik, aksi hâlde dakikalık çalışacak biçimde sadeleştirildi.",
+      "Telegram komut yoklamasında uzun yoklama ve hata durumunda üstel bekleme eklendi; geçmiş haftaya geçerken ve oturum değişmeden plan kaydederken gereksiz yenilemeler kaldırıldı.",
+      "Takvim hesaplamaları, Bize Özel filtreleme ve arama deneyimi, mesai planı düzenleyicisi, Pofi not kataloğu, yemek yorumu eşleştirmesi, oturum temizliği ve çok sayfalı PDKS yüklemeleri hızlandırıldı; ana sayfa başlangıç yükünden demo modülleri ayrıldı.",
       "Next.js 16.5.1 sürümüne yükseltildi."
     ]
   },

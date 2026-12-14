@@ -2,10 +2,8 @@ const { test, expect } = require("bun:test");
 const { mkdtemp, copyFile, rm } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 const { tmpdir } = require("node:os");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { execFile: execute } = require("./exec-file.cjs");
 const { prepareIcons } = require("./icons.cjs");
-const execute = promisify(execFile);
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 
 (process.platform === "win32" ? test : test.skip)("Windows paketi Pofis adı ve ikonunu taşır; Electron motor sürümü korunur", async () => {
@@ -13,10 +11,12 @@ const quote = value => "'" + value.replaceAll("'", "''") + "'";
   try {
     const executable = join(directory, "Pofis.exe");
     const original = resolve("node_modules/electron/dist/electron.exe");
-    await copyFile(original, executable);
-    const icons = await prepareIcons(resolve("public/pofi/pofi-mark-256.png"), directory);
+    const [, icons] = await Promise.all([
+      copyFile(original, executable),
+      prepareIcons(resolve("public/pofi/pofi-mark-256.png"), directory),
+    ]);
     const { stdout } = await execute(join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
-      ["-NoProfile", "-Command", `$ErrorActionPreference='Stop';
+      ["-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop';
 $before=(Get-Item -LiteralPath ${quote(original)}).VersionInfo;
 & ([scriptblock]::Create([IO.File]::ReadAllText(${quote(resolve("scripts/electron/set-windows-icon.ps1"))}))) -Executable ${quote(executable)} -Icon ${quote(icons.windows)};
 $after=[Diagnostics.FileVersionInfo]::GetVersionInfo(${quote(executable)});

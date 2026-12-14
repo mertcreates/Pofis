@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { ui } from "@/lib/ui-text.js";
 import {
@@ -21,10 +21,11 @@ import { PlanTimePlanner } from "./plan-time-planner";
 import { InlineNotice } from "./inline-notice";
 import "./plan-editor.css";
 
+const hoursFormat = new Intl.NumberFormat("tr-TR");
 const copy = ui.planner;
 const hours = (minutes: number) => minutes === 0 ? `0 ${ui.units.hour}` : durationText(Math.round(minutes * 60), false);
 const planHours = (minutes: number) => minutes % 30 === 0
-  ? `${(minutes / 60).toLocaleString("tr-TR")} ${ui.units.hour}` : durationText(Math.round(minutes * 60), false);
+  ? `${hoursFormat.format(minutes / 60)} ${ui.units.hour}` : durationText(Math.round(minutes * 60), false);
 
 function DurationInput({ value, label, disabled, onCommit }: { value: number; label: string; disabled: boolean; onCommit: (minutes: number) => void }) {
   const [draft, setDraft] = useState(hours(value));
@@ -91,8 +92,11 @@ export function PlanEditor({
   const id = useId();
   const plannerKey = `${week}-${selectedDay}`;
   const plannerOpen = plannerDay === plannerKey;
-  const weekDays = days.filter(day => weekStart(day.date) === week);
-  const resolved = resolveWeekPlan(weekDays, plan, today, weekDays.length !== 7, targetSeconds, zeroOpenDays, WORK_PLAN_POLICY.autoReduceSurplus, userLockedDays);
+  const weekDays = useMemo(() => days.filter(day => weekStart(day.date) === week), [days, week]);
+  const resolved = useMemo(
+    () => resolveWeekPlan(weekDays, plan, today, weekDays.length !== 7, targetSeconds, zeroOpenDays, WORK_PLAN_POLICY.autoReduceSurplus, userLockedDays),
+    [weekDays, plan, today, targetSeconds, zeroOpenDays, userLockedDays],
+  );
   const firstEntry = weekDays.find(day => day.date === today && weekday(day.date) === selectedDay)?.firstEntry;
   const recordedEntry = firstEntry == null ? null : parsePlanClock(formatClock(firstEntry, false));
   const preservedSurplus = !WORK_PLAN_POLICY.autoReduceSurplus && resolved.unallocatedSeconds < 0;
@@ -113,14 +117,20 @@ export function PlanEditor({
   const different = scope === "week" && differenceSeconds !== 0;
   const needsCompletion = scope === "week" && (targetDifferent || different);
   const selectedDifferent = scope === "week" && plan[selectedDay] !== defaultPlan[selectedDay];
-  const equalPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "equal", leaveDays, halfLeaveDays) : null;
-  const lastPlan = needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "last", leaveDays, halfLeaveDays) : null;
+  const equalPlan = useMemo(
+    () => (needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "equal", leaveDays, halfLeaveDays) : null),
+    [needsCompletion, plan, defaultPlan, resolved, leaveDays, halfLeaveDays],
+  );
+  const lastPlan = useMemo(
+    () => (needsCompletion ? completeWeekPlan(plan, defaultPlan, resolved, "last", leaveDays, halfLeaveDays) : null),
+    [needsCompletion, plan, defaultPlan, resolved, leaveDays, halfLeaveDays],
+  );
   const canApplyToOtherDays = activePlan.some((minutes, day) => day !== selectedDay &&
     (scope === "week" ? resolved.eligible[day] : minutes > 0) &&
     (scope === "week" ? resolved.displaySeconds[day] / 60 : minutes) !== value);
-  const holidays = weekPublicHolidays(week);
-  const baselineLeaves = weekBaselineLeaves(defaultPlan, week);
-  const baselinePlan = weekBaselinePlan(defaultPlan, week);
+  const holidays = useMemo(() => weekPublicHolidays(week), [week]);
+  const baselineLeaves = useMemo(() => weekBaselineLeaves(defaultPlan, week), [defaultPlan, week]);
+  const baselinePlan = useMemo(() => weekBaselinePlan(defaultPlan, week), [defaultPlan, week]);
   const resetLeaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
     resolved.locked[day] ? leaveDays.includes(day) : baselineLeaves.full.includes(day),
   ).flatMap((active, day) => active ? [day] : []);
@@ -137,7 +147,7 @@ export function PlanEditor({
   const selectedHoliday = scope === "week" ? holidays[selectedDay] : undefined;
   const uncoveredHolidayYear = scope === "week" ? weekHolidayCoverageIssue(week) : null;
   const weekPrefix = week === weekStart(today) ? ui.currentWeek : copy.selectedWeek;
-  const weekRange = weekLabel(week, true, today);
+  const weekRange = useMemo(() => weekLabel(week, true, today), [week, today]);
 
   function saveManual(updates: readonly { day: number; minutes: number }[]) {
     if (scope === "default") {

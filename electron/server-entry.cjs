@@ -5,6 +5,7 @@ const { join } = require("node:path");
 process.parentPort.on("message", event => {
   if (event.data === "shutdown") process.exit(0);
 });
+process.parentPort.once("close", () => process.exit(0));
 const parentPid = Number(process.env.POFIS_PARENT_PID);
 if (!Number.isSafeInteger(parentPid) || parentPid <= 0) throw new Error(ui.desktop.missingParent);
 // Also cover a main-process crash, where before-quit cannot send shutdown.
@@ -14,7 +15,7 @@ setInterval(() => {
     if (error.code === "ESRCH") process.exit(0);
     throw error;
   }
-}, 1000).unref();
+}, 5000).unref();
 process.env.PORT = process.argv[2];
 process.env.HOSTNAME = "127.0.0.1";
 require(join(process.cwd(), "server.js"));

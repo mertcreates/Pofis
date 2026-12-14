@@ -7,11 +7,13 @@ const { execFile } = require("../../scripts/electron/exec-file.cjs") as typeof i
 test("gerçek Electron'da hatırla, geçici giriş hatası, arka plan yenileme, yeniden açılış, parola hatası ve çıkış", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-remember-electron-"));
   try {
-    const build = await Bun.build({ entrypoints: [resolve(import.meta.dir, "fixtures/remembered-electron.tsx")],
-      target: "browser", outdir: directory, naming: "fixture.[ext]", define: { "process.env.NODE_ENV": '"production"' } });
+    const [build] = await Promise.all([
+      Bun.build({ entrypoints: [resolve(import.meta.dir, "fixtures/remembered-electron.tsx")],
+        target: "browser", outdir: directory, naming: "fixture.[ext]", define: { "process.env.NODE_ENV": '"production"' } }),
+      require("../../scripts/electron/build-notifications.cjs").buildNotifications(directory),
+      ...["globals.css", "pofis.css", "modal.css"].map(file => copyFile(resolve(import.meta.dir, "../app", file), join(directory, file))),
+    ]);
     expect(build.success, build.logs.toString()).toBe(true);
-    await require("../../scripts/electron/build-notifications.cjs").buildNotifications(directory);
-    await Promise.all(["globals.css", "pofis.css", "modal.css"].map(file => copyFile(resolve(import.meta.dir, "../app", file), join(directory, file))));
     const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
     const args = [resolve(import.meta.dir, "fixtures/remembered-electron.cjs"), `--fixture=${directory}`,
       `--profile=${join(directory, "profile")}`];

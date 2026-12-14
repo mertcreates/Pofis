@@ -10,8 +10,9 @@ import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import type { demoData } from "./report";
 import { demoDays, previewDemoDay } from "./navigation";
-import { resetDemoCampaignState, seedDemoSeenCampaigns } from "./campaigns";
-import { findDemoMealMenu } from "./meals";
+import { createDemoCampaignLoader, resetDemoCampaignState, seedDemoSeenCampaigns } from "./campaigns";
+import { createDemoMealLoader, findDemoMealMenu } from "./meals";
+import { createDemoRhythmLoader } from "./rhythm";
 import { useDemoClock } from "./use-demo-clock";
 import { useDemoNotifications } from "./use-notifications";
 import { DemoDayPicker } from "./day-picker";
@@ -180,6 +181,14 @@ export function DemoDashboard({
     />}
   </>);
 
+  const capturedDate = dateKey(capturedAt);
+  const demoMealLoader = useMemo(() => createDemoMealLoader(capturedDate), [capturedDate]);
+  const demoCampaignLoader = useMemo(() => createDemoCampaignLoader(), []);
+  const demoRhythmLoader = useMemo(
+    () => (reports.length ? createDemoRhythmLoader(reports, capturedDate) : undefined),
+    [reports, capturedDate],
+  );
+
   return (
     <DashboardView
       now={now}
@@ -189,9 +198,12 @@ export function DemoDashboard({
         kind: "demo",
         report: report.report,
         reports,
+        mealLoader: demoMealLoader,
+        campaignLoader: demoCampaignLoader,
+        rhythmLoader: demoRhythmLoader,
         refresh,
         firstWeek,
-        capturedDate: dateKey(capturedAt),
+        capturedDate,
         notifications,
       }}
       workPlans={workPlans}

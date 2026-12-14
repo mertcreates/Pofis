@@ -2,11 +2,19 @@ const { readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } = require("
 const { dirname } = require("node:path");
 
 const TASKBAR_PROGRESS_MODES = ["off", "daily", "weekly"];
+const ISTANBUL_FIXED_OFFSET_MS = 3 * 3600_000;
+const ISTANBUL_FIXED_FROM_MS = Date.UTC(2016, 9, 30, 0, 0, 0);
 const istanbulDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
 function dateKey(now) {
+  if (Number.isFinite(now) && now >= ISTANBUL_FIXED_FROM_MS) {
+    const d = new Date(now + ISTANBUL_FIXED_OFFSET_MS);
+    const m = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    return `${d.getUTCFullYear()}-${m < 10 ? "0" + m : m}-${day < 10 ? "0" + day : day}`;
+  }
   const parts = istanbulDate.formatToParts(now);
   const part = type => parts.find(item => item.type === type).value;
   return `${part("year")}-${part("month")}-${part("day")}`;
