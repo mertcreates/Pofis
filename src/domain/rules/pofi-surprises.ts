@@ -23,7 +23,7 @@ export const POFI_SURPRISES = Object.freeze({
 });
 
 function clockMinute(at: number): ClockMinute | null {
-  if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) return null;
+  if (!Number.isFinite(at) || Math.abs(at) > 8_640_000_000_000_000) return null;
   const seconds = clockSeconds(at);
   if (seconds === null) return null;
   return {

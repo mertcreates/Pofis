@@ -51,6 +51,8 @@ Kaynak footer'daki sürüm notu `versionRevealTaps: 5` dokunuşla `versionWindow
 - [pofi-call.js](../../src/components/pofi-call.js)
 - [pofi-panel.tsx](../../src/components/dashboard/pofi-panel.tsx)
 - [records.tsx](../../src/components/attendance/records.tsx)
+- [office-rhythm.ts](../../src/domain/rules/office-rhythm.ts)
+- [pofi-moments.ts](../../src/domain/rules/pofi-moments.ts)
 - [app-footer.js](../../src/components/shell/app-footer.js)
 
 ## Testler

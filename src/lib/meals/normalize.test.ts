@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { identifyFood } from "./commentary/foods";
 import {
+  isGenericMealKey,
   normalizeMealLookupKey,
   planWikipediaLookup,
   toMealSlug,
@@ -108,4 +109,18 @@ test("identifyFood yeni kısaltma ve yazım normalizasyonuyla tutarlı çalış�
   expect(identifyFood("Pst.Kuru Fasulye").has("beans")).toBe(true);
   expect(identifyFood("Zeytin Yağlı Yaprak Sarma").has("sarma")).toBe(true);
   expect(identifyFood("Szm. Mercimek Çorba").has("mercimekSoup")).toBe(true);
+});
+
+test("isGenericMealKey genel kalemleri ayırır ve normalizeMealLookupKey tekrarlı çağrılarda tutarlı kalır", () => {
+  expect(isGenericMealKey("")).toBe(true);
+  expect(isGenericMealKey("içecek")).toBe(true);
+  expect(isGenericMealKey("meyve")).toBe(true);
+  expect(isGenericMealKey("tatlı")).toBe(true);
+  expect(isGenericMealKey("karışık yeşillik")).toBe(true);
+  expect(isGenericMealKey("lahmacun")).toBe(false);
+
+  for (let i = 0; i < 3; i++) {
+    expect(normalizeMealLookupKey("VJT. ZYT.Ispanak")).toBe("zeytinyağlı ıspanak");
+    expect(normalizeMealLookupKey("Ezogelin Çorba")).toBe("ezogelin çorba");
+  }
 });

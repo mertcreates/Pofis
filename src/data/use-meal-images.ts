@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findLocalMealImage, type ResolvedMealImage } from "@/lib/meals/images";
-import { normalizeMealLookupKey, planWikipediaLookup } from "@/lib/meals/normalize";
+import { isGenericMealKey, normalizeMealLookupKey } from "@/lib/meals/normalize";
 import type { MealPresentation } from "@/lib/meals/presentation";
 
 const MAX_CLIENT_IMAGE_CACHE = 250;
@@ -102,7 +102,7 @@ export async function resolveWebMealImage(
   if (local) return local;
 
   const key = normalizeMealLookupKey(dishName);
-  if (!key || planWikipediaLookup(dishName).skipReason) {
+  if (isGenericMealKey(key)) {
     return null;
   }
 
@@ -153,23 +153,31 @@ export function useMealImages(
   const [webImages, setWebImages] = useState<Record<string, ResolvedMealImage>>({});
   const [brokenSrcs, setBrokenSrcs] = useState<Record<string, true>>({});
 
-  const unresolvedCandidates = new Map<string, string>();
-  for (const name of dishNames) {
-    if (findLocalMealImage(name)) continue;
-    const key = normalizeMealLookupKey(name);
-    if (!key || planWikipediaLookup(name).skipReason) continue;
-    if (!unresolvedCandidates.has(key)) unresolvedCandidates.set(key, name);
-  }
-  const unresolvedSignature = Array.from(unresolvedCandidates.keys()).join("\n");
+  const { unresolvedCandidates, unresolvedSignature } = useMemo(() => {
+    const candidates = new Map<string, string>();
+    for (const name of dishNames) {
+      if (findLocalMealImage(name)) continue;
+      const key = normalizeMealLookupKey(name);
+      if (isGenericMealKey(key)) continue;
+      if (!candidates.has(key)) candidates.set(key, name);
+    }
+    return {
+      unresolvedCandidates: candidates,
+      unresolvedSignature: Array.from(candidates.keys()).join("\n"),
+    };
+  }, [dishNames]);
+  const unresolvedCandidatesRef = useRef(unresolvedCandidates);
+  unresolvedCandidatesRef.current = unresolvedCandidates;
 
   useEffect(() => {
     if (!allowWebFallback || !unresolvedSignature) return;
     const controller = new AbortController();
     let cancelled = false;
+    const candidates = unresolvedCandidatesRef.current;
 
     const entries = unresolvedSignature.split("\n").map((key) => ({
       key,
-      name: unresolvedCandidates.get(key) ?? key,
+      name: candidates.get(key) ?? key,
     }));
 
     for (const entry of entries) {
@@ -186,23 +194,22 @@ export function useMealImages(
       cancelled = true;
       controller.abort();
     };
-    // `unresolvedSignature` captures every unique normalized fallback candidate cleanly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowWebFallback, unresolvedSignature]);
 
-  function getImage(dishName: string): ResolvedMealImage | null {
+  const getImage = useCallback((dishName: string): ResolvedMealImage | null => {
     const local = findLocalMealImage(dishName);
-    const candidate = local ?? (() => {
+    let candidate = local;
+    if (!candidate) {
       const key = normalizeMealLookupKey(dishName);
-      return key ? webImages[key] ?? null : null;
-    })();
+      candidate = key ? webImages[key] ?? null : null;
+    }
     if (!candidate || brokenSrcs[candidate.src]) return null;
     return candidate;
-  }
+  }, [webImages, brokenSrcs]);
 
-  function markBroken(src: string) {
+  const markBroken = useCallback((src: string) => {
     setBrokenSrcs((current) => (current[src] ? current : { ...current, [src]: true }));
-  }
+  }, []);
 
   return { getImage, markBroken };
 }

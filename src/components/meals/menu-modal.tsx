@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import Modal from "@/components/modal.js";
 import { collectMenuDishNames, useMealImages } from "@/data/use-meal-images";
@@ -287,9 +287,10 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
     closePreview();
   }, [selectedDate, viewMode, closePreview]);
 
-  const meal = state.kind === "loaded" && state.menu ? presentMeal(state.menu) : null;
+  const menu = state.kind === "loaded" ? state.menu : null;
+  const meal = useMemo(() => (menu ? presentMeal(menu) : null), [menu]);
   const pofiCommentary = state.kind === "loaded" ? state.commentary : null;
-  const dishNames = collectMenuDishNames(meal);
+  const dishNames = useMemo(() => collectMenuDishNames(meal), [meal]);
   const { getImage, markBroken } = useMealImages(dishNames, { allowWebFallback: !loader });
 
   const candidatePreview = pinnedPreview ?? hoverPreview;

@@ -23,7 +23,7 @@ export function recordedRowsFromPassages(passages) {
     )
       day.lastExit = event.time;
   }
-  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  return [...days.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
 export function summaryRecord(row) {

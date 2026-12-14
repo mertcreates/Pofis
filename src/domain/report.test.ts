@@ -3,6 +3,10 @@ import { prepareReport, presentReport, type Report } from "./report";
 import { DEFAULT_WORK_PLAN, emptyWorkPlans, changeDefaultPlan, changeWeekPlan, resolveStoredPlan, resolveStoredTarget, completedDaySeconds } from "./rules/work-plan";
 import { summarizeWeek } from "@/domain/rules/week";
 import { readDayPlan } from "@/domain/rules/work-plan";
+import { pofiNote } from "@/domain/rules/pofi.js";
+import { passageDay } from "@/domain/rules/passages.js";
+import { dailyDurationState } from "@/domain/rules/duration.js";
+import { summarize } from "@/domain/rules/recorded-time.js";
 
 const now = Date.parse("2026-10-16T15:00:00+03:00");
 
@@ -496,4 +500,15 @@ test("özel planın eksiği yalnız Cuma çıkışını uzatır; ara çıkış h
   expect(friday.days[4].source.exitGoalSeconds).toBe(30600);
   expect(friday.days[4].firstEntry! + friday.days[4].source.exitGoalSeconds! * 1000).toBe(Date.parse("2026-10-16T16:30:00+03:00"));
   expect(friday.days[4].source.total).toBe(25200);
+});
+
+test("önceden hesaplanmış passage ve progress verilen pofiNote doğrudan çağrıyla aynı sonucu üretir", () => {
+  const report = fixture();
+  const today = "2026-10-16";
+  const day = summarize(report.passages, report.from, report.to, today).days[4];
+  const passage = passageDay(report.passages, today, today);
+  const progress = dailyDurationState({ day, dailySeconds: 28800, isToday: true, now, stale: false, passages: passage.events, passage });
+  const direct = pofiNote({ day, dailySeconds: 28800, workingDay: true, isToday: true, now, stale: false, passages: report.passages, today });
+  const precomputed = pofiNote({ day, dailySeconds: 28800, workingDay: true, isToday: true, now, stale: false, passages: passage.events, today, passage, progress });
+  expect(precomputed).toEqual(direct);
 });

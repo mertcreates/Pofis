@@ -64,4 +64,14 @@ test("yetersiz günde insufficient döner; erken giriş ve saat sürprizlerini a
     { date: "2026-10-21", time: "15:48:00", direction: "out" },
   ], "2026-10-19", "2026-10-25", "2026-10-25");
   expect(earlyBird.observationKind).toBe("early-bird");
+
+  const reversedSummary = summarizeOfficeRhythm([
+    { date: "2026-10-21", time: "15:48:00", direction: "out" },
+    { date: "2026-10-21", time: "07:48:00", direction: "in" },
+    { date: "2026-10-19", time: "15:45:00", direction: "out" },
+    { date: "2026-10-19", time: "07:45:00", direction: "in" },
+    { date: "2026-10-20", time: "15:50:00", direction: "out" },
+    { date: "2026-10-20", time: "07:50:00", direction: "in" },
+  ], "2026-10-19", "2026-10-25", "2026-10-25");
+  expect(reversedSummary).toEqual(earlyBird);
 });

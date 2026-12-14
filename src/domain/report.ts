@@ -2,7 +2,7 @@ import { ui } from "../lib/ui-text.js";
 import { summarize } from "./rules/recorded-time.js";
 import { resolveWeekPlan, projectCatchUp, isOpenPlanDay, weeklyTarget, WORK_PLAN_POLICY, type WorkPlan } from "./rules/work-plan";
 import { dailyDurationState, durationTotals } from "./rules/duration.js";
-import { passageDay, passageRecordRows } from "./rules/passages.js";
+import { groupPassagesByDate, passageDay, passageRecordRows } from "./rules/passages.js";
 import { dailyRecordStatus } from "./rules/record-status";
 import { pofiNote } from "@/domain/rules/pofi.js";
 import { dateKey, weekday, sourceTimestamp } from "@/domain/rules/calendar";
@@ -34,9 +34,10 @@ export function prepareReport(
 ) {
   const startOfDay = new Date(sourceTimestamp(today, "00:00:00")!);
   const summary = summarize(report.passages, report.from, report.to, today);
+  const passagesByDate = groupPassagesByDate(report.passages);
   const sourceDays = summary.days.map((row) => {
     const selected = isOpenPlanDay(plan, weekday(row.date), zeroOpenDays);
-    const passage = passageDay(report.passages, row.date, today);
+    const passage = passageDay(passagesByDate.get(row.date) ?? [], row.date, today);
     const statusInput = { day: row, passage, today, workingDay: selected };
     const state = dailyRecordStatus({ ...statusInput, live: false });
     return { row, passage, statusInput, state };
@@ -59,6 +60,7 @@ export function prepareReport(
       isToday: row.date === today,
       stale,
       passages: passage.events,
+      passage,
     };
     const firstEntry = sourceTimestamp(row.date, row.firstEntry);
     const lastExit = sourceTimestamp(row.date, row.lastExit);
@@ -120,7 +122,7 @@ export function prepareReport(
           ...goals,
           ...totals,
           catchUp: projectCatchUp(todayCatchUp, duration.basis === "live" ? totals.total : null),
-          pofi: pofiNote({ ...input, now, today, workingDay: selected }),
+          pofi: pofiNote({ ...input, now, today, workingDay: selected, progress: duration }),
         },
       };
     }

@@ -46,20 +46,24 @@ function stateForProgress(progress, { isOpen = false } = {}) {
   return "working";
 }
 
-function resolveBreakContext({ passages, day, today, isToday }) {
-  if (!Array.isArray(passages) || !day?.date) {
-    return { invalid: false, onBreak: false };
+function resolveBreakContext({ passages, passage = undefined, day, today, isToday }) {
+  const resolved =
+    passage ??
+    (Array.isArray(passages) && day?.date
+      ? passageDay(passages, day.date, today ?? day.date)
+      : null);
+  if (!resolved) {
+    return { invalid: false, onBreak: false, passage: null };
   }
-  const passage = passageDay(passages, day.date, today ?? day.date);
-  const invalid = passage.issues.some(issue => issue.kind === "invalid-record");
+  const invalid = resolved.issues.some((issue) => issue.kind === "invalid-record");
   if (invalid) {
-    return { invalid: true, onBreak: false };
+    return { invalid: true, onBreak: false, passage: resolved };
   }
   const onBreak =
     Boolean(isToday) &&
-    passage.openEntry === null &&
-    passage.intervals.length > 0;
-  return { invalid: false, onBreak };
+    resolved.openEntry === null &&
+    resolved.intervals.length > 0;
+  return { invalid: false, onBreak, passage: resolved };
 }
 
 /**
@@ -77,6 +81,19 @@ function buildResult(state, overrides = {}) {
   };
 }
 
+/**
+ * @param {object} params
+ * @param {any} params.day
+ * @param {number} params.dailySeconds
+ * @param {boolean} params.workingDay
+ * @param {boolean} params.isToday
+ * @param {Date | number} params.now
+ * @param {readonly any[]} params.passages
+ * @param {string} [params.today]
+ * @param {boolean} [params.stale]
+ * @param {ReturnType<typeof passageDay>} [params.passage]
+ * @param {ReturnType<typeof dailyDurationState>} [params.progress]
+ */
 export function pofiNote({
   day,
   dailySeconds,
@@ -86,9 +103,11 @@ export function pofiNote({
   passages,
   today,
   stale = false,
+  passage = undefined,
+  progress = undefined,
 }) {
   const record = dailyRecordState(day);
-  const breakContext = resolveBreakContext({ passages, day, today, isToday });
+  const breakContext = resolveBreakContext({ passages, passage, day, today, isToday });
 
   if (
     record === "uncertain" ||
@@ -109,19 +128,25 @@ export function pofiNote({
     return buildResult("idle");
   }
 
-  const progress = dailyDurationState({
-    day,
-    dailySeconds,
-    isToday,
-    now,
-    stale,
-    passages,
-  });
+  const resolvedProgress =
+    progress ??
+    dailyDurationState({
+      day,
+      dailySeconds,
+      isToday,
+      now,
+      stale,
+      passages,
+      passage:
+        (today ?? day?.date) === day?.date
+          ? (breakContext.passage ?? undefined)
+          : undefined,
+    });
 
-  if (progress?.basis === "recorded") {
-    const { percentage, remaining } = progress;
+  if (resolvedProgress?.basis === "recorded") {
+    const { percentage, remaining } = resolvedProgress;
     if (remaining === 0) {
-      const state = stateForProgress(progress, { isOpen: false });
+      const state = stateForProgress(resolvedProgress, { isOpen: false });
       return buildResult(state, {
         percentage,
         basis: "recorded",
@@ -135,16 +160,16 @@ export function pofiNote({
       });
     }
 
-    const state = stateForProgress(progress, { isOpen: false });
+    const state = stateForProgress(resolvedProgress, { isOpen: false });
     return buildResult(state, {
       percentage,
       basis: "recorded",
     });
   }
 
-  if (progress?.basis === "live") {
-    const { percentage, remaining } = progress;
-    const state = stateForProgress(progress, { isOpen: true });
+  if (resolvedProgress?.basis === "live") {
+    const { percentage, remaining } = resolvedProgress;
+    const state = stateForProgress(resolvedProgress, { isOpen: true });
     if (remaining === 0 && state === "working") {
       return buildResult(state, {
         percentage,

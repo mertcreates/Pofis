@@ -550,3 +550,44 @@ test("canlı veri uç durumlarını doğru ayrıştırır: oran, kod, telefon/e-
 
   expect(byId.has("edge-empty-banner")).toBe(false);
 });
+
+test("akış HTML ayrıştırıcı içi boş/etiketli bağlantıları, varlıkları, yorumları, <style>/<script> bloklarını ve kapanmamış etiketleri korur", () => {
+  const payload = [
+    {
+      id: "stream-edge-1",
+      title: "Örnek Klinik'ten Bize Özel İndirim",
+      rewrite: "ornek-klinik",
+      description: `
+        <p>Detaylar</p>
+        <!-- Gizli yorum <p>%99</p> -->
+        <style>.banner { content: "<p>%90</p>"; color: red; }</style>
+        <script>const html = "<p>İndirim Kodu: FAKE99</p>";</script>
+        <p>&#304;ndirim Oran&inodot;:<p>100 TL < 200 TL al&inodot;&scedil;veri&scedil;lerde %20 indirim &amp; ek %10 fırsat</p>
+        <p>Anlaşma Detayları:<br/>Randevu &ndash; &#x130;letişim bilgileri</p>
+        <table><tr><th>Hizmet<th>Oran<tr><td>Di&#351; Tedavisi<td>%25 &ouml;zel</table>
+        <p>Başvuru i&ccedil;in <a data-href="https://yanlis.example.com/" href="https://www.ornekklinik.example.com/basvuru?a=1&amp;b=2"><span><strong>tıklayınız.</strong></span></a></p>
+      `,
+      start_date: "2026-01-01T00:00:00.000Z",
+      end_date: "2026-12-31T00:00:00.000Z",
+      is_active: true,
+      featured: false,
+      city: "İstanbul",
+      category: { title: "Sağlık" },
+      files: [],
+    },
+  ];
+
+  const items = parseCampaignsPayload(payload, "2026-12-01");
+  expect(items).toHaveLength(1);
+  const item = items[0]!;
+  expect(item.rateSummary).toBe("%20 + %10");
+  expect(item.codes).toEqual([]);
+  expect(item.website).toBe("https://www.ornekklinik.example.com/basvuru?a=1&b=2");
+  expect(item.offers[0]?.text).toContain("100 TL < 200 TL");
+  expect(item.details.includes("Detaylar")).toBe(false);
+  expect(item.details.some((d) => d.includes("FAKE99"))).toBe(false);
+  expect(item.details.some((d) => d.includes("%99") || d.includes("%90"))).toBe(false);
+  expect(item.details).toContain("Randevu \u2013 İletişim bilgileri");
+  expect(item.details).toContain("Diş Tedavisi %25 özel");
+  expect(item.details).toContain("Başvuru için https://www.ornekklinik.example.com/basvuru?a=1&b=2");
+});

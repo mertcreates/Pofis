@@ -1,4 +1,3 @@
-import { load } from "cheerio";
 import { isDateKey } from "@/domain/rules/calendar";
 import { ui } from "../ui-text.js";
 import type {
@@ -20,6 +19,48 @@ const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
 const NBSP_RE = /\u00A0/g;
 const INLINE_SECTION_SPLIT_RE =
   /\s+(?=(?:[İIıi]ndirim\s+Oran(?:ı|ları)|(?:Anlaşma|Kampanya|Fırsat)\s+(?:Detay(?:ı|ları)|Koşul(?:u|ları))|(?:[İIıi]ndirim|[Kk]upon|[Kk]ampanya|[Pp]romosyon)\s+[Kk]odu|[İIıi]letişim)\s*:\s*$)/iu;
+const STYLE_CLOSE_RE = /<\/style\b[^>]*>/gi;
+const SCRIPT_CLOSE_RE = /<\/script\b[^>]*>/gi;
+const CLICK_LINK_TEXT_RE = /^(?:tıklayınız\.?|linkten|buraya\s+tıklayınız\.?)$/iu;
+const JOINED_URL_ADDRESS_RE = /(https?:\/\/[^\s/]+)\/(adres(?:inde|inden|ine))\b/gi;
+const TRT_HR_FOOTER_RE = /^TRT\s+[İI]nsan\s+Kaynakları\s+Dairesi\s+Başkanlığı/iu;
+const DETAILS_HEADER_RE = /^Detaylar:?$/iu;
+const HTML_ENTITY_RE = /&(?:#x([0-9a-fA-F]{1,6})|#(\d{1,7})|([a-zA-Z][a-zA-Z0-9]{1,15}));/g;
+const BLOCK_CLOSE_TAGS = new Set(["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr"]);
+const PARAGRAPH_BREAKING_OPEN_TAGS = new Set([
+  "p", "div", "ul", "ol", "li", "table", "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote",
+]);
+const CELL_TAGS = new Set(["td", "th"]);
+const WIN1252_C1: Record<number, string> = {
+  0x80: "\u20AC", 0x82: "\u201A", 0x83: "\u0192", 0x84: "\u201E", 0x85: "\u2026",
+  0x86: "\u2020", 0x87: "\u2021", 0x88: "\u02C6", 0x89: "\u2030", 0x8a: "\u0160",
+  0x8b: "\u2039", 0x8c: "\u0152", 0x8e: "\u017D", 0x91: "\u2018", 0x92: "\u2019",
+  0x93: "\u201C", 0x94: "\u201D", 0x95: "\u2022", 0x96: "\u2013", 0x97: "\u2014",
+  0x98: "\u02DC", 0x99: "\u2122", 0x9a: "\u0161", 0x9b: "\u203A", 0x9c: "\u0153",
+  0x9e: "\u017E", 0x9f: "\u0178",
+};
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00A0",
+  ensp: "\u2002", emsp: "\u2003", thinsp: "\u2009",
+  ndash: "\u2013", mdash: "\u2014", lsquo: "\u2018", rsquo: "\u2019",
+  sbquo: "\u201A", ldquo: "\u201C", rdquo: "\u201D", bdquo: "\u201E",
+  bull: "\u2022", hellip: "\u2026", copy: "\u00A9", reg: "\u00AE",
+  trade: "\u2122", deg: "\u00B0", times: "\u00D7", divide: "\u00F7",
+  plusmn: "\u00B1", euro: "\u20AC", pound: "\u00A3", yen: "\u00A5",
+  cent: "\u00A2", sect: "\u00A7", para: "\u00B6", middot: "\u00B7",
+  laquo: "\u00AB", raquo: "\u00BB", shy: "",
+  ccedil: "\u00E7", Ccedil: "\u00C7", ouml: "\u00F6", Ouml: "\u00D6",
+  uuml: "\u00FC", Uuml: "\u00DC", acirc: "\u00E2", Acirc: "\u00C2",
+  ecirc: "\u00EA", Ecirc: "\u00CA", icirc: "\u00EE", Icirc: "\u00CE",
+  ocirc: "\u00F4", Ocirc: "\u00D4", ucirc: "\u00FB", Ucirc: "\u00DB",
+  aacute: "\u00E1", Aacute: "\u00C1", eacute: "\u00E9", Eacute: "\u00C9",
+  iacute: "\u00ED", Iacute: "\u00CD", oacute: "\u00F3", Oacute: "\u00D3",
+  uacute: "\u00FA", Uacute: "\u00DA", agrave: "\u00E0", egrave: "\u00E8",
+  igrave: "\u00EC", ograve: "\u00F2", ugrave: "\u00F9", ntilde: "\u00F1",
+  Ntilde: "\u00D1", szlig: "\u00DF", gbreve: "\u011F", Gbreve: "\u011E",
+  scedil: "\u015F", Scedil: "\u015E", Idot: "\u0130", inodot: "\u0131",
+  frac12: "\u00BD", frac14: "\u00BC", frac34: "\u00BE",
+};
 const EMAIL_TOKEN_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
 const HAS_EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
 const CONTACT_LABEL_PREFIX_RE =
@@ -82,52 +123,261 @@ function toIsoTimestamp(raw: unknown): string | null {
   return new Date(parsed).toISOString();
 }
 
+function decodeHtmlEntities(input: string): string {
+  if (!input.includes("&")) return input;
+  return input.replace(HTML_ENTITY_RE, (full, hex, dec, named) => {
+    if (hex || dec) {
+      const cp = parseInt(hex ?? dec, hex ? 16 : 10);
+      if (cp in WIN1252_C1) return WIN1252_C1[cp];
+      if (cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return "\uFFFD";
+      return String.fromCodePoint(cp);
+    }
+    return NAMED_HTML_ENTITIES[named] ?? full;
+  });
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isHtmlSpace(code: number): boolean {
+  return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+}
+
+function extractHrefAttribute(rawTag: string, start: number): string | null {
+  let pos = start;
+  const len = rawTag.length;
+  while (pos < len) {
+    while (pos < len && (isHtmlSpace(rawTag.charCodeAt(pos)) || rawTag.charCodeAt(pos) === 47)) {
+      pos++;
+    }
+    if (pos >= len) break;
+    const nameStart = pos;
+    while (
+      pos < len &&
+      !isHtmlSpace(rawTag.charCodeAt(pos)) &&
+      rawTag.charCodeAt(pos) !== 61 &&
+      rawTag.charCodeAt(pos) !== 47
+    ) {
+      pos++;
+    }
+    const attrName = rawTag.slice(nameStart, pos).toLowerCase();
+    while (pos < len && isHtmlSpace(rawTag.charCodeAt(pos))) pos++;
+    let attrValue = "";
+    if (pos < len && rawTag.charCodeAt(pos) === 61) {
+      pos++;
+      while (pos < len && isHtmlSpace(rawTag.charCodeAt(pos))) pos++;
+      if (pos < len && (rawTag.charCodeAt(pos) === 34 || rawTag.charCodeAt(pos) === 39)) {
+        const quote = rawTag.charCodeAt(pos++);
+        const valStart = pos;
+        while (pos < len && rawTag.charCodeAt(pos) !== quote) pos++;
+        attrValue = rawTag.slice(valStart, pos);
+        if (pos < len) pos++;
+      } else {
+        const valStart = pos;
+        while (pos < len && !isHtmlSpace(rawTag.charCodeAt(pos))) pos++;
+        attrValue = rawTag.slice(valStart, pos);
+      }
+    }
+    if (attrName === "href") {
+      return decodeHtmlEntities(attrValue);
+    }
+  }
+  return null;
+}
+
 function extractLinesFromHtml(html: string): { lines: string[]; links: string[] } {
   const boundedHtml = html.length > MAX_DESCRIPTION_CHARS ? html.slice(0, MAX_DESCRIPTION_CHARS) : html;
-  const $ = load(boundedHtml || "");
-  $("style, script").remove();
+  if (!boundedHtml) return { lines: [], links: [] };
 
   const links: string[] = [];
   const seenLinks = new Set<string>();
-  $("a[href]").each((_, element) => {
-    const visibleText = cleanText($(element).text());
-    if (!visibleText) return;
-    const safeUrl = extractSafeHttpsUrl($(element).attr("href"));
-    if (!safeUrl) return;
-    if (!seenLinks.has(safeUrl)) {
+  const len = boundedHtml.length;
+
+  let out = "";
+  let inAnchor = false;
+  let anchorHref: string | null = null;
+  let anchorBuf = "";
+  let inParagraph = false;
+  let inListItem = false;
+  let inCell = false;
+  let inRow = false;
+  let i = 0;
+
+  const append = (text: string) => {
+    if (!text) return;
+    if (inAnchor) anchorBuf += text;
+    else out += text;
+  };
+
+  const flushAnchor = () => {
+    if (!inAnchor) return;
+    const visibleText = cleanText(anchorBuf);
+    const safeUrl = visibleText && anchorHref ? extractSafeHttpsUrl(anchorHref) : null;
+    if (safeUrl && !seenLinks.has(safeUrl)) {
       seenLinks.add(safeUrl);
       links.push(safeUrl);
     }
-    if (/^(?:tıklayınız\.?|linkten|buraya\s+tıklayınız\.?)$/iu.test(visibleText)) {
-      $(element).text(` ${safeUrl} `);
+    if (safeUrl && CLICK_LINK_TEXT_RE.test(visibleText)) {
+      out += ` ${safeUrl} `;
+    } else {
+      out += anchorBuf;
     }
-  });
+    inAnchor = false;
+    anchorHref = null;
+    anchorBuf = "";
+  };
 
-  $("br").replaceWith("\n");
-  $("td, th").each((_, element) => {
-    $(element).append(" ");
-  });
-  $("p, div, li, h1, h2, h3, h4, h5, h6, tr").each((_, element) => {
-    $(element).append("\n");
-  });
+  while (i < len) {
+    const lt = boundedHtml.indexOf("<", i);
+    if (lt === -1) {
+      append(decodeHtmlEntities(boundedHtml.slice(i)));
+      break;
+    }
+    if (lt > i) {
+      append(decodeHtmlEntities(boundedHtml.slice(i, lt)));
+    }
+    if (lt + 1 >= len) {
+      append("<");
+      break;
+    }
 
-  const rawLines = $.root()
-    .text()
-    .split("\n")
-    .map((raw) =>
-      cleanText(raw).replace(/(https?:\/\/[^\s/]+)\/(adres(?:inde|inden|ine))\b/gi, "$1/ $2"),
-    )
-    .filter((line) => line && !/^TRT\s+[İI]nsan\s+Kaynakları\s+Dairesi\s+Başkanlığı/iu.test(line));
+    const nextCode = boundedHtml.charCodeAt(lt + 1);
+    if (nextCode === 33) {
+      // Skip comments and DOCTYPE/CDATA declarations.
+      if (boundedHtml.startsWith("<!--", lt)) {
+        const end = boundedHtml.indexOf("-->", lt + 4);
+        i = end === -1 ? len : end + 3;
+      } else {
+        const end = boundedHtml.indexOf(">", lt + 2);
+        i = end === -1 ? len : end + 1;
+      }
+      continue;
+    }
+    if (nextCode === 63) {
+      const end = boundedHtml.indexOf(">", lt + 2);
+      i = end === -1 ? len : end + 1;
+      continue;
+    }
+
+    const isClose = nextCode === 47;
+    const tagStart = isClose ? lt + 2 : lt + 1;
+    if (tagStart >= len || !isAsciiLetter(boundedHtml.charCodeAt(tagStart))) {
+      append("<");
+      i = lt + 1;
+      continue;
+    }
+
+    let gt = tagStart + 1;
+    let quote = 0;
+    while (gt < len) {
+      const ch = boundedHtml.charCodeAt(gt);
+      if (quote !== 0) {
+        if (ch === quote) quote = 0;
+      } else if (ch === 34 || ch === 39) {
+        quote = ch;
+      } else if (ch === 62) {
+        break;
+      }
+      gt++;
+    }
+    if (gt >= len) {
+      append(decodeHtmlEntities(boundedHtml.slice(lt)));
+      break;
+    }
+
+    const rawTag = boundedHtml.slice(lt + 1, gt);
+    i = gt + 1;
+
+    let nameEnd = isClose ? 1 : 0;
+    while (
+      nameEnd < rawTag.length &&
+      !isHtmlSpace(rawTag.charCodeAt(nameEnd)) &&
+      rawTag.charCodeAt(nameEnd) !== 47
+    ) {
+      nameEnd++;
+    }
+    const tag = rawTag.slice(isClose ? 1 : 0, nameEnd).toLowerCase();
+    const isSelfClosing = !isClose && rawTag.trimEnd().endsWith("/");
+
+    if (!isClose && !isSelfClosing && (tag === "style" || tag === "script")) {
+      const closeRe = tag === "style" ? STYLE_CLOSE_RE : SCRIPT_CLOSE_RE;
+      closeRe.lastIndex = i;
+      const closeMatch = closeRe.exec(boundedHtml);
+      i = closeMatch ? closeMatch.index + closeMatch[0].length : len;
+      continue;
+    }
+
+    if (!isClose) {
+      if (inParagraph && PARAGRAPH_BREAKING_OPEN_TAGS.has(tag)) {
+        append("\n");
+        inParagraph = false;
+      }
+      if (tag === "br") {
+        append("\n");
+      } else if (tag === "p") {
+        inParagraph = true;
+      } else if (tag === "li") {
+        if (inListItem) append("\n");
+        inListItem = true;
+      } else if (tag === "tr") {
+        if (inRow || inCell) append("\n");
+        inRow = true;
+        inCell = false;
+      } else if (CELL_TAGS.has(tag)) {
+        if (inCell) append(" ");
+        inCell = true;
+        inRow = true;
+      } else if (tag === "a") {
+        flushAnchor();
+        const href = extractHrefAttribute(rawTag, nameEnd);
+        if (!isSelfClosing) {
+          inAnchor = true;
+          anchorHref = href;
+          anchorBuf = "";
+        }
+      }
+    } else if (tag === "a") {
+      flushAnchor();
+    } else if (CELL_TAGS.has(tag)) {
+      append(" ");
+      inCell = false;
+      inParagraph = false;
+    } else if (tag === "p") {
+      append("\n");
+      inParagraph = false;
+    } else if (tag === "li") {
+      append("\n");
+      inListItem = false;
+    } else if (tag === "tr") {
+      inCell = false;
+      inParagraph = false;
+      inRow = false;
+      append("\n");
+    } else if (tag === "table") {
+      if (inRow || inCell || inParagraph) append("\n");
+      inCell = false;
+      inParagraph = false;
+      inRow = false;
+    } else if (BLOCK_CLOSE_TAGS.has(tag)) {
+      inParagraph = false;
+      append("\n");
+    }
+  }
+
+  flushAnchor();
 
   const lines: string[] = [];
-  for (const line of rawLines) {
-    for (const part of line.split(INLINE_SECTION_SPLIT_RE)) {
+  for (const raw of out.split("\n")) {
+    const cleaned = cleanText(raw).replace(JOINED_URL_ADDRESS_RE, "$1/ $2");
+    if (!cleaned || TRT_HR_FOOTER_RE.test(cleaned)) continue;
+    for (const part of cleaned.split(INLINE_SECTION_SPLIT_RE)) {
       const cleanedPart = cleanText(part);
       if (cleanedPart) lines.push(cleanedPart);
     }
   }
 
-  if (lines[0] && /^Detaylar:?$/iu.test(lines[0])) lines.shift();
+  if (lines[0] && DETAILS_HEADER_RE.test(lines[0])) lines.shift();
   return { lines, links };
 }
 

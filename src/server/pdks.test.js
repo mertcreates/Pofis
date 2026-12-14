@@ -351,6 +351,98 @@ test("yönlendirme kurum dışına çıkamaz ve HTTP 200 giriş sayfası oturum 
     fetchImpl: async () => dx("<div>Sayfa 1 / 1 (0 öğe)</div>"),
   });
   expect((await dxCallback.request(PASSAGES_PATH)).html).toContain("/*DX*/");
+
+  // Büyük script içinde geçen location veya HTML yorumundaki tbPassword oturum bitişi sanılmaz.
+  const normalWithLocation = new PdksClient({
+    fetchImpl: async () =>
+      new Response(
+        '<!-- <input name="tbPassword"> --><script>const url = window.location.href; console.log(url);</script><div>OK</div>',
+      ),
+  });
+  expect((await normalWithLocation.request(PASSAGES_PATH)).html).toContain("<div>OK</div>");
+
+  const srcRedirect = new PdksClient({
+    fetchImpl: async () =>
+      new Response(`<script src="/app.js">location.href='/PizzyKurumWeb/Giris.aspx';</script><div>OK</div>`),
+  });
+  expect((await srcRedirect.request(PASSAGES_PATH)).html).toContain("<div>OK</div>");
+
+  const topFrameRedirect = new PdksClient({
+    fetchImpl: async () =>
+      new Response(`<script>  top.location = '/PizzyKurumWeb/Giris.aspx'; </script>`),
+  });
+  await expect(topFrameRedirect.request(PASSAGES_PATH)).rejects.toMatchObject({
+    code: "SESSION_EXPIRED",
+    status: 401,
+  });
+});
+
+test("parçalı callback çok sayfalı dönüşte __EVENTVALIDATION, grid durumunu ve sayfalayıcısız metaveriyi günceller", async () => {
+  const formWithValidation = form(
+    `<input type="hidden" name="__EVENTVALIDATION" value="ev-0"><input name="ctl$deTarihBaslangic"><input name="ctl$deTarihBitis"><input name="${prefix}$cbTumIslemNoktalari"><input name="${prefix}$teBaslangic"><input name="${prefix}$teBitis"><input type="submit" name="${prefix}$btnGoruntule"><div id="ctl00_ContentPlaceHolder1_ASPxRoundPanel1_CBPItems"></div>`,
+  );
+  const gridName = gridId.replaceAll("_", "$");
+  const allRows = [
+    ...events,
+    { date: "2026-10-16", time: "16:00:00", direction: "out" },
+    { date: "2026-10-17", time: "09:00:00", direction: "in" },
+    { date: "2026-10-17", time: "13:00:00", direction: "out" },
+  ];
+  const calls = [];
+  const client = new PdksClient({
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return new Response(formWithValidation);
+      const sent = new URLSearchParams(options.body);
+      calls.push(sent);
+      const param = sent.get("__CALLBACKPARAM");
+      if (param === "c0:List") {
+        const html = wrapGrid(
+          gridContent(allRows.slice(0, 2), 1, 3, 6, "tr") +
+            `<input type="hidden" name="${gridName}$DXKVInput" value="kv-1">` +
+            `<input type="hidden" name="${gridName}$DXSelInput" value="sel-1">` +
+            `<input type="hidden" name="${gridName}$DXFocusedRowInput" value="0">` +
+            `<input type="hidden" name="${gridName}$staleField" value="drop-me">`,
+        );
+        return new Response(`4|ev-1/*DX*/({"result":${JSON.stringify(html)}})`);
+      }
+      if (param.includes("GOTOPAGE1|1")) {
+        const html =
+          gridContent(allRows.slice(2, 4), 2, 3, 6, "tr") +
+          `<input type="hidden" name="${gridName}$DXKVInput" value="kv-2">` +
+          `<input type="hidden" name="${gridName}$DXSelInput" value="sel-2">` +
+          `<input type="hidden" name="${gridName}$DXFocusedRowInput" value="2">`;
+        return new Response(`4|ev-2/*DX*/({"result":${JSON.stringify(html)}})`);
+      }
+      const html =
+        gridContent(allRows.slice(4, 6), 3, 3, 6, "tr") +
+        `<input type="hidden" name="${gridName}$DXKVInput" value="kv-3">`;
+      return dx(html);
+    },
+  });
+  client.self = { name, unit: "", title: "", accountKey: "fixture" };
+  const report = await client.report("self", "2026-10-12", "2026-10-18");
+  expect(report.passages).toEqual(allRows);
+  expect(calls).toHaveLength(3);
+  expect(calls[0].get("__EVENTVALIDATION")).toBe("ev-0");
+  expect(calls[1].get("__EVENTVALIDATION")).toBe("ev-1");
+  expect(calls[1].get("__CALLBACKPARAM")).toContain("SR|5;sel-1;KV|4;kv-1;FR|1;0;");
+  expect(calls[2].get("__EVENTVALIDATION")).toBe("ev-2");
+  expect(calls[2].get("__CALLBACKPARAM")).toContain("SR|5;sel-2;KV|4;kv-2;FR|1;2;");
+  expect(calls[2].has(`${gridName}$staleField`)).toBe(false);
+  expect(calls[2].get("ctl$deTarihBaslangic")).toBe("12.10.2026");
+
+  // Callback parçası içinde sayfalayıcı yoksa script metaverisi parçadan okunur.
+  const noPagerClient = new PdksClient({
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return new Response(formWithValidation);
+      const gridNoPager = gridContent(events).replace(/<div[^]*?<\/div>/, "");
+      const meta = `<script>var dxo = new ASPxClientGridView('${gridId}'); dxo.pageRowCount = 3; dxo.pageIndex = 0; dxo.pageCount = 1;</script>`;
+      return dx(wrapGrid(gridNoPager) + meta);
+    },
+  });
+  noPagerClient.self = { name, unit: "", title: "", accountKey: "fixture" };
+  const singlePage = await noPagerClient.report("self", "2026-10-12", "2026-10-18");
+  expect(singlePage.passages).toEqual(events);
 });
 
 function paginatedClient(fault, language = "en") {

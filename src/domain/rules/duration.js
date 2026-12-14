@@ -13,6 +13,16 @@ export function dailyRecordState(day) {
   return record;
 }
 
+/**
+ * @param {object} params
+ * @param {any} params.day
+ * @param {number} params.dailySeconds
+ * @param {boolean} params.isToday
+ * @param {Date | number} params.now
+ * @param {boolean} [params.stale]
+ * @param {readonly any[]} params.passages
+ * @param {ReturnType<typeof passageDay>} [params.passage]
+ */
 export function dailyDurationState({
   day,
   dailySeconds,
@@ -20,6 +30,7 @@ export function dailyDurationState({
   now,
   stale = false,
   passages,
+  passage,
 }) {
   const record = dailyRecordState(day);
   let fallback = { seconds: null, basis: "unknown" };
@@ -32,13 +43,13 @@ export function dailyDurationState({
   }
   if (!["open", "recorded"].includes(record) || !isToday || stale || !now)
     return fallback;
-  const passage = passageDay(passages, day.date, day.date);
-  if (!passage.hasReliableOpenEntry) return fallback;
+  const resolvedPassage = passage ?? passageDay(passages, day.date, day.date);
+  if (!resolvedPassage.hasReliableOpenEntry) return fallback;
   const seconds = liveElapsedSeconds(day.date, day.firstEntry, now);
   if (seconds === null) return fallback;
   if (
     (record === "recorded" && seconds < day.duration) ||
-    secondsOf(day.firstEntry) + seconds < passage.openEntry
+    secondsOf(day.firstEntry) + seconds < resolvedPassage.openEntry
   )
     return fallback;
   return { seconds, basis: "live", ...targetProgress(seconds, dailySeconds) };

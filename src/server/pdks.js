@@ -56,13 +56,58 @@ const CALLBACK_ESCAPES = {
 const HEX_4 = /^[0-9a-f]{4}$/i;
 const HEX_2 = /^[0-9a-f]{2}$/i;
 
+const STANDALONE_LOCATION_REDIRECT_RE =
+  /^\s*(?:window\.)?(?:(?:parent|top|self)\.)?location(?:\.href)?\s*=\s*(['"])([^'"]+)\1\s*;?\s*$/;
+
+function hasLoginRedirectCandidate(html) {
+  if (!/<script\b/i.test(html) || !/location/i.test(html)) return false;
+  const lower = html.toLowerCase();
+  let pos = 0;
+  while ((pos = lower.indexOf("<script", pos)) !== -1) {
+    const after = lower.charCodeAt(pos + 7);
+    if (
+      !Number.isNaN(after) &&
+      after !== 62 &&
+      after !== 47 &&
+      after !== 32 &&
+      after !== 9 &&
+      after !== 10 &&
+      after !== 13
+    ) {
+      pos += 7;
+      continue;
+    }
+    let gt = pos + 7;
+    let quote = 0;
+    while (gt < html.length) {
+      const ch = html.charCodeAt(gt);
+      if (quote !== 0) {
+        if (ch === quote) quote = 0;
+      } else if (ch === 34 || ch === 39) {
+        quote = ch;
+      } else if (ch === 62) {
+        break;
+      }
+      gt++;
+    }
+    if (gt >= html.length) break;
+    const endTag = lower.indexOf("</script", gt + 1);
+    const body =
+      endTag === -1 ? html.slice(gt + 1) : html.slice(gt + 1, endTag);
+    if (STANDALONE_LOCATION_REDIRECT_RE.test(body)) return true;
+    if (endTag === -1) break;
+    pos = endTag + 9;
+  }
+  return false;
+}
+
 function isLoginResponse(html, url) {
   const isLoginUrl = (target) =>
     target.origin === url.origin &&
     target.pathname.toLowerCase() === LOGIN_PATH.toLowerCase();
   if (isLoginUrl(url)) return true;
   const maybePassword = /tbPassword/i.test(html) && /<input\b/i.test(html);
-  const maybeRedirect = /<script\b/i.test(html) && /location/i.test(html);
+  const maybeRedirect = !maybePassword && hasLoginRedirectCandidate(html);
   if (!maybePassword && !maybeRedirect) return false;
   const $ = load(html);
   if ($('input[name="tbPassword"], input[name$="$tbPassword"]').length)
@@ -71,10 +116,7 @@ function isLoginResponse(html, url) {
   return $("script:not([src])")
     .toArray()
     .some((script) => {
-      const match =
-        /^\s*(?:window\.)?(?:(?:parent|top|self)\.)?location(?:\.href)?\s*=\s*(['"])([^'"]+)\1\s*;?\s*$/.exec(
-          $(script).text(),
-        );
+      const match = STANDALONE_LOCATION_REDIRECT_RE.exec($(script).text());
       if (!match) return false;
       try {
         return isLoginUrl(new URL(match[2], url));
@@ -84,12 +126,9 @@ function isLoginResponse(html, url) {
     });
 }
 
-function extractForm($, url) {
-  const form = $("form").first();
-  if (!form.length)
-    throw new PdksError(ui.sourceErrors.formUnreadable, "SOURCE_CHANGED");
-  const fields = new URLSearchParams();
-  form.find("input[name], select[name], textarea[name]").each((_, element) => {
+function collectFieldNames($, root) {
+  const names = new Set();
+  root.find("input[name], select[name], textarea[name]").each((_, element) => {
     const field = $(element);
     const type = (field.attr("type") || "").toLowerCase();
     if (
@@ -98,35 +137,84 @@ function extractForm($, url) {
     )
       return;
     if (["checkbox", "radio"].includes(type) && !field.is("[checked]")) return;
+    const name = field.attr("name");
+    if (name !== undefined) names.add(name);
+  });
+  return names;
+}
+
+function collectFormFields($, root, fallback$ = null) {
+  const entries = [];
+  let hasEmptyHiddenField = false;
+  root.find("input[name], select[name], textarea[name]").each((_, element) => {
+    const field = $(element);
+    const type = (field.attr("type") || "").toLowerCase();
+    if (
+      field.is("[disabled]") ||
+      ["submit", "button", "image", "file", "reset"].includes(type)
+    )
+      return;
+    if (["checkbox", "radio"].includes(type) && !field.is("[checked]")) return;
+    const name = field.attr("name");
+    if (name === undefined) return;
     const value = field.val();
-    for (const item of Array.isArray(value) ? value : [value ?? ""])
-      fields.append(field.attr("name"), item);
+    for (const item of Array.isArray(value) ? value : [value ?? ""]) {
+      entries.push([name, item]);
+      if (name.endsWith("$I") && !item) hasEmptyHiddenField = true;
+    }
   });
   // DevExpress fills hidden field values on submit; the original HTML leaves them empty.
-  const scripts = $("script:not([src])")
-    .map((_, script) => $(script).text())
-    .get();
-  for (const [name, value] of fields) {
-    if (!name.endsWith("$I") || value) continue;
-    const id = name.slice(0, -2).replaceAll("$", "_");
-    const script = scripts.find((text) =>
-      text.includes(`new ASPxClientHiddenField('${id}')`),
-    );
-    if (!script) continue;
-    const mode =
-      /dxo\.properties\s*=\s*\{\s*'dxpmode'\s*:\s*(\d+)\s*\}\s*;/.exec(
-        script,
-      )?.[1];
-    if (mode !== undefined && /'dxpmode'\s*:\s*18/.test(script))
-      fields.set(name, `12|#|mode|18|${mode.length}|${mode}#`);
-    else if (!/dxo\.properties\s*=/.test(script)) fields.set(name, "12|#|#");
-    else
-      throw new PdksError(
-        ui.sourceErrors.formStateUnreadable,
-        "SOURCE_CHANGED",
+  if (hasEmptyHiddenField) {
+    const scripts = $("script:not([src])")
+      .map((_, script) => $(script).text())
+      .get();
+    if (fallback$ && fallback$ !== $) {
+      fallback$("script:not([src])").each((_, script) => {
+        scripts.push(fallback$(script).text());
+      });
+    }
+    for (const entry of entries) {
+      const [name, value] = entry;
+      if (!name.endsWith("$I") || value) continue;
+      const id = name.slice(0, -2).replaceAll("$", "_");
+      const script = scripts.find((text) =>
+        text.includes(`new ASPxClientHiddenField('${id}')`),
       );
+      if (!script) continue;
+      const mode =
+        /dxo\.properties\s*=\s*\{\s*'dxpmode'\s*:\s*(\d+)\s*\}\s*;/.exec(
+          script,
+        )?.[1];
+      if (mode !== undefined && /'dxpmode'\s*:\s*18/.test(script))
+        entry[1] = `12|#|mode|18|${mode.length}|${mode}#`;
+      else if (!/dxo\.properties\s*=/.test(script)) entry[1] = "12|#|#";
+      else
+        throw new PdksError(
+          ui.sourceErrors.formStateUnreadable,
+          "SOURCE_CHANGED",
+        );
+    }
   }
-  return { $, fields, url: readSourceUrl(form.attr("action") || url, url).href };
+  return entries;
+}
+
+function extractForm($, url) {
+  const form = $("form").first();
+  if (!form.length)
+    throw new PdksError(ui.sourceErrors.formUnreadable, "SOURCE_CHANGED");
+  const fields = new URLSearchParams();
+  for (const [name, value] of collectFormFields($, form)) {
+    fields.append(name, value);
+  }
+  const formAction = form.attr("action") || "";
+  return {
+    $,
+    view$: $,
+    fields,
+    url: readSourceUrl(formAction || url, url).href,
+    formAction,
+    knownTargets: new Map(),
+  };
 }
 
 export function readForm(html, url) {
@@ -192,30 +280,61 @@ async function callback(client, form, id, argument, grid = false) {
   fields.set("__CALLBACKPARAM", `c0:${argument}`);
   const response = await client.request(form.url, fields);
   const result = readCallback(response.html);
-  const $ = form.$;
-  const target = $(`[id="${id}"]`);
-  if (target.length !== 1)
-    throw new PdksError(ui.sourceErrors.callbackAreaMissing, "SOURCE_CHANGED");
-  const fieldValues = new Map(form.fields);
-  $("input[name]").each((_, el) => {
-    const input = $(el);
-    const name = input.attr("name");
-    if (name !== undefined && fieldValues.has(name)) {
-      input.attr("value", fieldValues.get(name));
+
+  const knownTargets = form.knownTargets ?? new Map();
+  let previousNames = knownTargets.get(id);
+  if (!previousNames) {
+    let target$ = form.view$ ?? form.$;
+    let target = target$(`[id="${id}"]`);
+    if (target.length === 0 && form.$ && target$ !== form.$) {
+      target$ = form.$;
+      target = target$(`[id="${id}"]`);
     }
-  });
-  if (grid)
-    target
-      .children("tbody")
-      .children("tr")
-      .first()
-      .children("td")
-      .first()
-      .html(result.html);
-  else target.html(result.html);
-  if (result.validation)
-    $('input[name="__EVENTVALIDATION"]').attr("value", result.validation);
-  return extractForm($, response.url);
+    if (target.length !== 1)
+      throw new PdksError(ui.sourceErrors.callbackAreaMissing, "SOURCE_CHANGED");
+    let scope = target;
+    if (grid) {
+      const cell = target
+        .children("tbody")
+        .children("tr")
+        .first()
+        .children("td")
+        .first();
+      if (cell.length) scope = cell;
+    }
+    previousNames = collectFieldNames(target$, scope);
+  }
+
+  const fragment$ = load(result.html);
+  const fragmentEntries = collectFormFields(fragment$, fragment$.root(), form.$);
+  const nextFields = new URLSearchParams(form.fields);
+  for (const name of previousNames) nextFields.delete(name);
+  const nextNames = new Set();
+  for (const [name] of fragmentEntries) {
+    if (!nextNames.has(name)) {
+      nextNames.add(name);
+      nextFields.delete(name);
+    }
+  }
+  for (const [name, value] of fragmentEntries) {
+    nextFields.append(name, value);
+  }
+  if (result.validation && nextFields.has("__EVENTVALIDATION")) {
+    nextFields.set("__EVENTVALIDATION", result.validation);
+  }
+
+  const nextKnownTargets = new Map(knownTargets);
+  nextKnownTargets.set(id, nextNames);
+  const formAction =
+    form.formAction ?? (form.$("form").first().attr("action") || "");
+  return {
+    $: form.$,
+    view$: fragment$,
+    fields: nextFields,
+    url: readSourceUrl(formAction || response.url, response.url).href,
+    formAction,
+    knownTargets: nextKnownTargets,
+  };
 }
 
 async function callbackPage(client, form, id, index) {
@@ -267,7 +386,7 @@ function column(headers, names) {
 }
 
 function parsePassagesFromForm(form) {
-  const { $ } = form;
+  const $ = form.view$ ?? form.$;
   const table = tableFor($, PASSAGES_GRID);
   const headers = headersFor($, table);
   const dateIndex = column(headers, ["tarih"]);
@@ -291,15 +410,20 @@ function parsePassagesFromForm(form) {
           ui.sourceErrors.reportDateUnreadable,
           "SOURCE_CHANGED",
         );
-      const sourceDirection = normalize(cells.eq(directionIndex).text().trim());
+      const rawDirection = cells.eq(directionIndex).text().trim();
       let direction;
-      if (sourceDirection === "giris") direction = "in";
-      else if (sourceDirection === "cikis") direction = "out";
-      else
-        throw new PdksError(
-          ui.sourceErrors.passageDirectionUnreadable,
-          "SOURCE_CHANGED",
-        );
+      if (rawDirection === "Giriş") direction = "in";
+      else if (rawDirection === "Çıkış") direction = "out";
+      else {
+        const sourceDirection = normalize(rawDirection);
+        if (sourceDirection === "giris") direction = "in";
+        else if (sourceDirection === "cikis") direction = "out";
+        else
+          throw new PdksError(
+            ui.sourceErrors.passageDirectionUnreadable,
+            "SOURCE_CHANGED",
+          );
+      }
       return { date, time, direction };
     })
     .get();
@@ -328,10 +452,18 @@ function parsePassagesFromForm(form) {
       );
     return { rows, page: { id, current, pages, total }, form };
   }
-  const script = $("script:not([src])")
+  const needle = `new ASPxClientGridView('${id}')`;
+  let script = $("script:not([src])")
     .map((_, node) => $(node).text())
     .get()
-    .find((text) => text.includes(`new ASPxClientGridView('${id}')`));
+    .find((text) => text.includes(needle));
+  if (!script && form.$ && form.$ !== $) {
+    script = form
+      .$("script:not([src])")
+      .map((_, node) => form.$(node).text())
+      .get()
+      .find((text) => text.includes(needle));
+  }
   const readNumber = (name) => {
     const match = new RegExp(`dxo\\.${name}\\s*=\\s*(\\d+)\\s*;`).exec(
       script || "",
@@ -848,7 +980,7 @@ export class PdksClient {
         "SOURCE_CHANGED",
       );
     return rows.sort((a, b) =>
-      `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
+      a.date < b.date ? -1 : a.date > b.date ? 1 : a.time < b.time ? -1 : a.time > b.time ? 1 : 0,
     );
   }
 }

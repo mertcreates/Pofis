@@ -70,3 +70,27 @@ test("05:57:32 girişi ve gece yarısı İstanbul gün/haftasına göre çözül
   expect(dateKey(Date.parse("2026-10-18T20:59:59Z"))).toBe("2026-10-18");
   expect(dateKey(Date.parse("2026-10-18T21:00:00Z"))).toBe("2026-10-19");
 });
+
+test("hızlı UTC+3 sınırı (2016-10-29 / 2016-10-30), Date nesneleri, artık yıllar ve NaN korunur", () => {
+  const beforeThreshold = Date.parse("2016-10-29T20:59:59Z");
+  const atThreshold = Date.parse("2016-10-29T21:00:00Z");
+  expect(dateKey(beforeThreshold)).toBe("2016-10-29");
+  expect(clockSeconds(beforeThreshold)).toBe(23 * 3600 + 59 * 60 + 59);
+  expect(dateKey(atThreshold)).toBe("2016-10-30");
+  expect(clockSeconds(atThreshold)).toBe(0);
+  expect(sourceTimestamp("2016-10-29", "23:59:59")).toBe(beforeThreshold);
+  expect(sourceTimestamp("2016-10-30", "00:00:00")).toBe(atThreshold);
+
+  const sampleDate = new Date("2026-10-19T05:30:45.900+03:00");
+  expect(dateKey(sampleDate)).toBe("2026-10-19");
+  expect(clockSeconds(sampleDate)).toBe(5 * 3600 + 30 * 60 + 45);
+
+  expect(isDateKey("2000-02-29")).toBe(true);
+  expect(isDateKey("2024-02-29")).toBe(true);
+  expect(isDateKey("1900-02-29")).toBe(false);
+  expect(isDateKey("2026-02-29")).toBe(false);
+
+  expect(() => dateKey(Number.NaN)).toThrow();
+  expect(() => clockSeconds(Number.NaN)).toThrow();
+  expect(() => dateKey(new Date(Number.NaN))).toThrow();
+});

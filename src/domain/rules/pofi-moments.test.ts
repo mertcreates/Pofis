@@ -142,4 +142,19 @@ test("canlı saat sürprizi ve birleştirme idempotent kalır, daha erken giriş
     date: "2026-10-26",
     detail: "28 sa",
   });
+
+  // Sırasız geçişler ve MAX_MOMENT_OCCURRENCES sınırı aşan saat sürprizleri en güncel 50 tekrarı korur.
+  const manyPassages = Array.from({ length: 65 }, (_, idx) => {
+    const month = idx < 30 ? "08" : idx < 60 ? "09" : "10";
+    const day = String(((idx % 28) + 1)).padStart(2, "0");
+    return [
+      { date: `2026-${month}-${day}`, time: "10:10:00", direction: "in" as const },
+      { date: `2026-${month}-${day}`, time: "18:19:00", direction: "out" as const },
+    ];
+  }).flat().reverse();
+  const capped = discoverMomentsFromPassages(manyPassages, "2026-08-01", "2026-10-28", "2026-10-29");
+  const surprises = capped.find(m => m.id === "clock-surprise");
+  expect(surprises?.occurrences).toHaveLength(MAX_MOMENT_OCCURRENCES);
+  expect(surprises?.occurrences.at(-1)).toBe("2026-10-09:18:19");
+  expect(surprises?.occurrences).toEqual([...surprises!.occurrences].sort());
 });

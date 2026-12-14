@@ -12,7 +12,7 @@ Arayüz: `TIME_ZONE`, `dateKey`, `secondsOf`, `sourceTimestamp`, `weekday`, `wee
 
 İstanbul takvimi kullanılır; hafta pazartesi başlar. Kaynak tarih/saatinin UTC karşılığı o tarihteki İstanbul farkından üretilir. Gerçek olmayan tarih ve saatler reddedilir. UTC ISO aktarım zamanları açıkça İstanbul saat dilimini kullanan formatlayıcıyla gösterilir. Docker çalışma zamanı ayrıca `TZ=Europe/Istanbul` tanımlar.
 
-Tarihsel ileri saat geçişinde, geçiş öncesi kaynak saatleri eski UTC farkını korur. Örneğin 29 Mart 2015 02:30 İstanbul saati `2015-03-29T00:30:00Z` olur; atlanan 03:30 yerel saati `null` döndürür. Çözülen zaman damgası aynı kaynak tarih ve saatine geri dönmelidir.
+Tarihsel ileri saat geçişinde, geçiş öncesi kaynak saatleri eski UTC farkını korur. Örneğin 29 Mart 2015 02:30 İstanbul saati `2015-03-29T00:30:00Z` olur; atlanan 03:30 yerel saati `null` döndürür. Çözülen zaman damgası aynı kaynak tarih ve saatine geri dönmelidir. `Europe/Istanbul` saat diliminde `2016-10-30` ve sonrası sabit UTC+3 hesabıyla çözülür; daha eski tarihler ve farklı saat dilimleri tarihsel geçişler için `Intl.DateTimeFormat` yolunu kullanır.
 
 ## Kullanan yerler
 

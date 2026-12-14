@@ -91,7 +91,6 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
   const matches = state.mode === mode && state.scope === scope &&
     (mode === "local" || (mode === "desktop" && binding !== null && state.session === binding));
   const ready = matches && state.ready;
-  const plans = ready ? state.plans : emptyWorkPlans();
   const serialized = useMemo(() => {
     if (!ready) return null;
     // Notification scheduling consumes real plans; hypothetical edits must not resync it.
@@ -127,8 +126,24 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
     }
   }
 
+  const resolved = useMemo(() => {
+    const source = ready ? state.plans : emptyWorkPlans();
+    return {
+      defaultPlan: source.defaultPlan,
+      plan: resolveStoredPlan(source, week),
+      targetSeconds: resolveStoredTarget(source, week),
+      leaveDays: resolveLeaveDays(source, week),
+      halfLeaveDays: resolveHalfLeaveDays(source, week),
+      zeroOpenDays: resolveZeroOpenDays(source, week),
+      userLockedDays: resolveUserLockedDays(source, week),
+      times: resolveWeekTimes(source, week),
+      special: hasSpecialWeek(source, week),
+      independentWeekFallback: source.independentWeek,
+    };
+  }, [ready, state.plans, week]);
+
   return {
-    independentWeek: mode === "desktop" && ready ? desktop.current?.client.independentWeek() : plans.independentWeek,
+    independentWeek: mode === "desktop" && ready ? desktop.current?.client.independentWeek() : resolved.independentWeekFallback,
     setIndependentWeek: (value: IndependentWeekPlan) => {
       if (!ready) return;
       if (mode === "desktop") {
@@ -136,17 +151,17 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
         if (current?.session === binding) current.client.setIndependentWeek(value);
       } else void persist(current => changeIndependentWeek(current, value));
     },
-    plan: resolveStoredPlan(plans, week),
+    plan: resolved.plan,
     serialized,
     session: mode === "desktop" && ready ? binding : null,
-    targetSeconds: resolveStoredTarget(plans, week),
-    defaultPlan: plans.defaultPlan,
-    leaveDays: resolveLeaveDays(plans, week),
-    halfLeaveDays: resolveHalfLeaveDays(plans, week),
-    zeroOpenDays: resolveZeroOpenDays(plans, week),
-    userLockedDays: resolveUserLockedDays(plans, week),
-    times: resolveWeekTimes(plans, week),
-    special: hasSpecialWeek(plans, week),
+    targetSeconds: resolved.targetSeconds,
+    defaultPlan: resolved.defaultPlan,
+    leaveDays: resolved.leaveDays,
+    halfLeaveDays: resolved.halfLeaveDays,
+    zeroOpenDays: resolved.zeroOpenDays,
+    userLockedDays: resolved.userLockedDays,
+    times: resolved.times,
+    special: resolved.special,
     ready,
     saving,
     error,

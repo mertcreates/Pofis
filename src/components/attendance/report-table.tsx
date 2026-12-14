@@ -1,5 +1,5 @@
 "use client";
-import { memo, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import Icon from "../ui-icon.js";
 import { ui } from "@/lib/ui-text.js";
 import type { DayReport } from "@/domain/attendance";
@@ -110,7 +110,7 @@ const DayRow = memo(function DayRow({
       <div ref={node => { row.current = node; }} tabIndex={-1} className="report-accordion-day report-missing-row">
         <div className="report-future-day">
           <span className="report-accordion-date">
-            {label} <small>{formatDate(day.date, { weekday: "long" })}</small>
+            {label} <small>{weekdayLong}</small>
           </span>
           <span className="report-future-actions">
             <span className="report-status">{stateLabel(day, false)}</span>
@@ -139,7 +139,7 @@ const DayRow = memo(function DayRow({
             <span className="report-accordion-date">
               {label}{" "}
               <small>
-                {formatDate(day.date, { weekday: "long" })}
+                {weekdayLong}
                 {day.date === today && <> · {ui.today}</>}
                 {halfLeave && <> · {holiday?.kind === "half" ? holiday.name : ui.planner.halfLeave}</>}
               </small>
@@ -174,7 +174,7 @@ const DayRow = memo(function DayRow({
             <div>
               <span>{label}</span>
               <small>
-                {formatDate(day.date, { weekday: "long" })}
+                {weekdayLong}
                 {day.date === today && <> · {ui.today}</>}
               </small>
             </div>
@@ -266,6 +266,25 @@ export const ReportTable = memo(function ReportTable({
   ref?: Ref<ReportTableHandle>;
 }) {
   const rows = useRef(new Map<string, DayRowHandle>());
+  const rowRefs = useRef(new Map<string, (handle: DayRowHandle | null) => void>());
+  useEffect(() => {
+    if (rowRefs.current.size <= 14) return;
+    const active = new Set(days.map((d) => d.date));
+    for (const date of rowRefs.current.keys()) {
+      if (!active.has(date)) rowRefs.current.delete(date);
+    }
+  }, [days]);
+  const getRowRef = (date: string) => {
+    let cb = rowRefs.current.get(date);
+    if (!cb) {
+      cb = (handle: DayRowHandle | null) => {
+        if (handle) rows.current.set(date, handle);
+        else rows.current.delete(date);
+      };
+      rowRefs.current.set(date, cb);
+    }
+    return cb;
+  };
   useImperativeHandle(ref, () => ({ openDay: date => rows.current.get(date)?.open() }), []);
   const dayRows = days.filter(day => weekday(day.date) < WORKING_DAY_COUNT || day.records.length > 0 || day.recordedSeconds !== null || day.liveSeconds !== null).map(day => {
     const dayIndex = weekday(day.date);
@@ -274,7 +293,7 @@ export const ReportTable = memo(function ReportTable({
     const canToggleLeave = dayIndex < WORKING_DAY_COUNT && !dayLocked && !userLockedDays.includes(dayIndex);
     return (
       <DayRow key={day.date} day={day} today={today} compact={compact}
-        ref={handle => { if (handle) rows.current.set(day.date, handle); else rows.current.delete(day.date); }}
+        ref={getRowRef(day.date)}
         onLeave={onLeave}
         halfLeave={!onLeave && halfLeaveDays.includes(dayIndex)}
         canToggleLeave={canToggleLeave}

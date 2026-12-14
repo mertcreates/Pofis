@@ -1,7 +1,7 @@
 import { ui } from "../../lib/ui-text.js";
 import type { SourcePassage } from "../report";
 import { addDays, clockSeconds, dateKey, isDateKey, secondsOf, sourceTimestamp, weekStart, weekday } from "./calendar";
-import { passageDay } from "./passages.js";
+import { passageDay, groupPassagesByDate } from "./passages.js";
 import { clockSurpriseAt, hasMirroredRecords, type ClockSurpriseKind } from "./pofi-surprises";
 import { publicHolidayForDate } from "./public-holidays";
 import { summarize } from "./recorded-time.js";
@@ -44,8 +44,10 @@ function isMomentId(value: unknown): value is PofiMomentId {
   return typeof value === "string" && (POFI_MOMENT_ORDER as readonly string[]).includes(value);
 }
 
-function uniqueSorted(values: readonly string[]): string[] {
-  return [...new Set(values)].sort((a, b) => a.localeCompare(b)).slice(-MAX_MOMENT_OCCURRENCES);
+function uniqueSorted(values: Iterable<string>): string[] {
+  return [...new Set(values)]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(-MAX_MOMENT_OCCURRENCES);
 }
 
 function formatClockMinutes(seconds: number): string {
@@ -90,24 +92,42 @@ export function discoverMomentsFromPassages(
   if (from > effectiveTo) return [];
 
   const summary = summarize(passages, from, effectiveTo, today);
-  const found = new Map<PofiMomentId, PofiMomentRecord>();
+  const passagesByDate = groupPassagesByDate(passages);
+  const found = new Map<
+    PofiMomentId,
+    {
+      id: PofiMomentId;
+      date: string;
+      detail: string;
+      occurrences: Set<string>;
+      sortValue?: number;
+    }
+  >();
 
   const recordMatch = (id: PofiMomentId, date: string, detail: string, occurrence: string, sortValue?: number) => {
     const existing = found.get(id);
     if (!existing) {
-      found.set(id, { id, date, detail, occurrences: [occurrence], ...(sortValue !== undefined ? { sortValue } : {}) });
+      found.set(id, {
+        id,
+        date,
+        detail,
+        occurrences: new Set([occurrence]),
+        ...(sortValue !== undefined ? { sortValue } : {}),
+      });
       return;
     }
-    const occurrences = uniqueSorted([...existing.occurrences, occurrence]);
+    existing.occurrences.add(occurrence);
     const replaceFeatured = id === "earliest-entry"
       ? (sortValue ?? Number.MAX_SAFE_INTEGER) < (existing.sortValue ?? Number.MAX_SAFE_INTEGER)
       : id === "clock-surprise"
         ? (sortValue ?? 99) < (existing.sortValue ?? 99) ||
           ((sortValue ?? 99) === (existing.sortValue ?? 99) && `${date}:${detail}` > `${existing.date}:${existing.detail}`)
         : date >= existing.date;
-    found.set(id, replaceFeatured
-      ? { id, date, detail, occurrences, ...(sortValue !== undefined ? { sortValue } : {}) }
-      : { ...existing, occurrences });
+    if (replaceFeatured) {
+      existing.date = date;
+      existing.detail = detail;
+      existing.sortValue = sortValue;
+    }
   };
 
   for (const event of passages) {
@@ -123,7 +143,7 @@ export function discoverMomentsFromPassages(
   const weekBuckets = new Map<string, { duration: number | null; uncertain: boolean }[]>();
 
   for (const day of summary.days) {
-    const passage = passageDay(passages, day.date, today);
+    const passage = passageDay(passagesByDate.get(day.date) ?? [], day.date, today);
     const week = weekStart(day.date);
     const bucket = weekBuckets.get(week) ?? [];
     bucket.push({ duration: day.duration, uncertain: passage.uncertain });
@@ -179,7 +199,17 @@ export function discoverMomentsFromPassages(
 
   return POFI_MOMENT_ORDER.flatMap((id) => {
     const item = found.get(id);
-    return item ? [item] : [];
+    if (!item) return [];
+    const sorted = [...item.occurrences]
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .slice(-MAX_MOMENT_OCCURRENCES);
+    return [{
+      id: item.id,
+      date: item.date,
+      detail: item.detail,
+      occurrences: sorted,
+      ...(item.sortValue !== undefined ? { sortValue: item.sortValue } : {}),
+    }];
   });
 }
 

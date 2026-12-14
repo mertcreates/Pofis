@@ -1,6 +1,6 @@
 import type { SourcePassage } from "../report";
 import { addDays, isDateKey, secondsOf, sourceTimestamp, weekday } from "./calendar";
-import { passageDay } from "./passages.js";
+import { passageDay, groupPassagesByDate } from "./passages.js";
 import { clockSurpriseAt, hasMirroredRecords } from "./pofi-surprises";
 import { summarize } from "./recorded-time.js";
 import { REPORT_ACCESS } from "./report-access";
@@ -108,6 +108,7 @@ export function summarizeOfficeRhythm(
   }
 
   const summary = summarize(passages, from, effectiveTo, today);
+  const passagesByDate = groupPassagesByDate(passages);
   const buckets = ([0, 1, 2, 3, 4] as const).map(() => ({
     count: 0,
     durationSum: 0,
@@ -140,7 +141,7 @@ export function summarizeOfficeRhythm(
   let steadyDayCount = 0;
 
   for (const day of summary.days) {
-    const passage = passageDay(passages, day.date, today);
+    const passage = passageDay(passagesByDate.get(day.date) ?? [], day.date, today);
     if (passage.uncertain || day.firstEntry === null) continue;
 
     const entrySeconds = secondsOf(day.firstEntry);

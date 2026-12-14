@@ -518,11 +518,21 @@ function collapseSpaces(value: string): string {
   return value.trim().replace(/\s+/gu, " ");
 }
 
+const MAX_NORMALIZE_CACHE = 500;
+const normalizeCache = new Map<string, string>();
+
+export function isGenericMealKey(canonicalKey: string): boolean {
+  return !canonicalKey || GENERIC_MEAL_KEYS.has(canonicalKey);
+}
+
 /**
  * Normalizes a Turkish meal name for commentary matching and image lookup
  * without mutating the source text shown in UI presentation.
  */
 export function normalizeMealLookupKey(name: string): string {
+  const cached = normalizeCache.get(name);
+  if (cached !== undefined) return cached;
+
   let value = collapseSpaces(name.normalize("NFC")).toLocaleLowerCase(TURKISH_LOCALE);
   value = value
     .replace(/^vjt\.\s*/u, "")
@@ -532,14 +542,22 @@ export function normalizeMealLookupKey(name: string): string {
     .replace(/\s*\.\s*/gu, ".");
 
   value = collapseSpaces(value);
-  for (const [pattern, replacement] of ABBREVIATION_RULES) {
-    value = value.replace(pattern, replacement);
+  if (value.includes(".")) {
+    for (const [pattern, replacement] of ABBREVIATION_RULES) {
+      value = value.replace(pattern, replacement);
+    }
+    value = collapseSpaces(value);
   }
-  value = collapseSpaces(value);
   for (const [pattern, replacement] of TYPO_RULES) {
     value = value.replace(pattern, replacement);
   }
-  return collapseSpaces(value);
+  const normalized = collapseSpaces(value);
+  if (normalizeCache.size >= MAX_NORMALIZE_CACHE) {
+    const oldestKey = normalizeCache.keys().next().value;
+    if (oldestKey !== undefined) normalizeCache.delete(oldestKey);
+  }
+  normalizeCache.set(name, normalized);
+  return normalized;
 }
 
 /**
@@ -624,7 +642,7 @@ export function planWikipediaLookup(rawName: string): WikipediaLookupPlan {
   const slug = toMealSlug(key);
   const displayName = formatMealTitleCase(key);
 
-  if (!key || GENERIC_MEAL_KEYS.has(key)) {
+  if (isGenericMealKey(key)) {
     return {
       key,
       slug,

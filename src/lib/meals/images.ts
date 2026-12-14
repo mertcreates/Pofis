@@ -1,7 +1,7 @@
 import rawCatalog from "./image-catalog.json";
 import {
+  isGenericMealKey,
   normalizeMealLookupKey,
-  planWikipediaLookup,
   stripLeadingQualifierChain,
 } from "./normalize";
 
@@ -62,11 +62,11 @@ export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
   if (directId) {
     return resolveCatalogAsset(directId);
   }
-  if (planWikipediaLookup(dishName).skipReason === "generic") {
+  if (isGenericMealKey(key)) {
     return null;
   }
   for (const strippedKey of stripLeadingQualifierChain(key)) {
-    if (planWikipediaLookup(strippedKey).skipReason === "generic") continue;
+    if (isGenericMealKey(strippedKey)) continue;
     const fallbackId = catalog.dishes[strippedKey];
     if (fallbackId) {
       return resolveCatalogAsset(fallbackId);

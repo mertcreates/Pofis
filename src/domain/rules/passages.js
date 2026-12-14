@@ -39,10 +39,28 @@ export function passageRecordRows(passages, date, today) {
   return rows;
 }
 
+/**
+ * @template {{ date: string }} T
+ * @param {readonly T[]} passages
+ * @returns {Map<string, T[]>}
+ */
+export function groupPassagesByDate(passages) {
+  const byDate = new Map();
+  for (const event of passages) {
+    let list = byDate.get(event.date);
+    if (!list) {
+      list = [];
+      byDate.set(event.date, list);
+    }
+    list.push(event);
+  }
+  return byDate;
+}
+
 export function passageDay(passages, date, today) {
   const events = passages
     .filter((event) => event.date === date)
-    .toSorted((a, b) => a.time.localeCompare(b.time));
+    .toSorted((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   const intervals = [];
   let entry = null;
   let previousDirection = null;
