@@ -31,10 +31,12 @@ test.each([false, true])("CI ağacı PID ile aynı grup yokken de kapanır; dire
 
 test("lideri çıkmış gerçek gruptaki alt süreçler kapanır; başka gruba dokunulmaz", async () => {
   let stdout = "11 1 10 S\n12 1 20 S\n";
+  const killed = [];
   await stopCIProcesses({ pid: 10, exitCode: 0, signalCode: null }, {
-    processGroup: true, execute: async () => ({ stdout }),
-    kill(pid, signal) { expect([pid, signal]).toEqual([11, "SIGTERM"]); stdout = "12 1 20 S\n"; },
+    processGroup: true, timeoutMs: 0, execute: async () => ({ stdout }),
+    kill(pid, signal) { killed.push([pid, signal]); stdout = "12 1 20 S\n"; },
   });
+  expect(killed).toEqual([[11, "SIGTERM"]]);
 });
 
 test("CI temizliği ps ve sinyal hatalarını veya yaşamaya devam eden süreci gizlemez", async () => {

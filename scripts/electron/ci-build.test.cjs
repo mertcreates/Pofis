@@ -9,14 +9,14 @@ const { version } = require("../../package.json");
 const { until } = require("./acceptance-wait.cjs");
 const intel = process.platform === "darwin" && process.arch === "x64";
 
-async function runningPids(pids, { platform = process.platform, execute = execFile } = {}) {
-  if (platform !== "darwin") return pids.filter(pid => {
+async function runningPids(pids) {
+  if (process.platform !== "darwin") return pids.filter(pid => {
     try { process.kill(pid, 0); return true; }
     catch (error) { if (error.code === "ESRCH") return false; throw error; }
   });
   let stdout;
   try {
-    ({ stdout } = await execute("/bin/ps", ["-o", "pid=,stat=", "-p", pids.join(",")], { timeout: 3000 }));
+    ({ stdout } = await execFile("/bin/ps", ["-o", "pid=,stat=", "-p", pids.join(",")], { timeout: 3000 }));
   } catch (error) {
     if (error.code === 1 && !error.stdout?.trim() && !error.stderr?.trim()) return [];
     throw error;
@@ -28,19 +28,6 @@ async function runningPids(pids, { platform = process.platform, execute = execFi
     return { pid: Number(match[1]), state: match[2] };
   }).filter(entry => pids.includes(entry.pid) && !entry.state.startsWith("Z")).map(entry => entry.pid);
 }
-
-test("macOS PID kontrolü zombie süreci bitmiş sayar, kaybolan süreçleri ayırır ve ps hatasını gizlemez", async () => {
-  expect(await runningPids([101, 102, 103, 104], { platform: "darwin", execute: async () => ({
-    stdout: "101 Z\n102 Z+\n103 S\n104 T\n",
-  }) })).toEqual([103, 104]);
-
-  const gone = Object.assign(new Error("no processes"), { code: 1, stdout: "", stderr: "" });
-  expect(await runningPids([101], { platform: "darwin", execute: async () => { throw gone; } })).toEqual([]);
-  const failure = Object.assign(new Error("ps failed"), { code: 1, stdout: "", stderr: "permission denied" });
-  await expect(runningPids([101], { platform: "darwin", execute: async () => { throw failure; } })).rejects.toBe(failure);
-  await expect(runningPids([101], { platform: "darwin", execute: async () => ({ stdout: "invalid" }) }))
-    .rejects.toThrow("Geçersiz süreç durumu");
-});
 
 test("CI çalıştırıcısı süreç grubunu korur, iptal alt süreçlerini temizler ve zaman sınırını uygular", async () => {
   {

@@ -12,6 +12,17 @@ Testler yanlış hesap, veri kaybı, hesaplar arası sızıntı ve bozuk kullan�
 
 Test kapsamını risk ve davranış üzerinden değerlendirin. Aynı yardımcıya yönelen hesap, adaptör ve kalıcılık testleri farklı hataları yakalayabilir.
 
+## Yasaklanan totolojik testler
+
+Davranışı doğrulamayıp kendi kendisini, sabitleri veya yalnızca test içi yardımcıları sınayan birim testler yasaktır:
+
+- Aynı ifadeyi kendisiyle veya sabit literalleri sınayan beklentiler (`expect(x).toBe(x)`, `expect(true).toBe(true)`, `expect.anything()`).
+- Beklentisiz veya yalnızca zayıf doğrulama içeren testler (yalnız `.not.toThrow()`, `.toBeDefined()`, `.toBeTruthy()`, `.toBeFalsy()`).
+- Hata fırlatılmazsa sessizce geçen korumasız `try/catch` blokları ve yalnızca üretim geri çağrısının içine gizlenmiş `expect()` çağrıları.
+- İçe aktarılan üretim kodunu veya gerçek alt süreci çalıştırmayıp yalnızca test dosyasında tanımlı yerel yardımcıyı sınayan testler.
+
+Bu kurallar [totoloji denetleyicisi](../scripts/electron/tautology-guard.cjs) ve [totoloji kapısı](../src/tautology-guard.test.ts) tarafından `bun test` ve `bun run test:all` içinde otomatik denetlenir.
+
 ## Korunan riskler
 
 | Alan | Davranış ve test sahibi |

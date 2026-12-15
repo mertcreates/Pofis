@@ -5,8 +5,32 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { isolateAcceptanceAnalytics } = require("./acceptance-network.cjs");
 
-test("normal startup leaves the session network handlers unchanged", () => {
-  expect(() => isolateAcceptanceAnalytics({}, false)).not.toThrow();
+test("acceptance analytics isolation registers request blocker only when enabled", () => {
+  let calls = 0;
+  isolateAcceptanceAnalytics({}, false);
+  isolateAcceptanceAnalytics({ webRequest: { onBeforeRequest() { calls++; } } }, false);
+  expect(calls).toBe(0);
+
+  let registeredFilter = null;
+  let registeredListener = null;
+  isolateAcceptanceAnalytics({
+    webRequest: {
+      onBeforeRequest(filter, listener) {
+        registeredFilter = filter;
+        registeredListener = listener;
+      },
+    },
+  }, true);
+  expect(registeredFilter).toEqual({
+    urls: [
+      "https://*.google-analytics.com/*",
+      "https://*.googletagmanager.com/*",
+      "https://analytics.google.com/*",
+    ],
+  });
+  let decision = null;
+  registeredListener({}, result => { decision = result; });
+  expect(decision).toEqual({ cancel: true });
 });
 
 test("real Electron blocks acceptance analytics before network and keeps loopback available", async () => {

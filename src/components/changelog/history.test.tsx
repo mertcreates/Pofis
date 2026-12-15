@@ -19,8 +19,9 @@ test("ChangelogHistory başlangıçta son beş sürümü ve eski sürümleri aç
   );
 
   // Güncel sürüm özeti ile 1.4.0 konu başlıkları, kbd kısayolları ve Telegram komutları ayrıştırılır.
-  expect(bundledChangelog[0].summary).toBeTruthy();
-  expect(html(".changelog-summary").first().text()).toBe(bundledChangelog[0].summary ?? "");
+  const summaryText = html(".changelog-summary").first().text();
+  expect(summaryText.length).toBeGreaterThan(0);
+  expect(summaryText).toBe(bundledChangelog[0].summary ?? "");
   expect(html(".changelog-note-lead").first().text()).toBe("Bize Özel:");
   expect(html(".changelog-kbd").map((_, el) => html(el).text()).get()).toEqual([
     "Command+Alt+P",

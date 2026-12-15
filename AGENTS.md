@@ -9,6 +9,7 @@
 - [Doğrulama rehberinden](docs/verification.md) değişikliğe uygun kontrolleri seç. Beklenen sonucu sözleşmedeki somut senaryodan al; sonucu ve kanıtın sınırlarını bildir. Belge değişikliğinde yerel bağlantıları ve kodla tutarlılığı kontrol et.
 - Açık işleri [görev listesinde](tasks/todo.md) tut. Tamamlanan doğrulamaların geçici çıktılarını [sonuçların yönetimine](docs/verification.md#sonuçların-yönetimi) göre temizle; geçerli kararları sahibi belgede koru.
 - Test, derleme veya doğrulama akışı olağandan uzun sürdüğünde darboğazı ölçerek bul, yeniden çalıştırmadan önce gider ve kalıcı yöntemleri [test bakımı](docs/test-value.md#çalışma-hızı) belgesinde topla.
+- Totolojik, beklentisiz veya üretim kodunu çalıştırmayan birim testler yasaktır; kurallar ve otomatik denetim [test bakımı](docs/test-value.md#yasaklanan-totolojik-testler) belgesindedir.
 
 ## Talimat ve iletişim dili
 
