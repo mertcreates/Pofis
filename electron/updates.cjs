@@ -5,6 +5,7 @@ const { versionParts, validReleaseManifest, archiveName } = require("./release-m
 
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
+const FAILURE_BACKOFF_MS = [FAILURE_COOLDOWN_MS, FAILURE_COOLDOWN_MS * 3, FAILURE_COOLDOWN_MS * 12];
 const MAX_MANIFEST_BYTES = 64 * 1024;
 
 async function readBoundedManifest(response) {
@@ -36,12 +37,21 @@ async function readBoundedManifest(response) {
 }
 
 async function checkForUpdates({ target, currentVersion, isActive,
-  fetchManifest = globalThis.fetch, timeoutMs = 5000 }) {
+  fetchManifest = globalThis.fetch, timeoutMs = 5000, etagState }) {
   if (!isActive()) return;
   const directory = target.releaseDirectory.replaceAll("\\", "/");
+  const headers = etagState?.etag ? { "If-None-Match": etagState.etag } : undefined;
   const response = await fetchManifest(`https://pofis.app/releases/${directory}/latest.json`, {
-    signal: AbortSignal.timeout(timeoutMs), cache: "no-store", credentials: "omit", redirect: "error",
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    ...(headers ? { headers } : {}),
   });
+  if (response.status === 304 && etagState) {
+    etagState.etag = response.headers?.get?.("etag") ?? etagState.etag;
+    return isActive() ? etagState.lastResult : undefined;
+  }
   if (!response.ok) throw new Error(ui.desktop.versionUnavailable);
   const manifest = await readBoundedManifest(response);
   const current = versionParts(currentVersion);
@@ -52,8 +62,15 @@ async function checkForUpdates({ target, currentVersion, isActive,
     throw new Error(ui.desktop.invalidVersionInfo);
   }
   const difference = next.findIndex((part, index) => part !== current[index]);
-  if (difference === -1 || next[difference] < current[difference] || !isActive()) return;
-  return { currentVersion, version: manifest.version, platform: target.platform };
+  if (!isActive()) return;
+  const result = difference === -1 || next[difference] < current[difference]
+    ? undefined
+    : { currentVersion, version: manifest.version, platform: target.platform };
+  if (etagState) {
+    etagState.etag = response.headers?.get?.("etag") ?? null;
+    etagState.lastResult = result;
+  }
+  return result;
 }
 
 function createUpdateScheduler({
@@ -61,8 +78,14 @@ function createUpdateScheduler({
   onUpdate,
   onError = () => {},
   initialDelayMs = 3000,
+  initialJitterMs = 0,
+  random = Math.random,
   intervalMs = UPDATE_CHECK_INTERVAL_MS,
   failureCooldownMs = FAILURE_COOLDOWN_MS,
+  failureBackoffMs = [failureCooldownMs, failureCooldownMs * 3, failureCooldownMs * 12],
+  stateFilePath = null,
+  currentVersion = null,
+  warn = console.warn,
   now = Date.now,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
@@ -73,13 +96,66 @@ function createUpdateScheduler({
   let inFlight = null;
   let lastCheckedAt = 0;
   let lastCheckFailed = false;
+  let failureCount = 0;
+  let hadUpdate = false;
   let initialPending = true;
   let initialCleared = false;
+
+  if (stateFilePath) {
+    try {
+      const saved = JSON.parse(readFileSync(stateFilePath, "utf8"));
+      const savedCheckedAt = typeof saved?.lastCheckedAt === "number" && Number.isFinite(saved.lastCheckedAt)
+        ? saved.lastCheckedAt : 0;
+      const versionMatches = !currentVersion || !saved?.checkedVersion || saved.checkedVersion === currentVersion;
+      if (savedCheckedAt > 0 && savedCheckedAt <= now() && versionMatches) {
+        lastCheckedAt = savedCheckedAt;
+        lastCheckFailed = Boolean(saved?.lastCheckFailed);
+        failureCount = Number.isInteger(saved?.failureCount) && saved.failureCount > 0 ? saved.failureCount : 0;
+        hadUpdate = Boolean(saved?.hadUpdate);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") warn("Pofis güncelleme denetim kaydı okunamadı.");
+    }
+  }
+
+  function failureDelay() {
+    if (!Array.isArray(failureBackoffMs) || failureBackoffMs.length === 0) return failureCooldownMs;
+    const index = Math.min(Math.max(0, failureCount - 1), failureBackoffMs.length - 1);
+    return failureBackoffMs[index];
+  }
+
+  function saveState() {
+    if (!stateFilePath) return;
+    const temp = `${stateFilePath}.${process.pid}.tmp`;
+    try {
+      mkdirSync(dirname(stateFilePath), { recursive: true });
+      writeFileSync(temp, JSON.stringify({
+        lastCheckedAt,
+        lastCheckFailed,
+        failureCount,
+        hadUpdate,
+        ...(currentVersion ? { checkedVersion: currentVersion } : {}),
+      }), { mode: 0o600 });
+      renameSync(temp, stateFilePath);
+    } catch {
+      try { rmSync(temp, { force: true }); } catch {}
+      warn("Pofis güncelleme denetim kaydı yazılamadı.");
+    }
+  }
+
+  const jitter = initialJitterMs > 0 ? Math.floor(Math.max(0, Math.min(1, random())) * initialJitterMs) : 0;
+  const baseDelay = initialDelayMs + jitter;
+  let startupDelay = baseDelay;
+  if (lastCheckedAt > 0 && !hadUpdate) {
+    const requiredGap = lastCheckFailed ? failureDelay() : intervalMs;
+    const remaining = requiredGap - (now() - lastCheckedAt);
+    if (remaining > 0) startupDelay = Math.max(baseDelay, remaining);
+  }
 
   const initialTimer = setTimeoutFn(() => {
     initialPending = false;
     void checkNow();
-  }, initialDelayMs);
+  }, startupDelay);
   initialTimer?.unref?.();
 
   function checkNow() {
@@ -95,6 +171,9 @@ function createUpdateScheduler({
       .then(result => {
         lastCheckedAt = now();
         lastCheckFailed = false;
+        failureCount = 0;
+        hadUpdate = Boolean(result);
+        saveState();
         if (stopped) return { status: "up-to-date", update: null };
         if (result) {
           onUpdate(result);
@@ -105,6 +184,8 @@ function createUpdateScheduler({
       .catch(error => {
         lastCheckedAt = now();
         lastCheckFailed = true;
+        failureCount++;
+        saveState();
         if (!stopped) onError(error);
         return { status: "error", update: null };
       })
@@ -124,7 +205,7 @@ function createUpdateScheduler({
     checkNow,
     onResume() {
       if (stopped) return;
-      const requiredGap = lastCheckFailed ? failureCooldownMs : intervalMs;
+      const requiredGap = lastCheckFailed ? failureDelay() : intervalMs;
       if (lastCheckedAt > 0 && now() - lastCheckedAt < requiredGap) return;
       void checkNow();
     },
@@ -196,4 +277,4 @@ function createUpdateNotifier({
   };
 }
 
-module.exports = { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS, FAILURE_COOLDOWN_MS };
+module.exports = { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS, FAILURE_COOLDOWN_MS, FAILURE_BACKOFF_MS };

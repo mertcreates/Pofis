@@ -91,7 +91,7 @@ test("DemoLocalPreview yeni 1.3/1.4 durum ve modal önizlemelerini oluşturur", 
   const holidayUncoveredHtml = load(renderToStaticMarkup(
     <DemoLocalPreview scenario="plan-holiday-uncovered" today="2026-10-16" notes={[]} />,
   ));
-  expect(holidayUncoveredHtml(".demo-notice-help").text()).toContain("2028");
+  expect(holidayUncoveredHtml(".demo-notice-help").text()).toContain("2029");
   expect(holidayUncoveredHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openPlan);
 
   const momentsHtml = load(renderToStaticMarkup(

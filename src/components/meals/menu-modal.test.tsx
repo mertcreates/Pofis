@@ -85,7 +85,8 @@ test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, genel
   expect(await resolveWebMealImage("Meyve", unexpectedFetch)).toBeNull();
   expect(calls).toBe(0);
 
-  // Geçici 500 hatası sessiz null döner ve önbelleğe yazılmaz; sonraki deneme tekrar dener.
+  // Geçici 500 hatası sessiz null döner ve 5 dakikalık soğuma sonrası önbelleği zehirlemeden yeniden dener.
+  let now = 1_700_000_000_000;
   let attempt = 0;
   const flakyFetch = (async () => {
     attempt++;
@@ -105,11 +106,15 @@ test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, genel
     });
   }) as unknown as typeof fetch;
 
-  expect(await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch)).toBeNull();
-  const recovered = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch);
+  expect(await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now)).toBeNull();
+  expect(await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now)).toBeNull();
+  expect(attempt).toBe(1);
+
+  now += 5 * 60 * 1000;
+  const recovered = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now);
   expect(recovered?.source).toBe("web");
   expect(recovered?.wikiTitle).toBe("Su böreği");
-  const cached = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch);
+  const cached = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now);
   expect(cached?.src).toBe(recovered?.src);
   expect(attempt).toBe(2);
 

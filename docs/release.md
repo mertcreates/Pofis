@@ -50,7 +50,7 @@ Son yayımlanan sürümden bu yana kullanıcıya yansıyan değişiklikleri anla
 
 Begin sürüm eşleşmesini ve katalog biçimini taslak oluşturmadan önce doğrular. Uygulama ve yayın hazırlığı aynı [katalog doğrulayıcısını](../src/domain/changelog.ts) kullanır. Uygulama gösterim için madde metinlerinin çevresindeki boşluğu temizler; prepare özgün kataloğu `public/releases/changelog.json` yoluna kopyalar. Publish hazırlanan dosyanın kaynakla tam eşleşmesini sürümü yayımlamadan önce kontrol eder. Canlı HTTPS kabulü de aynı içerikle birlikte yukarıdaki başlıkları doğrular.
 
-Sürüm geçmişini destekleyen uygulamalar `/api/changelog` üzerinden public kataloğu okur. Public kataloğun ilk sürümü paket kataloğundaki ilk sürümle aynı veya daha yeniyse public içerik kullanılır. Daha eski katalog, ağ veya içerik hatasında paketle gelen geçmiş korunur. Görünüm ve gezinme [tasarım rehberindedir](../DESIGN.md#sürüm-geçmişi).
+Sürüm geçmişini destekleyen uygulamalar `/api/changelog` üzerinden public kataloğu okur; [sunucu adaptörü](../src/server/changelog.ts) yanıtı 6 saat önbellekte tutar, `ETag` (`If-None-Match` / `304`) ile yeniler ve ağ/HTTP hatasında üstel geri çekilme (`15 dk → 1 sa → 6 sa`) uygular. Public kataloğun ilk sürümü paket kataloğundaki ilk sürümle aynı veya daha yeniyse public içerik kullanılır. Daha eski katalog, ağ veya içerik hatasında son bilinen geçerli içerik ya da paketle gelen geçmiş korunur. Görünüm ve gezinme [tasarım rehberindedir](../DESIGN.md#sürüm-geçmişi).
 
 ### GitHub sürüm notları
 

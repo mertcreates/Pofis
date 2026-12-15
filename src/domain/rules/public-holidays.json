@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "revision": 1,
   "updatedAt": "2026-12-15",
-  "years": [2026, 2027],
+  "years": [2026, 2027, 2028],
   "holidays": [
     { "date": "2026-01-01", "name": "Yılbaşı", "kind": "full" },
     { "date": "2026-03-19", "name": "Ramazan Bayramı Arifesi", "kind": "half" },
@@ -12,7 +12,8 @@
     { "date": "2026-04-23", "name": "Ulusal Egemenlik ve Çocuk Bayramı", "kind": "full" },
     { "date": "2026-05-01", "name": "Emek ve Dayanışma Günü", "kind": "full" },
     { "date": "2026-05-19", "name": "Atatürk’ü Anma, Gençlik ve Spor Bayramı", "kind": "full" },
-    { "date": "2026-05-26", "name": "Kurban Bayramı Arifesi", "kind": "half" },
+    { "date": "2026-05-25", "name": "Kurban Bayramı İdari İzni", "kind": "full" },
+    { "date": "2026-05-26", "name": "Kurban Bayramı Arifesi (İdari İzin)", "kind": "full" },
     { "date": "2026-05-27", "name": "Kurban Bayramı (1. Gün)", "kind": "full" },
     { "date": "2026-05-28", "name": "Kurban Bayramı (2. Gün)", "kind": "full" },
     { "date": "2026-05-29", "name": "Kurban Bayramı (3. Gün)", "kind": "full" },
@@ -36,6 +37,23 @@
     { "date": "2027-07-15", "name": "Demokrasi ve Millî Birlik Günü", "kind": "full" },
     { "date": "2027-08-30", "name": "Zafer Bayramı", "kind": "full" },
     { "date": "2027-10-28", "name": "Cumhuriyet Bayramı Arifesi", "kind": "half" },
-    { "date": "2027-10-29", "name": "Cumhuriyet Bayramı", "kind": "full" }
+    { "date": "2027-10-29", "name": "Cumhuriyet Bayramı", "kind": "full" },
+    { "date": "2028-01-01", "name": "Yılbaşı", "kind": "full" },
+    { "date": "2028-02-25", "name": "Ramazan Bayramı Arifesi", "kind": "half" },
+    { "date": "2028-02-26", "name": "Ramazan Bayramı (1. Gün)", "kind": "full" },
+    { "date": "2028-02-27", "name": "Ramazan Bayramı (2. Gün)", "kind": "full" },
+    { "date": "2028-02-28", "name": "Ramazan Bayramı (3. Gün)", "kind": "full" },
+    { "date": "2028-04-23", "name": "Ulusal Egemenlik ve Çocuk Bayramı", "kind": "full" },
+    { "date": "2028-05-01", "name": "Emek ve Dayanışma Günü", "kind": "full" },
+    { "date": "2028-05-04", "name": "Kurban Bayramı Arifesi", "kind": "half" },
+    { "date": "2028-05-05", "name": "Kurban Bayramı (1. Gün)", "kind": "full" },
+    { "date": "2028-05-06", "name": "Kurban Bayramı (2. Gün)", "kind": "full" },
+    { "date": "2028-05-07", "name": "Kurban Bayramı (3. Gün)", "kind": "full" },
+    { "date": "2028-05-08", "name": "Kurban Bayramı (4. Gün)", "kind": "full" },
+    { "date": "2028-05-19", "name": "Atatürk’ü Anma, Gençlik ve Spor Bayramı", "kind": "full" },
+    { "date": "2028-07-15", "name": "Demokrasi ve Millî Birlik Günü", "kind": "full" },
+    { "date": "2028-08-30", "name": "Zafer Bayramı", "kind": "full" },
+    { "date": "2028-10-28", "name": "Cumhuriyet Bayramı Arifesi", "kind": "half" },
+    { "date": "2028-10-29", "name": "Cumhuriyet Bayramı", "kind": "full" }
   ]
 }

@@ -3,7 +3,13 @@ const { EventEmitter } = require("node:events");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
-const { checkForUpdates, createUpdateScheduler, createUpdateNotifier, UPDATE_CHECK_INTERVAL_MS } = require("./updates.cjs");
+const {
+  checkForUpdates,
+  createUpdateScheduler,
+  createUpdateNotifier,
+  UPDATE_CHECK_INTERVAL_MS,
+  FAILURE_BACKOFF_MS,
+} = require("./updates.cjs");
 const { platformTarget } = require("./platform.cjs");
 const { installUpdateBridge, UPDATE_BRIDGE_KEYS } = require("./update-bridge.cjs");
 const { execFile } = require("../scripts/electron/exec-file.cjs");
@@ -47,6 +53,32 @@ test("platform manifest URL ve sayısal sürüm karşılaştırması; kapalı/ip
     let active = true;
     expect(await checkForUpdates({ ...f.options, isActive: () => active,
       fetchManifest: async () => { active = false; return Response.json(f.manifest); } })).toBeUndefined();
+
+    const etagState = { etag: null, lastResult: undefined };
+    let fetchCalls = 0;
+    const conditionalRequests = [];
+    const conditionalFetch = async (url, options) => {
+      fetchCalls++;
+      conditionalRequests.push({ url, headers: options?.headers });
+      if (fetchCalls === 1) {
+        return new Response(JSON.stringify(f.manifest), {
+          status: 200,
+          headers: { "Content-Type": "application/json", etag: '"manifest-1"' },
+        });
+      }
+      return new Response(null, { status: 304, headers: { etag: '"manifest-1"' } });
+    };
+    expect(await checkForUpdates({ ...f.options, fetchManifest: conditionalFetch, etagState })).toEqual({
+      currentVersion: "0.1.0",
+      version: "0.1.1",
+      platform: "win32",
+    });
+    expect(await checkForUpdates({ ...f.options, fetchManifest: conditionalFetch, etagState })).toEqual({
+      currentVersion: "0.1.0",
+      version: "0.1.1",
+      platform: "win32",
+    });
+    expect(conditionalRequests[1].headers).toEqual({ "If-None-Match": '"manifest-1"' });
   }
 });
 
@@ -385,4 +417,158 @@ test("preload pofisUpdates köprüsü UPDATE_BRIDGE_KEYS sözleşmesiyle eşleş
     console.log(JSON.stringify(Object.keys(exposed.pofisUpdates).sort()));
   `], { windowsHide: true });
   expect(JSON.parse(stdout.trim())).toEqual(UPDATE_BRIDGE_KEYS);
+});
+
+test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata backoff uygular", async () => {
+  expect(FAILURE_BACKOFF_MS).toEqual([10 * 60 * 1000, 30 * 60 * 1000, 120 * 60 * 1000]);
+  const dir = mkdtempSync(join(tmpdir(), "pofis-update-state-"));
+  const stateFilePath = join(dir, "update-check-state.json");
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  try {
+    let clock = 100_000_000;
+    let checkCalls = 0;
+    let nextResult = undefined;
+    let nextError = null;
+    const timeouts = [];
+    const clearedTimeouts = [];
+
+    const first = createUpdateScheduler({
+      check: () => {
+        checkCalls++;
+        if (nextError) return Promise.reject(nextError);
+        return Promise.resolve(nextResult);
+      },
+      onUpdate: () => {},
+      onError: () => {},
+      initialDelayMs: 3000,
+      initialJitterMs: 10_000,
+      random: () => 0.5,
+      stateFilePath,
+      currentVersion: "1.5.0",
+      now: () => clock,
+      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
+      clearTimeoutFn: id => clearedTimeouts.push(id),
+      setIntervalFn: fn => ({ fn }),
+      clearIntervalFn: () => {},
+    });
+
+    // Jitter: 3000 + Math.floor(0.5 * 10000) = 8000 ms.
+    expect(timeouts[0].ms).toBe(8000);
+    timeouts[0].fn();
+    await flush();
+    expect(checkCalls).toBe(1);
+    first.stop();
+
+    // 1 saat sonra yeniden açılışta kalan 23 saat beklenir; elle checkNow bekleyen timer'ı iptal edip hemen çalışır.
+    clock += 60 * 60 * 1000;
+    const second = createUpdateScheduler({
+      check: () => {
+        checkCalls++;
+        if (nextError) return Promise.reject(nextError);
+        return Promise.resolve(nextResult);
+      },
+      onUpdate: () => {},
+      onError: () => {},
+      initialDelayMs: 3000,
+      initialJitterMs: 10_000,
+      random: () => 0.5,
+      stateFilePath,
+      currentVersion: "1.5.0",
+      now: () => clock,
+      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
+      clearTimeoutFn: id => clearedTimeouts.push(id),
+      setIntervalFn: fn => ({ fn }),
+      clearIntervalFn: () => {},
+    });
+    expect(timeouts[1].ms).toBe(23 * 60 * 60 * 1000);
+    await second.checkNow();
+    expect(checkCalls).toBe(2);
+    expect(clearedTimeouts).toContain(timeouts[1]);
+
+    // Ardışık hatalar üstel backoff uygular: 10 dk -> 30 dk -> 2 sa.
+    nextError = new Error("offline");
+    await second.checkNow();
+    expect(checkCalls).toBe(3);
+    clock += 10 * 60 * 1000;
+    second.onResume();
+    await flush();
+    expect(checkCalls).toBe(4);
+    clock += 29 * 60 * 1000;
+    second.onResume();
+    await flush();
+    expect(checkCalls).toBe(4);
+    clock += 60 * 1000;
+    second.onResume();
+    await flush();
+    expect(checkCalls).toBe(5);
+    clock += 119 * 60 * 1000;
+    second.onResume();
+    await flush();
+    expect(checkCalls).toBe(5);
+    clock += 60 * 1000;
+    nextError = null;
+    second.onResume();
+    await flush();
+    expect(checkCalls).toBe(6);
+    second.stop();
+
+    // Uygulama sürümü değiştiğinde eski durum sıfırlanır ve açılışta bekletilmez.
+    clock += 5 * 60 * 1000;
+    const upgraded = createUpdateScheduler({
+      check: () => Promise.resolve(undefined),
+      onUpdate: () => {},
+      initialDelayMs: 3000,
+      initialJitterMs: 10_000,
+      random: () => 0.5,
+      stateFilePath,
+      currentVersion: "1.5.1",
+      now: () => clock,
+      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
+      clearTimeoutFn: () => {},
+      setIntervalFn: fn => ({ fn }),
+      clearIntervalFn: () => {},
+    });
+    expect(timeouts[2].ms).toBe(8000);
+    upgraded.stop();
+
+    // Önceki denetim yeni sürüm bulduysa (hadUpdate: true) bellek dışı köprüyü doldurmak için açılışta beklenir.
+    nextResult = { currentVersion: "1.5.1", version: "1.6.0", platform: "win32" };
+    const found = createUpdateScheduler({
+      check: () => Promise.resolve(nextResult),
+      onUpdate: () => {},
+      initialDelayMs: 3000,
+      initialJitterMs: 10_000,
+      random: () => 0.5,
+      stateFilePath,
+      currentVersion: "1.5.1",
+      now: () => clock,
+      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
+      clearTimeoutFn: () => {},
+      setIntervalFn: fn => ({ fn }),
+      clearIntervalFn: () => {},
+    });
+    await found.checkNow();
+    found.stop();
+
+    clock += 60_000;
+    const reopenedWithUpdate = createUpdateScheduler({
+      check: () => Promise.resolve(nextResult),
+      onUpdate: () => {},
+      initialDelayMs: 3000,
+      initialJitterMs: 10_000,
+      random: () => 0.5,
+      stateFilePath,
+      currentVersion: "1.5.1",
+      now: () => clock,
+      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
+      clearTimeoutFn: () => {},
+      setIntervalFn: fn => ({ fn }),
+      clearIntervalFn: () => {},
+    });
+    expect(timeouts.at(-1).ms).toBe(8000);
+    reopenedWithUpdate.stop();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

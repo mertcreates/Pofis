@@ -975,13 +975,25 @@ test("günün yemek menüsü ve giriş alındığında günün özeti bildirimle
     expect(delivered).toHaveLength(0);
     expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]).toBeUndefined();
 
+    // Boş menü sonucu 15 dakika önbellekte tutulur; sonraki tick'lerde gereksiz readMeal yapılmaz.
     currentMeal = { summary: "Orman Kebabı · Hünkar Beğendi", detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi" };
     f.time("12:15:20");
     await runtime.tick();
+    expect(mealReads).toBe(1);
+    expect(delivered).toHaveLength(0);
+
+    await runtime.save({
+      ...defaultNotificationPreferences(),
+      dailyMeal: { native: true, telegram: false },
+      mealTime: "12:35",
+    });
+    f.time("12:35:05");
+    await runtime.tick();
+    expect(mealReads).toBe(2);
     expect(delivered).toEqual([{ title: "Bugünün yemeği", body: "Orman Kebabı · Hünkar Beğendi" }]);
     expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]?.state).toBe("accepted");
 
-    f.time("12:15:40");
+    f.time("12:35:40");
     await runtime.tick();
     expect(delivered).toHaveLength(1);
     runtime.pause();

@@ -35,9 +35,10 @@ import {
 } from "./work-plan";
 import { readStoredPlans } from "../../lib/plan-storage.js";
 
-test("2026 ve 2027 resmî tatilleri geçerli takvim tarihlerinden ve hafta içi izinlerinden oluşur", () => {
+test("2026–2028 resmî tatilleri geçerli takvim tarihlerinden ve hafta içi izinlerinden oluşur", () => {
   expect(PUBLIC_HOLIDAYS.some(h => h.date.startsWith("2026-"))).toBe(true);
   expect(PUBLIC_HOLIDAYS.some(h => h.date.startsWith("2027-"))).toBe(true);
+  expect(PUBLIC_HOLIDAYS.some(h => h.date.startsWith("2028-"))).toBe(true);
   const seen = new Set<string>();
   const issues: string[] = [];
   for (const holiday of PUBLIC_HOLIDAYS) {
@@ -58,6 +59,10 @@ test("2026 ve 2027 resmî tatilleri geçerli takvim tarihlerinden ve hafta içi 
   expect(weekday("2027-05-01")).toBe(5);
   expect(weekHolidayLeaveDays("2027-04-26")).toEqual({ full: [], half: [] });
 
+  // 25 Mayıs 2026 haftası: Pazartesi–Cuma (0..4) idari izin ve Kurban Bayramı.
+  expect(publicHolidayForDate("2026-05-25")?.kind).toBe("full");
+  expect(publicHolidayForDate("2026-05-26")?.kind).toBe("full");
+  expect(weekHolidayLeaveDays("2026-05-25")).toEqual({ full: [0, 1, 2, 3, 4], half: [] });
   // 26 Ekim 2026 haftası: Çarşamba (2) arife, Perşembe (3) Cumhuriyet Bayramı.
   expect(weekHolidayLeaveDays("2026-10-26")).toEqual({ full: [3], half: [2] });
   expect(weekPublicHolidays("2026-10-26")[3]?.name).toBe("Cumhuriyet Bayramı");
@@ -65,6 +70,8 @@ test("2026 ve 2027 resmî tatilleri geçerli takvim tarihlerinden ve hafta içi 
   expect(weekHolidayLeaveDays("2027-03-08")).toEqual({ full: [1, 2, 3], half: [0] });
   // 17 Mayıs 2027 haftası: Pazartesi–Çarşamba (0,1,2) Kurban Bayramı & 19 Mayıs çakışması.
   expect(weekHolidayLeaveDays("2027-05-17")).toEqual({ full: [0, 1, 2], half: [] });
+  // 1 Mayıs 2028 haftası: Pazartesi (0) Emek ve Dayanışma Günü, Perşembe (3) Kurban Arifesi, Cuma (4) Kurban 1. Gün.
+  expect(weekHolidayLeaveDays("2028-05-01")).toEqual({ full: [0, 4], half: [3] });
 });
 
 test("resmî tatil haftasında plan ve hedef otomatik düşer; kayıtsız gün izin modalı tam tatili sormaz", () => {
@@ -159,22 +166,23 @@ test("resmî tatil kapsamı mevcut yılı içerir ve kapsam dışı haftalar tes
     expect(PUBLIC_HOLIDAYS.filter(h => h.date.startsWith(`${year}-`)).length).toBeGreaterThanOrEqual(15);
   }
   expect(PUBLIC_HOLIDAY_MIN_YEAR).toBe(2026);
-  expect(PUBLIC_HOLIDAY_MAX_YEAR).toBe(2027);
+  expect(PUBLIC_HOLIDAY_MAX_YEAR).toBe(2028);
 
   expect(isPublicHolidayYearCovered(2026)).toBe(true);
   expect(isPublicHolidayYearCovered(2027)).toBe(true);
+  expect(isPublicHolidayYearCovered(2028)).toBe(true);
   expect(isPublicHolidayYearCovered("2026-10-29")).toBe(true);
   expect(isPublicHolidayYearCovered(2025)).toBe(false);
-  expect(isPublicHolidayYearCovered(2028)).toBe(false);
-  expect(isPublicHolidayYearCovered("2028-01-03")).toBe(false);
+  expect(isPublicHolidayYearCovered(2029)).toBe(false);
+  expect(isPublicHolidayYearCovered("2029-01-01")).toBe(false);
   expect(isPublicHolidayYearCovered("gecersiz")).toBe(false);
   expect(isPublicHolidayYearCovered(NaN)).toBe(false);
 
   expect(weekHolidayCoverageIssue("2026-10-26")).toBeNull();
-  expect(weekHolidayCoverageIssue("2027-12-27")).toBeNull();
+  expect(weekHolidayCoverageIssue("2028-12-25")).toBeNull();
   expect(weekHolidayCoverageIssue("2025-01-06")).toBe(2025);
-  expect(weekHolidayCoverageIssue("2028-01-03")).toBe(2028);
-  expect(weekHolidayCoverageIssue("2028-12-25")).toBe(2028);
+  expect(weekHolidayCoverageIssue("2029-01-01")).toBe(2029);
+  expect(weekHolidayCoverageIssue("2029-12-24")).toBe(2029);
 
   const currentYear = Number(dateKey(Date.now()).slice(0, 4));
   expect(isPublicHolidayYearCovered(currentYear)).toBe(true);
@@ -202,9 +210,9 @@ test("parsePublicHolidayCatalog geçerli JSON kataloğunu dondurur ve bozuk alan
   expect(() =>
     parsePublicHolidayCatalog({
       ...BUNDLED_PUBLIC_HOLIDAY_CATALOG,
-      years: [2026, 2027, 2028],
+      years: [2026, 2027, 2028, 2029],
     }),
-  ).toThrow("kayıt eksik: 2028");
+  ).toThrow("kayıt eksik: 2029");
   expect(() =>
     parsePublicHolidayCatalog({
       ...BUNDLED_PUBLIC_HOLIDAY_CATALOG,
@@ -228,12 +236,12 @@ test("dinamik katalog güncellemesi idari izinle 9 günlük bayramı ve yeni yı
       schemaVersion: 1,
       revision: 2,
       updatedAt: "2027-02-20",
-      years: [2026, 2027, 2028],
+      years: [2026, 2027, 2028, 2029],
       holidays: [
         ...BUNDLED_PUBLIC_HOLIDAY_CATALOG.holidays.filter((h) => h.date !== "2027-03-08"),
         { date: "2027-03-08", name: "Ramazan Bayramı İdari İzni (Arife)", kind: "full" },
         { date: "2027-03-12", name: "Ramazan Bayramı İdari İzni", kind: "full" },
-        { date: "2028-01-01", name: "Yılbaşı", kind: "full" },
+        { date: "2029-01-01", name: "Yılbaşı", kind: "full" },
       ],
     });
 
@@ -259,14 +267,14 @@ test("dinamik katalog güncellemesi idari izinle 9 günlük bayramı ve yeni yı
       totalBreakDays: 9,
     });
 
-    // Eklenen 2028 yılı kapsanır.
-    expect(isPublicHolidayYearCovered(2028)).toBe(true);
-    expect(weekHolidayCoverageIssue("2028-01-03")).toBeNull();
+    // Eklenen 2029 yılı kapsanır.
+    expect(isPublicHolidayYearCovered(2029)).toBe(true);
+    expect(weekHolidayCoverageIssue("2029-01-01")).toBeNull();
   } finally {
     unsubscribe();
     resetPublicHolidayCatalog();
     expect(getPublicHolidayCatalogVersion()).toBeGreaterThanOrEqual(initialVersion + 1);
-    expect(isPublicHolidayYearCovered(2028)).toBe(false);
+    expect(isPublicHolidayYearCovered(2029)).toBe(false);
     expect(weekHolidayLeaveDays("2027-03-08")).toEqual({ full: [1, 2, 3], half: [0] });
   }
 });

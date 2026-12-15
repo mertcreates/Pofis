@@ -54,7 +54,6 @@ test("ChangelogHistory kurulu sürümden yeni sürümlerde Yeni sürüm rozetini
   ));
 
   expect(html("#surum-1-5-0 .changelog-badge.is-new").text()).toBe("Yeni sürüm");
-  expect(html("#surum-1-4-1 .changelog-badge.is-new").text()).toBe("Yeni sürüm");
   expect(html("#surum-1-4-0 .changelog-badge.is-new").text()).toBe("Yeni sürüm");
   expect(html("#surum-1-3-0 .changelog-badge.is-current").text()).toBe("Bu sürüm");
   expect(html("#surum-1-3-0").attr("aria-current")).toBe("true");

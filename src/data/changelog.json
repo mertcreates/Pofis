@@ -2,38 +2,20 @@
   {
     "version": "1.5.0",
     "publishedOn": "2026-12-15",
-    "summary": "KKYS’den yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi, uzaktan güncellenen resmî tatil takvimi ve çalışma hızı iyileştirmeleri.",
+    "summary": "KKYS’den yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi ve çalışma hızı iyileştirmeleri.",
     "features": [
-      "Yıllık izin: KKYS’den yıllık izin durumunu, varsa sendikal izinle birlikte toplam kalan gününü, planlanan günlerini, sonraki hakediş tarihini ve izin geçmişini tek ekranda görebilirsin. KKYS oturumu yalnızca bu sayfayı açtığında kurulur ve PDKS oturumundan ayrı çalışır.",
-      "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini renk körü dostu gün şeridiyle önizleyebilirsin. Yaklaşan uzun tatil fırsatları tek tıkla denenebiliyor.",
-      "Mesai planına izin aktarımı: Onaylı ve onay yolundaki izinlerin uygun iş günlerini Mesai planına İzinli gün olarak ekleyip çıkarabilir, ekleme sonrası tek tıkla geri alabilirsin. KKYS’de iptal edilen izin planda kalırsa veya izinli günde PDKS kaydı oluşursa uyarı görürsün.",
-      "Yıllık dağılım ve filtreler: İzin geçmişini yıla ve tıklanabilir 12 aylık şeride göre süzebilir, iptal edilen kayıtları isteğe bağlı açıp kapatabilirsin.",
-      "Dinamik resmî tatil takvimi: Türkiye resmî tatilleri ve arife günleri artık yeni uygulama sürümü beklemeden arka planda güncelleniyor.",
-      "Canlı bildirim önizlemesi: Bildirim ayarlarında sağ sütundaki Örnek görünüm kartı, seçtiğin veya üzerine geldiğin hatırlatmanın gerçek Masaüstü ve Telegram mesajını seçili ön süre ve yemek saatine göre canlı gösteriyor."
+      "Yıllık izin: KKYS’den kalan iznini (varsa sendikal izinle birlikte), sonraki hakediş tarihini ve izin geçmişini tek ekranda görebilir, geçmişi yıl ve aya göre süzebilirsin. KKYS bağlantısı yalnızca bu sayfayı açtığında kurulur ve PDKS oturumundan ayrı çalışır.",
+      "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini görebilir; yaklaşan uzun tatil fırsatlarını tek tıkla deneyebilirsin.",
+      "Mesai planı eşitlemesi: Onaylı ve onay yolundaki izinlerini Mesai planına tek tıkla ekleyip çıkarabilir, ekleme sonrası geri alabilirsin. İptal edilen bir izin planda kalırsa veya izinli günde giriş-çıkış kaydı oluşursa uyarı görürsün.",
+      "Canlı bildirim önizlemesi: Bildirim ayarlarında hatırlatmaların Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre canlı inceleyebilirsin.",
+      "Güncel resmî tatiller: Türkiye resmî tatilleri ve arife günleri yeni sürüm beklemeden otomatik güncellenir."
     ],
     "fixes": [
-      "Windows yüksek DPI ekranlarda Yıllık izin takvim açılır penceresinde beliren gereksiz kaydırma çubuğu düzeltildi."
+      "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve kaldığı yerden devam desteğiyle düzeltildi."
     ],
     "maintenance": [
-      "Yemek menüsü: TRT kaynağının yalnızca bugünün menüsünü sunması üzerine tarih seçici ve haftalık görünüm kaldırılarak bugünün menüsüne sadeleştirildi.",
-      "Uygulama genelinde köşe yuvarlaklıkları, iç boşluklar ve kenar boşlukları ortak tasarım tokenlarına hizalandı.",
-      "Arayüz metinleri, Pofi notları ve yemek yorumları daha doğal Türkçe ve tutarlı yazım kurallarıyla güncellendi.",
-      "Çalışma hızı: Kapanmış geçmiş günler oturum belleğinde tutularak geçmiş hafta ve Ofis ritmi geçişleri hızlandırıldı; PDKS ve KKYS HTML ayrıştırması tek geçişe indirildi ve KKYS ilk sayfa verileri paralel yüklenir hâle getirildi.",
-      "Masaüstü ve arayüz akıcılığı: Açılışta yinelenen oturum ve rapor istekleri azaltıldı, Pofi Mini ana pencere hazır olduktan sonra arka planda sessizce ön yüklenir hâle getirildi ve canlı saat tiklerinde değişmeyen panellerin yeniden çizimi önlendi."
-    ]
-  },
-  {
-    "version": "1.4.1",
-    "publishedOn": "2026-12-14",
-    "summary": "Kapsamlı çalışma hızı iyileştirmeleri, daha hafif masaüstü açılışı, daha dayanıklı kurulum indirmeleri ve Next.js güncellemesi.",
-    "fixes": [
-      "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve yarım kalan indirmeyi sürdürme desteğiyle düzeltildi."
-    ],
-    "maintenance": [
-      "Masaüstü uygulama açılışında sunucu başlatma ve yerel ağ istekleri doğrudan loopback yönlendirmesiyle hızlandırıldı; Pofi Mini ilk açılışta hazırlanır hâle getirildi.",
-      "Ana ekran ve Pofi Mini canlı saat güncellemeleri yalnızca etkin açık giriş varken saniyelik, aksi hâlde dakikalık çalışacak biçimde sadeleştirildi.",
-      "Telegram komut yoklamasında uzun yoklama ve hata durumunda üstel bekleme eklendi; geçmiş haftaya geçerken ve oturum değişmeden plan kaydederken gereksiz yenilemeler kaldırıldı.",
-      "Takvim hesaplamaları, Bize Özel filtreleme ve arama deneyimi, mesai planı düzenleyicisi, Pofi not kataloğu, yemek yorumu eşleştirmesi, oturum temizliği ve çok sayfalı PDKS yüklemeleri hızlandırıldı; ana sayfa başlangıç yükünden demo modülleri ayrıldı.",
+      "Yemek menüsü: TRT kaynağının yalnızca bugünün menüsünü sunması üzerine tarih seçici ve haftalık görünüm kaldırıldı.",
+      "Yan menü sadeleştirildi; masaüstü açılışı, geçmiş hafta geçişleri ve genel arayüz akıcılığı hızlandırıldı.",
       "Next.js 16.5.1 sürümüne yükseltildi."
     ]
   },

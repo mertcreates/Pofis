@@ -360,9 +360,12 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       miniPrepareTimer.unref?.();
     }
     if (app.isPackaged && !scenarioMode) {
+      const updateEtagState = { etag: null, lastResult: undefined };
       updateScheduler = createUpdateScheduler({
         check: () => checkForUpdates({
-          target, currentVersion: app.getVersion(),
+          target,
+          currentVersion: app.getVersion(),
+          etagState: updateEtagState,
           isActive: () => !quitting && !reportingFailure && !window.isDestroyed() && !window.webContents.isDestroyed(),
         }),
         onUpdate: notifyUpdateAvailable,
@@ -370,6 +373,9 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
           // Update failures are optional diagnostics and must never fail application startup.
           console.warn(ui.diagnostics.updateCheckFailed);
         },
+        initialJitterMs: 17_000,
+        stateFilePath: join(app.getPath("userData"), "update-check-state.json"),
+        currentVersion: app.getVersion(),
       });
       powerMonitor.on("resume", onUpdateResume);
     }

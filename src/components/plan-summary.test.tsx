@@ -25,8 +25,8 @@ test("PlanEditor kapsam dışı resmî tatil yılında bilgi notu gösterir, kap
       days={[]}
       special={false}
       ready
-      week="2028-01-03"
-      today="2028-01-04"
+      week="2029-01-01"
+      today="2029-01-02"
       error=""
       targetSeconds={weeklyTarget(DEFAULT_WORK_PLAN)}
       onSave={() => true}
@@ -35,7 +35,7 @@ test("PlanEditor kapsam dışı resmî tatil yılında bilgi notu gösterir, kap
       onClose={() => {}}
     />,
   ));
-  expect(uncovered(".inline-notice-info").text()).toContain("2028 resmî tatilleri henüz eklenmedi.");
+  expect(uncovered(".inline-notice-info").text()).toContain("2029 resmî tatilleri henüz eklenmedi.");
 
   const covered = load(renderToStaticMarkup(
     <PlanEditor

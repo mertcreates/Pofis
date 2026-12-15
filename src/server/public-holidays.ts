@@ -8,9 +8,14 @@ import {
 import { ui } from "@/lib/ui-text.js";
 
 export const PUBLIC_HOLIDAYS_URL =
-  "https://raw.githubusercontent.com/mertcreates/pofis-landing/main/public/releases/public-holidays.json";
+  "https://pofis.app/releases/public-holidays.json";
 
-const CACHE_MS = 15 * 60 * 1000;
+export const PUBLIC_HOLIDAYS_CACHE_MS = 24 * 60 * 60 * 1000;
+export const PUBLIC_HOLIDAYS_FAILURE_BACKOFF_MS = [
+  15 * 60 * 1000,
+  60 * 60 * 1000,
+  6 * 60 * 60 * 1000,
+] as const;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 
 type PublicHolidaysFetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
@@ -44,8 +49,8 @@ async function readBoundedJson(response: Response, maxBytes: number): Promise<un
 }
 
 /**
- * Creates a TTL-cached GitHub raw public-holiday catalog loader with bundled offline fallback
- * and bounded JSON validation.
+ * Creates a 24h TTL-cached, ETag-conditional, backoff-protected public-holiday catalog loader
+ * with bundled offline fallback and bounded JSON validation.
  */
 export function createPublicHolidaysSource(
   fetchImpl?: PublicHolidaysFetch,
@@ -53,6 +58,9 @@ export function createPublicHolidaysSource(
 ) {
   let cache: { cachedAt: number; expiresAt: number; catalog: PublicHolidayCatalog } | null = null;
   let lastGood: PublicHolidayCatalog | null = null;
+  let etag: string | null = null;
+  let failureCount = 0;
+  let retryAfter = 0;
   let inFlight: Promise<PublicHolidayCatalog> | null = null;
   let resetGeneration = 0;
 
@@ -61,20 +69,36 @@ export function createPublicHolidaysSource(
     if (cache && now >= cache.cachedAt && now < cache.expiresAt) {
       return cache.catalog;
     }
+    if (retryAfter > 0 && now < retryAfter) {
+      return lastGood ?? BUNDLED_PUBLIC_HOLIDAY_CATALOG;
+    }
     if (inFlight) {
       return inFlight;
     }
 
     const activeFetch = fetchImpl ?? globalThis.fetch;
     const requestGeneration = resetGeneration;
+    const requestHeaders = etag && lastGood ? { "If-None-Match": etag } : undefined;
     const request = (async () => {
       try {
         const response = await activeFetch(PUBLIC_HOLIDAYS_URL, {
           cache: "no-store",
           credentials: "omit",
           redirect: "error",
+          ...(requestHeaders ? { headers: requestHeaders } : {}),
           signal: AbortSignal.timeout(5000),
         });
+        if (response.status === 304) {
+          if (!lastGood) throw new Error("HTTP 304");
+          const cachedAt = clock();
+          if (requestGeneration === resetGeneration) {
+            etag = response.headers?.get("etag") ?? etag;
+            failureCount = 0;
+            retryAfter = 0;
+            cache = { cachedAt, expiresAt: cachedAt + PUBLIC_HOLIDAYS_CACHE_MS, catalog: lastGood };
+          }
+          return lastGood;
+        }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const remote = parsePublicHolidayCatalog(await readBoundedJson(response, MAX_RESPONSE_BYTES));
         const catalog = isPreferredPublicHolidayCatalog(remote, BUNDLED_PUBLIC_HOLIDAY_CATALOG)
@@ -82,7 +106,10 @@ export function createPublicHolidaysSource(
           : BUNDLED_PUBLIC_HOLIDAY_CATALOG;
         const cachedAt = clock();
         if (requestGeneration === resetGeneration) {
-          cache = { cachedAt, expiresAt: cachedAt + CACHE_MS, catalog };
+          etag = response.headers?.get("etag") ?? null;
+          failureCount = 0;
+          retryAfter = 0;
+          cache = { cachedAt, expiresAt: cachedAt + PUBLIC_HOLIDAYS_CACHE_MS, catalog };
           lastGood = catalog;
           applyPublicHolidayCatalog(catalog);
         }
@@ -92,6 +119,13 @@ export function createPublicHolidaysSource(
           ui.serverDiagnostics.publicHolidaysRefreshFailed,
           error instanceof Error ? error.message : "UnknownError",
         );
+        if (requestGeneration === resetGeneration) {
+          const delay = PUBLIC_HOLIDAYS_FAILURE_BACKOFF_MS[
+            Math.min(failureCount, PUBLIC_HOLIDAYS_FAILURE_BACKOFF_MS.length - 1)
+          ];
+          failureCount++;
+          retryAfter = clock() + delay;
+        }
         return lastGood ?? BUNDLED_PUBLIC_HOLIDAY_CATALOG;
       }
     })().finally(() => {
@@ -106,6 +140,9 @@ export function createPublicHolidaysSource(
     resetGeneration++;
     cache = null;
     lastGood = null;
+    etag = null;
+    failureCount = 0;
+    retryAfter = 0;
     inFlight = null;
   }
 

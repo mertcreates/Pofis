@@ -1,12 +1,14 @@
 import { findLocalMealImage, type ResolvedMealImage } from "@/lib/meals/images";
 import { planWikipediaLookup } from "@/lib/meals/normalize";
 
-const USER_AGENT = "Pofis/1.4 (meal-image-fallback; +https://github.com/mert/pofis)";
+export const MEAL_IMAGE_USER_AGENT = "Pofis/1.5 (meal-image-fallback; +https://pofis.app; https://github.com/mertcreates/Pofis)";
 const TR_WIKI_API = "https://tr.wikipedia.org/w/api.php";
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 
 const HIT_TTL_MS = 24 * 60 * 60 * 1000;
 const MISS_TTL_MS = 6 * 60 * 60 * 1000;
+export const MEAL_IMAGE_UPSTREAM_BACKOFF_MS = [5 * 60 * 1000, 15 * 60 * 1000, 30 * 60 * 1000] as const;
+const MAX_RETRY_AFTER_MS = 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 const FETCH_TIMEOUT_MS = 4000;
 
@@ -104,11 +106,26 @@ function resolveRedirectedPage(data: WikiQueryResponse, titles: string[], itemKe
   return null;
 }
 
+function parseRetryAfterMs(response: Response, now: number): number | null {
+  const raw = response.headers?.get("retry-after")?.trim();
+  if (!raw) return null;
+  if (/^\d+$/u.test(raw)) {
+    const seconds = Number(raw);
+    if (!Number.isFinite(seconds) || seconds < 0) return null;
+    return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+  }
+  const parsed = Date.parse(raw);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(0, Math.min(parsed - now, MAX_RETRY_AFTER_MS));
+}
+
 async function fetchCommonsPages(
   fileTitles: string[],
   fetchImpl: MealFetch,
+  clock: () => number,
 ): Promise<{
   ok: boolean;
+  retryAfterMs?: number | null;
   normalized: Map<string, string>;
   pages: Map<string, CommonsPageEntry>;
 }> {
@@ -124,21 +141,26 @@ async function fetchCommonsPages(
   let commonsResponse: Response;
   try {
     commonsResponse = await fetchImpl(commonsUrl, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      headers: { "User-Agent": MEAL_IMAGE_USER_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   } catch {
-    return { ok: false, normalized: new Map(), pages: new Map() };
+    return { ok: false, retryAfterMs: null, normalized: new Map(), pages: new Map() };
   }
   if (!commonsResponse.ok) {
-    return { ok: false, normalized: new Map(), pages: new Map() };
+    return {
+      ok: false,
+      retryAfterMs: parseRetryAfterMs(commonsResponse, clock()),
+      normalized: new Map(),
+      pages: new Map(),
+    };
   }
 
   let commonsData: CommonsResponse;
   try {
     commonsData = (await commonsResponse.json()) as CommonsResponse;
   } catch {
-    return { ok: false, normalized: new Map(), pages: new Map() };
+    return { ok: false, retryAfterMs: null, normalized: new Map(), pages: new Map() };
   }
 
   const normalized = new Map((commonsData.query?.normalized ?? []).map((e) => [e.from, e.to]));
@@ -184,6 +206,20 @@ function buildCommonsResolvedImage(
 export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () => number = Date.now) {
   const cache = new Map<string, { expiresAt: number; image: ResolvedMealImage | null }>();
   const inFlight = new Map<string, Promise<ResolvedMealImage | null>>();
+  let upstreamFailures = 0;
+  let upstreamBlockedUntil = 0;
+
+  function recordUpstreamFailure(retryAfterMs: number | null | undefined, at: number) {
+    const baseBackoff =
+      MEAL_IMAGE_UPSTREAM_BACKOFF_MS[Math.min(upstreamFailures, MEAL_IMAGE_UPSTREAM_BACKOFF_MS.length - 1)];
+    upstreamFailures++;
+    upstreamBlockedUntil = Math.max(upstreamBlockedUntil, at + Math.max(baseBackoff, retryAfterMs ?? 0));
+  }
+
+  function clearUpstreamFailures() {
+    upstreamFailures = 0;
+    upstreamBlockedUntil = 0;
+  }
 
   function setCache(key: string, image: ResolvedMealImage | null, now: number) {
     for (const [k, entry] of cache) {
@@ -201,12 +237,13 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
 
   async function lookupCommonsFiles(commonsFiles: string[], displayTitle: string): Promise<{
     cacheable: boolean;
+    retryAfterMs?: number | null;
     image: ResolvedMealImage | null;
   }> {
     if (commonsFiles.length === 0) return { cacheable: true, image: null };
     const requestedTitles = commonsFiles.map((file) => `File:${file}`);
-    const fetched = await fetchCommonsPages(requestedTitles, fetchImpl);
-    if (!fetched.ok) return { cacheable: false, image: null };
+    const fetched = await fetchCommonsPages(requestedTitles, fetchImpl, clock);
+    if (!fetched.ok) return { cacheable: false, retryAfterMs: fetched.retryAfterMs, image: null };
 
     for (const title of requestedTitles) {
       const resolvedTitle = fetched.normalized.get(title) ?? title;
@@ -219,6 +256,7 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
 
   async function lookupOnWeb(titles: string[], itemKey: string): Promise<{
     cacheable: boolean;
+    retryAfterMs?: number | null;
     image: ResolvedMealImage | null;
   }> {
     if (titles.length === 0) return { cacheable: true, image: null };
@@ -239,27 +277,29 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
     let wikiResponse: Response;
     try {
       wikiResponse = await fetchImpl(wikiUrl, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        headers: { "User-Agent": MEAL_IMAGE_USER_AGENT, Accept: "application/json" },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
     } catch {
-      return { cacheable: false, image: null };
+      return { cacheable: false, retryAfterMs: null, image: null };
     }
-    if (!wikiResponse.ok) return { cacheable: false, image: null };
+    if (!wikiResponse.ok) {
+      return { cacheable: false, retryAfterMs: parseRetryAfterMs(wikiResponse, clock()), image: null };
+    }
 
     let wikiData: WikiQueryResponse;
     try {
       wikiData = (await wikiResponse.json()) as WikiQueryResponse;
     } catch {
-      return { cacheable: false, image: null };
+      return { cacheable: false, retryAfterMs: null, image: null };
     }
 
     const page = resolveRedirectedPage(wikiData, titles, itemKey);
     if (!page || !page.pageimage) return { cacheable: true, image: null };
 
     const fileTitle = `File:${page.pageimage}`;
-    const fetched = await fetchCommonsPages([fileTitle], fetchImpl);
-    if (!fetched.ok) return { cacheable: false, image: null };
+    const fetched = await fetchCommonsPages([fileTitle], fetchImpl, clock);
+    if (!fetched.ok) return { cacheable: false, retryAfterMs: fetched.retryAfterMs, image: null };
 
     const resolvedTitle = fetched.normalized.get(fileTitle) ?? fileTitle;
     const commonsPage = fetched.pages.get(resolvedTitle) ?? fetched.pages.get(fileTitle);
@@ -288,10 +328,16 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
     const pending = inFlight.get(plan.key);
     if (pending) return pending;
 
+    if (upstreamBlockedUntil > 0 && now < upstreamBlockedUntil) return null;
+
     const task = (async () => {
       if (plan.commonsFiles.length > 0) {
         const commonsOutcome = await lookupCommonsFiles(plan.commonsFiles, plan.displayName);
-        if (!commonsOutcome.cacheable) return null;
+        if (!commonsOutcome.cacheable) {
+          recordUpstreamFailure(commonsOutcome.retryAfterMs, clock());
+          return null;
+        }
+        clearUpstreamFailures();
         if (commonsOutcome.image) {
           setCache(plan.key, commonsOutcome.image, clock());
           return commonsOutcome.image;
@@ -299,9 +345,12 @@ export function createMealImageResolver(fetchImpl: MealFetch = fetch, clock: () 
       }
 
       const wikiOutcome = await lookupOnWeb(plan.exactTitles, plan.key);
-      if (wikiOutcome.cacheable) {
-        setCache(plan.key, wikiOutcome.image, clock());
+      if (!wikiOutcome.cacheable) {
+        recordUpstreamFailure(wikiOutcome.retryAfterMs, clock());
+        return null;
       }
+      clearUpstreamFailures();
+      setCache(plan.key, wikiOutcome.image, clock());
       return wikiOutcome.image;
     })().finally(() => inFlight.delete(plan.key));
 

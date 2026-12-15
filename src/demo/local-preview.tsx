@@ -625,7 +625,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   const activeToday = scenario === "plan-holidays"
     ? "2026-10-27"
     : scenario === "plan-holiday-uncovered"
-      ? "2028-01-04"
+      ? "2029-01-02"
       : today;
   const week = weekStart(activeToday);
   const plan = resolveStoredPlan(plans, week);

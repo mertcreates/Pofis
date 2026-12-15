@@ -31,6 +31,7 @@ type MealSnapshot = { summary: string; detail: string } | null;
 
 const TELEGRAM_COMMAND_MAX_AGE_MS = 5 * 60_000;
 const TELEGRAM_CONFLICT_BACKOFF_MS = 5 * 60_000;
+const EMPTY_MEAL_CACHE_MS = 15 * 60_000;
 
 type Dependencies = {
   store: NotificationStore;
@@ -142,18 +143,16 @@ export function createNotificationRuntime(deps: Dependencies) {
     if (!deps.readMeal) return { meal: null, unavailable: true };
     const currentTime = now();
     if (cachedMeal && cachedMeal.date === today) {
-      if (!cachedMeal.failed && currentTime - cachedMeal.fetchedAt < 60 * 60_000) {
-        return { meal: cachedMeal.meal, unavailable: false };
-      }
-      if (cachedMeal.failed && currentTime - cachedMeal.fetchedAt < 60_000) {
-        return { meal: null, unavailable: true };
+      const ttl = cachedMeal.failed ? 60_000 : cachedMeal.meal ? 60 * 60_000 : EMPTY_MEAL_CACHE_MS;
+      if (currentTime - cachedMeal.fetchedAt < ttl) {
+        return { meal: cachedMeal.meal, unavailable: cachedMeal.failed };
       }
     }
     if (mealInFlight && mealInFlight.date === today) return mealInFlight.promise;
     const startGeneration = generation;
     const run = deps.readMeal(today, controller.signal)
       .then((meal) => {
-        if (startGeneration === generation && meal) {
+        if (startGeneration === generation) {
           cachedMeal = { date: today, meal, fetchedAt: now(), failed: false };
         }
         return { meal, unavailable: false };

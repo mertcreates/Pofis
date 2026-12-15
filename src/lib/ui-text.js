@@ -588,7 +588,7 @@ export const ui = {
         stale: "Eski rapor",
         "storage-warning": "Depolama uyarısı",
         "plan-holidays": "Resmî tatil ve arife",
-        "plan-holiday-uncovered": "Kapsam dışı yıl (2028)",
+        "plan-holiday-uncovered": "Kapsam dışı yıl (2029)",
         "plan-storage": "Kayıt hatası",
         "week-leave-banner": "Haftalık izin uyarısı",
         "moments-empty": "Yakalanan anlar · boş",
@@ -604,7 +604,7 @@ export const ui = {
       localHelp: "Bu örnekte yaptığın değişiklikler tarayıcıya kaydedilmez.",
       holidaysHelp: "28–29 Ekim haftasını (Arife + Cumhuriyet Bayramı) plan düzenleyicide açar.",
       storageHelp: "Bu örnekte plan kaydedilemez; son plan korunur. Planı kapatıp yeniden açabilirsin.",
-      holidayUncoveredHelp: "2028 haftası için plan düzenleyiciyi açar.",
+      holidayUncoveredHelp: "2029 haftası için plan düzenleyiciyi açar.",
       weekLeaveBannerHelp: "Güncel haftada PDKS kaydıyla çakışan izin uyarısını ve kapatılabilir hatırlatma şeridini dene.",
       weekLeaveModes: {
         conflict: "Çakışma uyarısı",

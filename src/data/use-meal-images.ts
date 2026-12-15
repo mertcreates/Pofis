@@ -6,9 +6,12 @@ import { isGenericMealKey, normalizeMealLookupKey } from "@/lib/meals/normalize"
 import type { MealPresentation } from "@/lib/meals/presentation";
 
 const MAX_CLIENT_IMAGE_CACHE = 250;
+const MAX_CONCURRENT_WEB_LOOKUPS = 2;
+const CLIENT_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
 const SINGLE_DISH_SPLIT_RE = /\(\s*SEÇ\.?\s*\)|\s+-\s*|\s*-\s+/iu;
 
 const webImageCache = new Map<string, ResolvedMealImage | null>();
+const failedLookupUntil = new Map<string, number>();
 const inFlightRequests = new Map<string, Promise<ResolvedMealImage | null>>();
 
 function setBoundedWebCache(key: string, value: ResolvedMealImage | null) {
@@ -19,6 +22,16 @@ function setBoundedWebCache(key: string, value: ResolvedMealImage | null) {
     if (oldestKey !== undefined) webImageCache.delete(oldestKey);
   }
   webImageCache.set(key, value);
+}
+
+function setFailedLookupCooldown(key: string, expiresAt: number) {
+  if (failedLookupUntil.has(key)) {
+    failedLookupUntil.delete(key);
+  } else if (failedLookupUntil.size >= MAX_CLIENT_IMAGE_CACHE) {
+    const oldestKey = failedLookupUntil.keys().next().value;
+    if (oldestKey !== undefined) failedLookupUntil.delete(oldestKey);
+  }
+  failedLookupUntil.set(key, expiresAt);
 }
 
 function isAllowedImageSrc(src: unknown): src is string {
@@ -97,6 +110,7 @@ export async function resolveWebMealImage(
   dishName: string,
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
+  now: () => number = Date.now,
 ): Promise<ResolvedMealImage | null> {
   const local = findLocalMealImage(dishName);
   if (local) return local;
@@ -110,6 +124,13 @@ export async function resolveWebMealImage(
     return webImageCache.get(key) ?? null;
   }
 
+  const currentTime = now();
+  const blockedUntil = failedLookupUntil.get(key);
+  if (blockedUntil !== undefined) {
+    if (blockedUntil > currentTime) return null;
+    failedLookupUntil.delete(key);
+  }
+
   const pending = inFlightRequests.get(key);
   if (pending) return pending;
 
@@ -117,13 +138,23 @@ export async function resolveWebMealImage(
     try {
       const url = `/api/meals/image?${new URLSearchParams({ name: dishName })}`;
       const response = await fetcher(url, { cache: "no-store", signal });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        if (!signal?.aborted) setFailedLookupCooldown(key, now() + CLIENT_FAILURE_COOLDOWN_MS);
+        return null;
+      }
       const body: unknown = await response.json();
       const parsed = parseResolvedMealImagePayload(body);
-      if (!parsed.valid) return null;
+      if (!parsed.valid) {
+        if (!signal?.aborted) setFailedLookupCooldown(key, now() + CLIENT_FAILURE_COOLDOWN_MS);
+        return null;
+      }
+      failedLookupUntil.delete(key);
       setBoundedWebCache(key, parsed.image);
       return parsed.image;
-    } catch {
+    } catch (error) {
+      if (!signal?.aborted && !(error instanceof Error && error.name === "AbortError")) {
+        setFailedLookupCooldown(key, now() + CLIENT_FAILURE_COOLDOWN_MS);
+      }
       return null;
     } finally {
       inFlightRequests.delete(key);
@@ -139,6 +170,7 @@ export async function resolveWebMealImage(
  */
 export function clearWebMealImageCacheForTests() {
   webImageCache.clear();
+  failedLookupUntil.clear();
   inFlightRequests.clear();
 }
 
@@ -180,14 +212,25 @@ export function useMealImages(
       name: candidates.get(key) ?? key,
     }));
 
-    for (const entry of entries) {
-      void resolveWebMealImage(entry.name, fetch, controller.signal).then((image) => {
-        if (cancelled || controller.signal.aborted || !image) return;
+    let cursor = 0;
+    const workerCount = Math.min(MAX_CONCURRENT_WEB_LOOKUPS, entries.length);
+
+    async function worker() {
+      while (!cancelled && !controller.signal.aborted) {
+        const index = cursor++;
+        if (index >= entries.length) return;
+        const entry = entries[index];
+        const image = await resolveWebMealImage(entry.name, fetch, controller.signal);
+        if (cancelled || controller.signal.aborted || !image) continue;
         setWebImages((current) => {
           if (current[entry.key]?.src === image.src) return current;
           return { ...current, [entry.key]: image };
         });
-      });
+      }
+    }
+
+    for (let i = 0; i < workerCount; i++) {
+      void worker();
     }
 
     return () => {

@@ -2,7 +2,12 @@ import { expect, spyOn, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { GET } from "../app/api/meals/image/route";
 import * as mealImages from "./meal-images";
-import { createMealImageResolver } from "./meal-images";
+import {
+  MEAL_IMAGE_UPSTREAM_BACKOFF_MS,
+  MEAL_IMAGE_USER_AGENT,
+  createMealImageResolver,
+} from "./meal-images";
+import { clearWebMealImageCacheForTests, resolveWebMealImage } from "@/data/use-meal-images";
 import { PdksError } from "./pdks.js";
 
 function jsonResponse(body: unknown, status = 200) {
@@ -32,8 +37,10 @@ test("yerel katalogdaki yemekler ve genel kalemler sıfır ağ isteği ile çöz
 test("yerelde olmayan yemek Wikipedia + Commons üzerinden çözülür, önbelleğe alınır ve eşzamanlı istekleri birleştirir", async () => {
   let now = Date.parse("2026-12-02T09:00:00Z");
   const urls: string[] = [];
-  const resolve = createMealImageResolver(async (url) => {
+  const agents: string[] = [];
+  const resolve = createMealImageResolver(async (url, init) => {
     urls.push(url.toString());
+    agents.push(String((init.headers as Record<string, string>)?.["User-Agent"] ?? ""));
     if (url.hostname === "tr.wikipedia.org") {
       return jsonResponse({
         query: {
@@ -85,6 +92,10 @@ test("yerelde olmayan yemek Wikipedia + Commons üzerinden çözülür, önbelle
   });
   expect(second).toEqual(first);
   expect(urls).toHaveLength(2);
+  expect(agents).toEqual([MEAL_IMAGE_USER_AGENT, MEAL_IMAGE_USER_AGENT]);
+  expect(MEAL_IMAGE_USER_AGENT).toBe(
+    "Pofis/1.5 (meal-image-fallback; +https://pofis.app; https://github.com/mertcreates/Pofis)",
+  );
 
   // Cache hit within 24h makes no new fetch calls.
   await resolve("Alinazik Kebabı");
@@ -158,15 +169,72 @@ test("özgür olmayan lisans, anlam ayrımı, alakasız sayfa ve ağ hatasında 
   );
   expect(await irrelevant("Bilinmeyen Şarkıcı")).toBeNull();
 
+  let clock = 1_700_000_000_000;
   let failingCalls = 0;
+  let failureMode: "timeout" | "429" | "ok" = "timeout";
   const failing = createMealImageResolver(async () => {
     failingCalls++;
+    if (failureMode === "429") {
+      return new Response("rate limited", { status: 429, headers: { "Retry-After": "900" } });
+    }
+    if (failureMode === "ok") {
+      return jsonResponse({ query: { pages: [{ title: "Yeni Nadir Yemek", missing: true }] } });
+    }
     throw new Error("network timeout");
-  });
+  }, () => clock);
+
+  expect(MEAL_IMAGE_UPSTREAM_BACKOFF_MS).toEqual([5 * 60 * 1000, 15 * 60 * 1000, 30 * 60 * 1000]);
   expect(await failing("Yeni Nadir Yemek")).toBeNull();
-  // Transient failures do not poison the miss cache.
+  expect(failingCalls).toBe(1);
+
+  // İlk hatadan sonra 5 dakikalık devre kesici içinde Wikimedia tekrar aranmaz.
+  clock += 4 * 60 * 1000;
+  expect(await failing("Başka Nadir Yemek")).toBeNull();
+  expect(failingCalls).toBe(1);
+
+  // 5 dakika sonra 429 Retry-After (900 sn = 15 dk) ile 15 dakika engellenir.
+  clock += 60 * 1000;
+  failureMode = "429";
   expect(await failing("Yeni Nadir Yemek")).toBeNull();
   expect(failingCalls).toBe(2);
+
+  clock += 14 * 60 * 1000;
+  expect(await failing("Yeni Nadir Yemek")).toBeNull();
+  expect(failingCalls).toBe(2);
+
+  // Backoff süresi dolduktan sonra toparlanır ve miss önbelleği zehirlenmez.
+  clock += 60 * 1000;
+  failureMode = "ok";
+  expect(await failing("Yeni Nadir Yemek")).toBeNull();
+  expect(failingCalls).toBe(3);
+});
+
+test("resolveWebMealImage istemci hata soğumasını uygular ve süre dolunca önbelleği zehirlemeden dener", async () => {
+  clearWebMealImageCacheForTests();
+  try {
+    let clock = 1_700_000_000_000;
+    let calls = 0;
+    let fail = true;
+    const fetcher = (async () => {
+      calls++;
+      if (fail) return new Response("error", { status: 503 });
+      return jsonResponse({ image: null });
+    }) as unknown as typeof fetch;
+
+    expect(await resolveWebMealImage("Nadir Bir Yemek", fetcher, undefined, () => clock)).toBeNull();
+    expect(calls).toBe(1);
+
+    clock += 4 * 60 * 1000;
+    expect(await resolveWebMealImage("Nadir Bir Yemek", fetcher, undefined, () => clock)).toBeNull();
+    expect(calls).toBe(1);
+
+    clock += 60 * 1000;
+    fail = false;
+    expect(await resolveWebMealImage("Nadir Bir Yemek", fetcher, undefined, () => clock)).toBeNull();
+    expect(calls).toBe(2);
+  } finally {
+    clearWebMealImageCacheForTests();
+  }
 });
 
 test("GET /api/meals/image oturum, girdi doğrulama ve iptal kontrolünü uygular", async () => {

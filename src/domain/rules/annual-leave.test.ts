@@ -311,17 +311,17 @@ test("simulateAnnualLeaveRange hafta sonu, resmî tatil, arife, bakiye aşımı 
   expect(freeSpan?.leaveDaysUsed).toBe(0);
   expect(freeSpan?.breakStart).toBe("2026-04-23");
 
-  // Bakiye aşımı ve 2028 kapsam dışı yılı
+  // Bakiye aşımı ve 2029 kapsam dışı yılı
   const exceeded = simulateAnnualLeaveRange({
-    startDate: "2028-01-03",
-    endDate: "2028-01-05",
+    startDate: "2029-01-01",
+    endDate: "2029-01-03",
     remainingDays: 2,
   });
   expect(exceeded).toMatchObject({
     leaveDaysUsed: 3,
     remainingAfter: -1,
     exceedsBalance: true,
-    uncoveredYears: [2028],
+    uncoveredYears: [2029],
   });
 
   expect(simulateAnnualLeaveRange({ startDate: "2026-10-30", endDate: "2026-10-26", remainingDays: 5 })).toBeNull();

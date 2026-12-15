@@ -51,7 +51,7 @@ Electron'un [asenkron safeStorage API'si](../desktop.md#yaşam-döngüsü-ve-sor
 - [session-manager.js](../../src/server/session-manager.js): giriş, geri yükleme, TTL ve iptal.
 - [session-storage.js](../../src/server/session-storage.js): dosya kalıcılığı.
 - [http.js](../../src/server/http.js): çerez ve giriş sınırları.
-- [session-heartbeat.js](../../src/lib/session-heartbeat.js), [connection.tsx](../../src/components/connection.tsx): istemci süreleri ve giriş alanları.
+- [session-heartbeat.js](../../src/lib/session-heartbeat.js), [connection.tsx](../../src/components/connection.tsx): istemci süreleri, yalnız `visible` görünürlük geçişinde (son istekten en az 15 sn sonra) çalışan `visibilitychange` heartbeat koruması ve giriş alanları.
 - [install-notifications.ts](../../src/desktop/install-notifications.ts): masaüstü heartbeat isteği web ile aynı `heartbeatTimeoutMs` değerini kullanır.
 - [remembered-session.ts](../../src/desktop/remembered-session.ts), [install-notifications.ts](../../src/desktop/install-notifications.ts), [preload.cjs](../../electron/preload.cjs) ve [use-pdks.ts](../../src/data/use-pdks.ts): yalnız ana pencerenin giriş/çıkış yetkisi, şifreli kayıt ve pencerelere oturum sonucu.
 
