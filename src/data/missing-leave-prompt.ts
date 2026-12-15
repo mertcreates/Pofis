@@ -1,13 +1,15 @@
 import { isDateKey, weekStart } from "@/domain/rules/calendar";
+import {
+  readScopedJson,
+  removeScopedKey,
+  writeScopedJson,
+  type ReadStorage,
+  type RemoveStorage,
+  type WriteStorage,
+} from "./scoped-storage";
 import type { PlanScope } from "./work-plans";
 
 export const MISSING_LEAVE_PROMPT_KEY = "pofis:missing-leave-prompt:v1";
-
-type PromptStorage = Pick<Storage, "getItem" | "setItem">;
-
-function storageKey(scope: PlanScope): string {
-  return scope === "demo" ? `demo:${MISSING_LEAVE_PROMPT_KEY}` : MISSING_LEAVE_PROMPT_KEY;
-}
 
 function normalizeDates(week: string, values: readonly unknown[]): string[] {
   const valid = new Set<string>();
@@ -20,55 +22,30 @@ function normalizeDates(week: string, values: readonly unknown[]): string[] {
 export function readPromptedMissingDates(
   week: string,
   scope: PlanScope = "live",
-  storage?: PromptStorage,
+  storage?: ReadStorage,
 ): string[] {
-  try {
-    const target = storage ?? localStorage;
-    const raw = target.getItem(storageKey(scope));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
-    const record = parsed as { week?: unknown; dates?: unknown };
-    if (record.week !== week || !Array.isArray(record.dates)) return [];
-    return normalizeDates(week, record.dates);
-  } catch {
-    return [];
-  }
+  const parsed = readScopedJson(MISSING_LEAVE_PROMPT_KEY, scope, undefined, storage);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  const record = parsed as { week?: unknown; dates?: unknown };
+  if (record.week !== week || !Array.isArray(record.dates)) return [];
+  return normalizeDates(week, record.dates);
 }
 
 export function markPromptedMissingDates(
   week: string,
   dates: readonly string[],
   scope: PlanScope = "live",
-  storage?: PromptStorage,
+  storage?: ReadStorage & WriteStorage,
 ): string[] {
-  const target = (() => {
-    try {
-      return storage ?? localStorage;
-    } catch {
-      return undefined;
-    }
-  })();
-  const existing = target ? readPromptedMissingDates(week, scope, target) : [];
+  const existing = readPromptedMissingDates(week, scope, storage);
   const merged = normalizeDates(week, [...existing, ...dates]);
-  if (target) {
-    try {
-      target.setItem(storageKey(scope), JSON.stringify({ week, dates: merged }));
-    } catch {
-      // Depolama yazılamazsa oturum içi bellek yine tekrar açılmayı önler.
-    }
-  }
+  writeScopedJson(MISSING_LEAVE_PROMPT_KEY, { week, dates: merged }, scope, undefined, storage);
   return merged;
 }
 
 export function clearPromptedMissingDates(
   scope: PlanScope = "live",
-  storage?: Pick<Storage, "removeItem">,
+  storage?: RemoveStorage,
 ): void {
-  try {
-    const target = storage ?? localStorage;
-    target.removeItem(storageKey(scope));
-  } catch {
-    // Depolama erişilemiyorsa sessizce devam edilir.
-  }
+  removeScopedKey(MISSING_LEAVE_PROMPT_KEY, scope, undefined, storage);
 }

@@ -75,7 +75,7 @@ export const foods = {
 
 export type FoodId = keyof typeof foods;
 
-export function normalizeFoodName(name: string): string {
+function normalizeFoodName(name: string): string {
   return normalizeMealLookupKey(name);
 }
 

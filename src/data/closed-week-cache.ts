@@ -1,8 +1,8 @@
 import { addDays, isDateKey, weekday } from "@/domain/rules/calendar";
 import type { Report } from "@/domain/report";
 
-export const CLOSED_WEEK_CACHE_TTL_MS = 10 * 60_000;
-export const CLOSED_WEEK_CACHE_MAX_ENTRIES = 12;
+const CLOSED_WEEK_CACHE_TTL_MS = 10 * 60_000;
+const CLOSED_WEEK_CACHE_MAX_ENTRIES = 12;
 
 type CachedWeek = {
   report: Report;

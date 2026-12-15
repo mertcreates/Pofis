@@ -1,6 +1,5 @@
 import { ui } from "../lib/ui-text.js";
 import { isTelegramChatId, readTelegramInput, readTelegramToken } from "@/lib/telegram-input";
-export { readTelegramInput } from "@/lib/telegram-input";
 export class DeliveryError extends Error {
   constructor(
     message: string,

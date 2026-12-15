@@ -522,14 +522,7 @@ export class KkysClient {
         });
       }
 
-      const headersWithSetCookie = response.headers as Headers & { getSetCookie?: () => string[] };
-      const setCookies =
-        typeof headersWithSetCookie.getSetCookie === "function"
-          ? headersWithSetCookie.getSetCookie()
-          : headersWithSetCookie.get("set-cookie")
-            ? [headersWithSetCookie.get("set-cookie")!]
-            : [];
-      for (const item of setCookies) {
+      for (const item of response.headers.getSetCookie()) {
         await this.jar.setCookie(item, url.href);
       }
 

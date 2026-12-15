@@ -2,6 +2,7 @@ import { ui } from "@/lib/ui-text.js";
 import { getIstanbulDate } from "@/lib/meals/dates";
 import { parseCampaignsPayload } from "@/lib/campaigns/parser";
 import type { CampaignListResponse } from "@/lib/campaigns/types";
+import { readBoundedJson } from "./remote-json";
 
 const SOURCE_URL = "https://kurumsal.trt.net.tr/api/campaign";
 const CACHE_MS = 60 * 60 * 1000;
@@ -18,34 +19,6 @@ export function getSerializedCampaigns(result: CampaignListResponse): Uint8Array
 export class CampaignSourceError extends Error {}
 
 type CampaignFetch = (url: URL, init: RequestInit) => Promise<Response>;
-
-async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
-  const contentLength = Number(response.headers?.get("content-length") ?? "");
-  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    throw new Error(`Response exceeded ${maxBytes} bytes`);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > maxBytes) {
-      throw new Error(`Response exceeded ${maxBytes} bytes`);
-    }
-    return JSON.parse(text);
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new Error(`Response exceeded ${maxBytes} bytes`);
-    }
-    chunks.push(value);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
 
 function looksRecognizableCampaignArray(payload: unknown): boolean {
   if (!Array.isArray(payload) || payload.length === 0) return true;

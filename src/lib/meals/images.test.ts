@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import rawCatalog from "./image-catalog.json";
 import {
   findLocalMealImage,
-  getMealImageCatalogStats,
   type MealImageCatalog,
 } from "./images";
 
@@ -43,9 +42,8 @@ test("genel kalemler ve katalog dışı yemekler yerel görsel döndürmez", () 
 });
 
 test("katalogdaki her asset dosyası public/meals altında gerçekten bulunur", () => {
-  const stats = getMealImageCatalogStats();
-  expect(stats.uniqueAssets).toBeGreaterThan(100);
-  expect(stats.mappedDishes).toBeGreaterThanOrEqual(280);
+  expect(Object.keys(catalog.assets).length).toBeGreaterThan(100);
+  expect(Object.keys(catalog.dishes).length).toBeGreaterThanOrEqual(280);
 
   const issues: string[] = [];
   for (const [assetId, asset] of Object.entries(catalog.assets)) {

@@ -67,7 +67,7 @@ Mandalinayı soyma → paylaşma gibi bağlantılı anları [linked.js](../src/l
 
 Aynı başlık altında son yedi takvim gününün metni tekrarlanmaz. Her havuzda en az 10 kayıt bulunmalı; aynı başlıktaki metinler havuz ve bağlantılı setler arasında benzersiz olmalıdır. [Katalog](../src/lib/pofi-work/catalogue.ts) bu sınırları, kimlikleri ve dolu metinleri doğrular. [Giriş modülü](../src/lib/pofi-work/index.ts) içeriği bağlar; başlıklar ve sabit oda metinleri [ui-text.js](../src/lib/ui-text.js) içinde kalır.
 
-[Oda bağlantısı](../src/components/pofi-room-content.tsx) canlıda mevcut İstanbul gününü, demoda seçilen sanal günü kullanır. Aynı gün herkes aynı kayıtları görür; yeniden açma veya yenileme seçimi değiştirmez. Hafta sonları dâhildir. İçerik veya sıra değişikliği geçmiş ve gelecek seçimlerini etkileyebilir.
+[Oda bağlantısı](../src/components/dashboard/view.tsx) canlıda mevcut İstanbul gününü, demoda seçilen sanal günü kullanır. Aynı gün herkes aynı kayıtları görür; yeniden açma veya yenileme seçimi değiştirmez. Hafta sonları dâhildir. İçerik veya sıra değişikliği geçmiş ve gelecek seçimlerini etkileyebilir.
 
 ## Doğrulama
 

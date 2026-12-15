@@ -21,7 +21,7 @@ import { readMealApiResponse } from "@/lib/meals/response";
 import { product, ui } from "@/lib/ui-text.js";
 import "./mini-dashboard.css";
 
-export const MINI_MEAL_PREF_KEY = "pofis:mini-meal:v1";
+const MINI_MEAL_PREF_KEY = "pofis:mini-meal:v1";
 
 export type MiniMealLine = {
   kind: "loading" | "ready" | "empty" | "error";

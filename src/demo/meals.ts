@@ -1,8 +1,10 @@
 import { getMealPofiCommentary } from "@/lib/meals/commentary";
-import { mealSamples } from "@/lib/meals/history-sample";
+import rawMealSamples from "@/lib/meals/history-sample.json";
 import { presentMeal } from "@/lib/meals/presentation";
 import type { MealDemoLoader } from "@/data/use-meal-menu";
 import type { MealMenu } from "@/lib/meals/presentation";
+
+const mealSamples: readonly MealMenu[] = rawMealSamples;
 
 const DEMO_ACCOUNT_KEY = "pofis-demo";
 

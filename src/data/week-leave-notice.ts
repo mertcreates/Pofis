@@ -1,17 +1,15 @@
 import { isPlanWeek, WORKING_DAY_COUNT } from "@/domain/rules/work-plan";
+import {
+  readScopedJson,
+  removeScopedKey,
+  writeScopedJson,
+  type ReadStorage,
+  type RemoveStorage,
+  type WriteStorage,
+} from "./scoped-storage";
 import type { PlanScope } from "./work-plans";
 
-export const WEEK_LEAVE_NOTICE_KEY = "pofis:week-leave-notice:v1";
-
-type ReadStorage = Pick<Storage, "getItem">;
-type WriteStorage = Pick<Storage, "setItem">;
-type RemoveStorage = Pick<Storage, "removeItem">;
-
-function storageKey(scope: PlanScope, accountKey?: string | null): string {
-  if (scope === "demo") return `demo:${WEEK_LEAVE_NOTICE_KEY}`;
-  const trimmed = typeof accountKey === "string" ? accountKey.trim() : "";
-  return trimmed ? `${WEEK_LEAVE_NOTICE_KEY}:${trimmed}` : WEEK_LEAVE_NOTICE_KEY;
-}
+const WEEK_LEAVE_NOTICE_KEY = "pofis:week-leave-notice:v1";
 
 function normalizeDays(values: readonly unknown[]): number[] {
   const seen = new Set<number>();
@@ -30,18 +28,11 @@ export function readDismissedWeekLeaveDays(
   storage?: ReadStorage,
 ): number[] | null {
   if (!isPlanWeek(week)) return null;
-  try {
-    const target = storage ?? localStorage;
-    const raw = target.getItem(storageKey(scope, accountKey));
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const record = parsed as { week?: unknown; days?: unknown };
-    if (record.week !== week || !Array.isArray(record.days)) return null;
-    return normalizeDays(record.days);
-  } catch {
-    return null;
-  }
+  const parsed = readScopedJson(WEEK_LEAVE_NOTICE_KEY, scope, accountKey, storage);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const record = parsed as { week?: unknown; days?: unknown };
+  if (record.week !== week || !Array.isArray(record.days)) return null;
+  return normalizeDays(record.days);
 }
 
 export function dismissWeekLeaveNotice(
@@ -53,12 +44,7 @@ export function dismissWeekLeaveNotice(
 ): number[] {
   const normalized = normalizeDays(days);
   if (!isPlanWeek(week)) return normalized;
-  try {
-    const target = storage ?? localStorage;
-    target.setItem(storageKey(scope, accountKey), JSON.stringify({ week, days: normalized }));
-  } catch {
-    // Depolama yazılamazsa oturum içi durum yine güncellenir.
-  }
+  writeScopedJson(WEEK_LEAVE_NOTICE_KEY, { week, days: normalized }, scope, accountKey, storage);
   return normalized;
 }
 
@@ -67,10 +53,5 @@ export function clearWeekLeaveNotice(
   storage?: RemoveStorage,
   accountKey?: string | null,
 ): void {
-  try {
-    const target = storage ?? localStorage;
-    target.removeItem(storageKey(scope, accountKey));
-  } catch {
-    // Depolama erişilemiyorsa sessizce devam edilir.
-  }
+  removeScopedKey(WEEK_LEAVE_NOTICE_KEY, scope, accountKey, storage);
 }

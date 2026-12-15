@@ -74,14 +74,3 @@ export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
   }
   return null;
 }
-
-/**
- * Reports summary counts for the bundled local meal image catalog.
- */
-export function getMealImageCatalogStats() {
-  return {
-    generatedAt: catalog.generatedAt,
-    uniqueAssets: Object.keys(catalog.assets).length,
-    mappedDishes: Object.keys(catalog.dishes).length,
-  };
-}

@@ -58,7 +58,7 @@ type Dependencies = {
 
 class NotificationAccountChanged extends Error {}
 
-export function readNotificationSession(value: unknown): NotificationSession {
+function readNotificationSession(value: unknown): NotificationSession {
   const session = value as NotificationSession | null;
   if (!session || !/^[a-f0-9]{64}$/.test(session.accountId) || !Number.isSafeInteger(session.expiresAt) ||
       (session.workPlanSession !== undefined && !/^[a-f0-9]{64}$/.test(session.workPlanSession)))

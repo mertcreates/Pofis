@@ -10,7 +10,7 @@ import type {
 import { isDateKey } from "@/domain/rules/calendar";
 import { ui } from "../ui-text.js";
 
-export class AnnualLeaveResponseError extends Error {}
+class AnnualLeaveResponseError extends Error {}
 
 const VALID_STATUSES: ReadonlySet<AnnualLeaveStatusKind> = new Set([
   "approved",
@@ -102,7 +102,7 @@ function readLeaveRecord(value: unknown): AnnualLeaveRecord {
   };
 }
 
-export function readAnnualLeaveData(value: unknown): AnnualLeaveData {
+function readAnnualLeaveData(value: unknown): AnnualLeaveData {
   if (
     !isRecord(value) ||
     typeof value.fetchedAt !== "string" ||

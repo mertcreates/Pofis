@@ -10,8 +10,6 @@ import type {
 } from "./types";
 import { buildCampaignPortalUrl, extractSafeHttpsUrl, formatDisplayUrl } from "./urls";
 
-export { extractSafeHttpsUrl };
-
 const MAX_RAW_CAMPAIGN_ENTRIES = 5000;
 const MAX_CAMPAIGN_ITEMS = 1000;
 const MAX_DESCRIPTION_CHARS = 200_000;
@@ -68,7 +66,7 @@ const CONTACT_LABEL_PREFIX_RE =
 const PHONE_NUMBER_RE =
   /(?:\+?90\s*)?(?:\b0\s*(?:\([2358]\d{2}\)|[2358]\d{2})[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}|\b0\s*850[\s.-]*\d{3}[\s.-]*\d[\s.-]*\d{3}|\b444(?:[\s.-]*\d){4}\b)/g;
 
-export function cleanText(value: unknown): string {
+function cleanText(value: unknown): string {
   if (typeof value !== "string") return "";
   return value
     .replace(ZERO_WIDTH_RE, "")

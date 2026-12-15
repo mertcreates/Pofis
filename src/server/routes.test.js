@@ -15,7 +15,7 @@ import {
 import { GET as report } from "../app/api/report/route.js";
 import { POST as heartbeat } from "../app/api/session/heartbeat/route.js";
 import { PdksClient, PdksError, PASSAGES_PATH } from "./pdks.js";
-import { analyticsUserIdForAccount } from "./analytics-identity";
+import { analyticsUserIdForAccount } from "./identities";
 
 const fixtureAccountKey = value => createHash("sha256").update(value).digest("hex");
 

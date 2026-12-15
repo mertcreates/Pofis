@@ -206,10 +206,6 @@ export function getPublicHolidays(): readonly PublicHoliday[] {
   return activeCatalog.holidays;
 }
 
-export function getPublicHolidayYears(): readonly number[] {
-  return activeCatalog.years;
-}
-
 export function getPublicHolidayCatalogVersion(): number {
   return catalogVersion;
 }

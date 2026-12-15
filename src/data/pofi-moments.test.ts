@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { clearPofiMoments, mergeStoredPofiMoments, POFI_MOMENTS_KEY, readPofiMoments, writePofiMoments } from "./pofi-moments";
-import type { PofiMomentRecord } from "@/domain/rules/pofi-moments";
+import { clearPofiMoments, POFI_MOMENTS_KEY, readPofiMoments, writePofiMoments } from "./pofi-moments";
+import { mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
 
 function memoryStorage() {
   const store = new Map<string, string>();
@@ -23,10 +23,11 @@ test("yakalanan anlar hesap ve demo kapsamına göre ayrılır ve idempotent bir
   expect(readPofiMoments("live", "acc-2", storage)).toEqual([]);
   expect(readPofiMoments("demo", "acc-1", storage)).toEqual([]);
 
-  const merged = mergeStoredPofiMoments([
+  const merged = mergePofiMoments(readPofiMoments("live", "acc-1", storage), [
     { id: "weekend-visit", date: "2026-10-24", detail: "10:15", occurrences: ["2026-10-24"] },
-  ], "live", "acc-1", storage);
-  expect(merged.map(m => m.id)).toEqual(["earliest-entry", "weekend-visit"]);
+  ]);
+  expect(writePofiMoments(merged, "live", "acc-1", storage)).toBe(true);
+  expect(readPofiMoments("live", "acc-1", storage).map(m => m.id)).toEqual(["earliest-entry", "weekend-visit"]);
 
   storage.store.set(`${POFI_MOMENTS_KEY}:acc-2`, "{broken");
   expect(readPofiMoments("live", "acc-2", storage)).toEqual([]);

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { extractBrandName, extractSafeHttpsUrl, parseCampaignsPayload } from "./parser";
+import { extractBrandName, parseCampaignsPayload } from "./parser";
+import { extractSafeHttpsUrl } from "./urls";
 
 test("marka adından tekrarlı eki ve kesme/kurumsal ekleri temizler", () => {
   expect(extractBrandName("Divarese 'den Bize Özel İndirim")).toBe("Divarese");

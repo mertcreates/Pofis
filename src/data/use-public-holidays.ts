@@ -37,18 +37,18 @@ function readStoredEntry(storage: StorageLike | null): StoredPublicHolidaysEntry
     const raw = storage.getItem(PUBLIC_HOLIDAYS_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "catalog" in parsed) {
-      const envelope = parsed as { catalog: unknown; checkedAt?: unknown };
-      const catalog = parsePublicHolidayCatalog(envelope.catalog);
-      const checkedAt =
-        typeof envelope.checkedAt === "number" &&
-        Number.isFinite(envelope.checkedAt) &&
-        envelope.checkedAt > 0
-          ? envelope.checkedAt
-          : null;
-      return { catalog, checkedAt };
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !("catalog" in parsed)) {
+      return null;
     }
-    return { catalog: parsePublicHolidayCatalog(parsed), checkedAt: null };
+    const envelope = parsed as { catalog: unknown; checkedAt?: unknown };
+    const catalog = parsePublicHolidayCatalog(envelope.catalog);
+    const checkedAt =
+      typeof envelope.checkedAt === "number" &&
+      Number.isFinite(envelope.checkedAt) &&
+      envelope.checkedAt > 0
+        ? envelope.checkedAt
+        : null;
+    return { catalog, checkedAt };
   } catch {
     return null;
   }

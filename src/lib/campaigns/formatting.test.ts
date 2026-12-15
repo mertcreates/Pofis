@@ -4,6 +4,7 @@ import {
   buildSafeMailtoHref,
   buildSafeTelHref,
   cityLabel,
+  countCampaignCategories,
   daysUntilCampaignEnd,
   filterCampaigns,
   formatCampaignEndDate,
@@ -13,7 +14,6 @@ import {
   formatPhoneDisplay,
   groupCampaignSections,
   summarizeCategories,
-  summarizeCategoryCounts,
   summarizeCities,
 } from "./formatting";
 import { CampaignResponseError, readCampaignsApiResponse } from "./response";
@@ -71,7 +71,7 @@ test("Türkçe arama, kapsayıcı şehir ve dinamik kategori filtreleri tutarlı
     city: "Ankara",
     cityExclusive: true,
   });
-  const dynamicCounts = summarizeCategoryCounts(demoCampaigns, ankaraExclusiveContext);
+  const dynamicCounts = countCampaignCategories(categories, ankaraExclusiveContext);
   expect(dynamicCounts[0]).toEqual(["Sağlık", 0]);
   expect(dynamicCounts.find(([name]) => name === "Araç Hizmetleri")).toEqual(["Araç Hizmetleri", 1]);
 

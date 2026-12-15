@@ -260,7 +260,7 @@ export function weekBaselinePlan(defaultPlan: WorkPlan, week: string): WorkPlan 
   ) as unknown as WorkPlan;
 }
 
-export function resolveHolidayOverrides(plans: WorkPlans, week: string): readonly number[] {
+function resolveHolidayOverrides(plans: WorkPlans, week: string): readonly number[] {
   return plans.weekHolidayOverrides?.[week] ?? NO_PLAN_DAYS;
 }
 
@@ -597,17 +597,6 @@ function buildPlanAdjustmentDays(
       !uncertainByDate.get(date);
   }
   return eligible;
-}
-
-export function planAdjustmentDays(days: readonly PlanDay[], plan: WorkPlan, week: string, today: string, zeroOpenDays: readonly number[] = [], userLockedDays: readonly number[] = []): boolean[] {
-  const locked = lockedDays(days, week, today);
-  const workingDays = plan.map((_, day) => isOpenPlanDay(plan, day, zeroOpenDays));
-  const uncertainByDate = new Map<string, boolean>();
-  for (let i = 0; i < days.length; i++) {
-    const day = days[i];
-    if (!uncertainByDate.has(day.date)) uncertainByDate.set(day.date, day.state === "uncertain");
-  }
-  return buildPlanAdjustmentDays(locked, workingDays, week, today, uncertainByDate, userLockedDays);
 }
 
 export function distributeRequiredSeconds(

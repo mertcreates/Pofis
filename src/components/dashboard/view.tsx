@@ -29,7 +29,11 @@ import PofiCall from "../pofi-call.js";
 import { ui } from "@/lib/ui-text.js";
 import { PlanEditor } from "../plan-editor";
 import { MissingLeaveModal } from "../missing-leave-modal";
-import { PofiRoom } from "../pofi-room-content";
+import Room from "../pofi/room.js";
+import Notebook from "../pofi/notebook.js";
+import { PofiMoments } from "../pofi/moments";
+import { PofiRhythm } from "../pofi/rhythm";
+import { pofiWork } from "@/lib/pofi-work";
 import { MealMenuModal } from "../meals/menu-modal";
 import { useDesktopNotifications } from "@/data/use-desktop-notifications";
 import type { NotificationSettingsSource } from "../notifications/settings";
@@ -683,19 +687,30 @@ export function DashboardView({
           />
         )}
         {connected && dialog?.kind === "room" && (
-          <PofiRoom
-            today={today}
-            rhythmToday={navigationDate}
-            notes={source?.pofiNotes}
-            moments={moments}
-            scope={momentScope}
-            accountKey={accountKey}
-            weeklyTargetSeconds={resolveWeekMomentsTarget}
-            onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired}
-            rhythmLoader={demoRhythmLoader}
-            onMomentsDiscovered={handleMomentsDiscovered}
+          <Room
             onClose={() => setDialog(null)}
-          />
+            work={pofiWork.forDate(today)}
+            momentsCount={moments.length}
+            renderMoments={(openRhythm: () => void) => (
+              <PofiMoments
+                moments={moments}
+                today={today}
+                onOpenRhythm={openRhythm}
+              />
+            )}
+            rhythmContent={
+              <PofiRhythm
+                today={navigationDate}
+                cacheKey={momentScope === "demo" ? "demo" : (accountKey ?? "default")}
+                weeklyTargetSeconds={resolveWeekMomentsTarget}
+                onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired}
+                loader={demoRhythmLoader}
+                onMomentsDiscovered={handleMomentsDiscovered}
+              />
+            }
+          >
+            <Notebook key={today} today={today} notes={source?.pofiNotes} />
+          </Room>
         )}
         {connected && dialog?.kind === "meals" && (
           <MealMenuModal

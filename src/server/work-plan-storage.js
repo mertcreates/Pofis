@@ -5,7 +5,7 @@ import { emptyWorkPlans, readWorkPlans, WorkPlansValidationError } from "../doma
 import { isAccountKey } from "../domain/rules/account-identity";
 import { ui } from "../lib/ui-text.js";
 import { PdksError } from "./pdks.js";
-import { validPlanHash } from "./work-plan-identity.js";
+import { validPlanHash } from "./identities";
 
 const CANONICAL_SYMBOL = Symbol("pofis.work-plan.canonical");
 const MAX_CACHE_ENTRIES = 64;

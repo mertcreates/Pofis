@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createTelegram, readTelegramInput, DeliveryError } from "./telegram";
+import { createTelegram, DeliveryError } from "./telegram";
+import { readTelegramInput } from "@/lib/telegram-input";
 const input = { token: "123456:abcdefghijklmnopqrstuvwxyzABCDEF", chatId: "12345678" };
 
 test("kişisel bot, sohbet doğrulama ve metin gönderimi geçerlidir; grup, kullanıcı adı ve URL reddedilir", async () => {

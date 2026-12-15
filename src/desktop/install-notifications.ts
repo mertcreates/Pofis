@@ -12,14 +12,10 @@ import { type DesktopProgressSnapshot } from "./notification-report";
 import { createNotificationStore } from "./notification-store";
 import { secureStorageAvailable } from "./secure-storage";
 import { createRememberedSession, createRememberedStore } from "./remembered-session";
-import { createTelegram, readTelegramInput, DeliveryError, type TelegramCredentials } from "./telegram";
+import { createTelegram, DeliveryError, type TelegramCredentials } from "./telegram";
+import { readTelegramInput } from "@/lib/telegram-input";
 import { NOTIFICATION_POLICY, type NotificationChannel, type NotificationGoal } from "@/domain/rules/notifications";
 import type { NotificationPreferences } from "@/domain/rules/notifications";
-
-type AsyncSafeStorage = SafeStorage & {
-  encryptStringAsync?(plainText: string): Promise<Buffer>;
-  decryptStringAsync?(encrypted: Buffer): Promise<{ result: string; shouldReEncrypt?: boolean } | string>;
-};
 
 export function installDesktopNotifications({ app, ipcMain, session, safeStorage, Notification, powerMonitor, getWindow, getMiniWindow, origin, fetchOrigin = origin, bypassCustomProtocolHandlers = false, showWindow, onGoal, onProgress, telegramFetch, now, rememberEnabled = false }: {
   app: App; ipcMain: IpcMain; session: Session; safeStorage: SafeStorage;
@@ -116,25 +112,10 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       cachedSecureStorageAvailable = secureStorageAvailable(safeStorage);
       return cachedSecureStorageAvailable;
     },
-    seal: async value => {
-      const storage = safeStorage as AsyncSafeStorage;
-      const serialized = JSON.stringify(value);
-      const buffer = typeof storage.encryptStringAsync === "function"
-        ? await storage.encryptStringAsync(serialized)
-        : safeStorage.encryptString(serialized);
-      return buffer.toString("base64");
-    },
+    seal: async value => (await safeStorage.encryptStringAsync(JSON.stringify(value))).toString("base64"),
     unseal: async value => {
-      const storage = safeStorage as AsyncSafeStorage;
-      const raw = Buffer.from(value, "base64");
-      let plain: string;
-      if (typeof storage.decryptStringAsync === "function") {
-        const decrypted = await storage.decryptStringAsync(raw);
-        plain = typeof decrypted === "string" ? decrypted : decrypted.result;
-      } else {
-        plain = safeStorage.decryptString(raw);
-      }
-      const decoded = JSON.parse(plain);
+      const { result } = await safeStorage.decryptStringAsync(Buffer.from(value, "base64"));
+      const decoded = JSON.parse(result);
       return { ...readTelegramInput(decoded), label: typeof decoded.label === "string" ? decoded.label.slice(0, 100) : ui.telegramErrors.botLabel };
     },
     async readSession(signal) {

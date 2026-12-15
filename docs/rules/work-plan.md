@@ -16,7 +16,7 @@
 | Kişisel izin günlerini ayırma, PDKS çakışmalarını bulma ve çakışan/iptal izinleri kaldırma | `personalWeekLeaveDays`, `findLeavePassageConflicts`, `clearConflictingLeaveDays` |
 | Güncel haftada kayıtsız geçmiş günleri bulma ve doğrudan izin ekleme | `missingPastWorkdays`, `markLeaveDays` |
 | Hafta/şablon kaydetme ve sıfırlama | `changeWeekPlan`, `changeDefaultPlan` |
-| Kayıtlı süreyi, kilitli ve dağıtıma uygun günleri belirleme | `completedDaySeconds`, `lockedDays`, `planProtectionMarkers`, `planAdjustmentDays` |
+| Kayıtlı süreyi, kilitli ve dağıtıma uygun günleri belirleme | `completedDaySeconds`, `lockedDays`, `planProtectionMarkers` |
 | Günün açık durumunu ve sıfır süreli açık günleri okuma | `isOpenPlanDay`, `resolveZeroOpenDays` |
 | Devir, gereken süreler ve haftalık toplam | `resolveWeekPlan`; dağıtım için ortak `distributeRequiredSeconds` |
 | Gereken süreyi elle düzenleme | `editRequiredMinutes` |
@@ -248,7 +248,7 @@ Saklanan `WorkPlans` durumu `{ defaultPlan, weekOverrides, weekTargets?, weekLea
 
 [work-plan-storage](../../src/server/work-plan-storage.js), Electron profilindeki `work-plans/` dizininde hesap anahtarıyla adlandırılmış bir JSON dosyası kullanır. Yeni hesap 40 saatlik şablonla başlar ve dosya ilk başarılı yazıda oluşur. Aynı hesap, aynı cihazda tekrar açıldığında son planı görür.
 
-[work-plan-identity](../../src/server/work-plan-identity.js) oturum bağlayıcısını üretir ve bağlayıcı ile revizyonun biçimini doğrular. [work-plans route'u](../../src/app/api/work-plans/route.js), okuma ve yazma yanıtlarında bağlayıcı ile içerik revizyonunu döndürür; yazıda ikisini doğrular. Aynı hesaba eşzamanlı yazılarda eski revizyon reddedilir ve [desktop-work-plans](../../src/data/desktop-work-plans.ts) güncel planı yeniden okur. Ana pencere ve Mini değişikliği `BroadcastChannel` ile bildirip sunucudan yeniden okur. Rapor hedefi ve bildirimler, doğrulanmış güncel planı kullanır.
+[identities](../../src/server/identities.ts) (`workPlanSessionId` ve `validPlanHash`) oturum bağlayıcısını üretir ve bağlayıcı ile revizyonun biçimini doğrular. [work-plans route'u](../../src/app/api/work-plans/route.js), okuma ve yazma yanıtlarında bağlayıcı ile içerik revizyonunu döndürür; yazıda ikisini doğrular. Aynı hesaba eşzamanlı yazılarda eski revizyon reddedilir ve [desktop-work-plans](../../src/data/desktop-work-plans.ts) güncel planı yeniden okur. Ana pencere ve Mini değişikliği `BroadcastChannel` ile bildirip sunucudan yeniden okur. Rapor hedefi ve bildirimler, doğrulanmış güncel planı kullanır.
 
 Okuma veya doğrulama hatası görünür ve düzenleme durur; ana pencerede ve Mini'de yeniden deneme planı tekrar okur. Yazma hatasında son başarılı plan korunur. Sunucu dosyayı geçici kaydı yeniden adlandırarak yazar; fsync uygulanmaz.
 

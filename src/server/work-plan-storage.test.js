@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { createWorkPlanStorage, getCanonicalWorkPlansJson } from "./work-plan-storage.js";
-import { workPlanSessionId } from "./work-plan-identity.js";
+import { workPlanSessionId } from "./identities";
 import { emptyWorkPlans } from "../domain/rules/work-plan";
 import { PdksError } from "./pdks.js";
 import { createSessionManager, SESSION_COOKIE } from "./session-manager.js";

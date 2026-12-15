@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { GET } from "../app/api/meals/route";
-import { mealSamples } from "../lib/meals/history-sample";
+import mealSamples from "../lib/meals/history-sample.json";
 import { getMealPofiCommentary } from "../lib/meals/commentary";
 import { presentMeal } from "../lib/meals/presentation";
 import { createNoteCatalogue } from "../lib/pofi-notes/catalogue";

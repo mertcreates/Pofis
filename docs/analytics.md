@@ -13,7 +13,7 @@
 
 ## Hesap kimliği
 
-[Sunucu kimlik sahibi](../src/server/analytics-identity.ts), [ortak hesap anahtarından](rules/account-identity.md) `pofis_ga_v1_` önekli SHA-256 kimliği üretir: UTF-8 JSON girdisi `["pofis:analytics-user:v1", accountKey]`. Anahtarın kendisi ve oturum token'ı Google'a gönderilmez. Aynı hesap anahtarı süreçler ve cihazlar arasında aynı analytics kimliğini üretir.
+[Sunucu kimlik sahibi](../src/server/identities.ts) (`analyticsUserIdForAccount`), [ortak hesap anahtarından](rules/account-identity.md) `pofis_ga_v1_` önekli SHA-256 kimliği üretir: UTF-8 JSON girdisi `["pofis:analytics-user:v1", accountKey]`. Anahtarın kendisi ve oturum token'ı Google'a gönderilmez. Aynı hesap anahtarı süreçler ve cihazlar arasında aynı analytics kimliğini üretir.
 
 [Kendi raporu route'u](../src/app/api/report/route.js) aktif oturumu doğruladıktan sonra yanıta `analyticsUserId` ekler. Bu alan raporun `no-store` sınırını kullanır. Kimlik her yanıtta mevcut hesap anahtarından türetilir. Bu kimlik takma kimliktir; sürümlü hash ve ayrı kullanım alanı anonimlik veya tahmin saldırısına direnç garantisi vermez.
 
@@ -37,7 +37,7 @@ Sürüm karşılaştırması için Yönetici → Özel tanımlar üzerinden olay
 
 ## Doğrulama
 
-[İstemci testleri](../src/lib/analytics.test.ts) başlangıç yapılandırmasını, sayfa geçişlerini, kimlik ayarlarını ve ölçüm alanlarının temizliğini sahte `window.dataLayer` üzerinde doğrular; gerçek Google betiğini yüklemez veya ölçüm isteği göndermez. [Sunucu kimlik testleri](../src/server/analytics-identity.test.ts) sabit kimlik vektörünü, [route testleri](../src/server/routes.test.js) hesap ayrımını ve diskten geri yüklemeyi doğrular. Gerçek yayında veri kabulünü GA4 Anlık raporundan kontrol edin.
+[İstemci testleri](../src/lib/analytics.test.ts) başlangıç yapılandırmasını, sayfa geçişlerini, kimlik ayarlarını ve ölçüm alanlarının temizliğini sahte `window.dataLayer` üzerinde doğrular; gerçek Google betiğini yüklemez veya ölçüm isteği göndermez. [Sunucu kimlik testleri](../src/server/identities.test.ts) sabit kimlik vektörünü, [route testleri](../src/server/routes.test.js) hesap ayrımını ve diskten geri yüklemeyi doğrular. Gerçek yayında veri kabulünü GA4 Anlık raporundan kontrol edin.
 
 Genel paket ve Windows/macOS kurulum kabul betikleri alt süreçlere `POFIS_TEST_BLOCK_ANALYTICS=1` aktarır. [Electron ağ sınırı](../electron/acceptance-network.cjs), ilk belge yüklenmeden Google etiket ve ölçüm isteklerini iptal eder. [Gerçek Electron testi](../electron/acceptance-network.test.cjs) engellenen Google adreslerini ve çalışan loopback erişimini doğrular.
 

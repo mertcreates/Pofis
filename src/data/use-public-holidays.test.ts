@@ -43,7 +43,7 @@ const remoteCatalog = {
   ],
 };
 
-test("hydratePublicHolidaysFromStorage hem eski düz kaydı hem yeni checkedAt zarfını doğrular", () => {
+test("hydratePublicHolidaysFromStorage geçersiz veya zarfsız kayıtları yoksayar ve checkedAt zarfını uygular", () => {
   try {
     const storage = makeMemoryStorage();
     expect(hydratePublicHolidaysFromStorage(storage)).toBe(false);
@@ -51,27 +51,27 @@ test("hydratePublicHolidaysFromStorage hem eski düz kaydı hem yeni checkedAt z
     storage.setItem(PUBLIC_HOLIDAYS_STORAGE_KEY, "{bozuk-json");
     expect(hydratePublicHolidaysFromStorage(storage)).toBe(false);
 
+    // Eski/zarfsız veya eski tarihli kayıtlar uygulanmaz.
+    storage.setItem(PUBLIC_HOLIDAYS_STORAGE_KEY, JSON.stringify(remoteCatalog));
+    expect(hydratePublicHolidaysFromStorage(storage)).toBe(false);
+
     storage.setItem(
       PUBLIC_HOLIDAYS_STORAGE_KEY,
-      JSON.stringify({ ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, updatedAt: "2026-12-01" }),
+      JSON.stringify({
+        catalog: { ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, updatedAt: "2026-12-01" },
+        checkedAt: 1_700_000_000_000,
+      }),
     );
     expect(hydratePublicHolidaysFromStorage(storage)).toBe(false);
 
-    // Eski sürümden kalan düz katalog biçimi desteklenir.
-    storage.setItem(PUBLIC_HOLIDAYS_STORAGE_KEY, JSON.stringify(remoteCatalog));
-    expect(hydratePublicHolidaysFromStorage(storage)).toBe(true);
-    expect(getPublicHolidayCatalog().revision).toBe(2);
-    expect(publicHolidayForDate("2027-03-12")?.name).toBe("Ramazan Bayramı İdari İzni");
-    expect(isPublicHolidayYearCovered(2029)).toBe(true);
-
-    // Yeni zarf biçimi de okunur.
-    resetPublicHolidayCatalog();
     storage.setItem(
       PUBLIC_HOLIDAYS_STORAGE_KEY,
       JSON.stringify({ catalog: remoteCatalog, checkedAt: 1_700_000_000_000 }),
     );
     expect(hydratePublicHolidaysFromStorage(storage, () => 1_700_000_060_000)).toBe(true);
     expect(getPublicHolidayCatalog().revision).toBe(2);
+    expect(publicHolidayForDate("2027-03-12")?.name).toBe("Ramazan Bayramı İdari İzni");
+    expect(isPublicHolidayYearCovered(2029)).toBe(true);
   } finally {
     resetPublicHolidaysClientState();
     resetPublicHolidayCatalog();

@@ -55,25 +55,26 @@ function formatTrayTooltip(goal, fallback, now = Date.now()) {
   if (overMinutes === 0) return `Pofis · Çıkış ${exitClock} · Hedef tamamlandı`;
   return `Pofis · Çıkış ${exitClock} · +${formatDurationMinutes(overMinutes)}`;
 }
-function createMenuClockPreference(file) {
-  let enabled = true;
+function createJsonPreference(file, { defaultValue, parse, normalize, serialize, invalidWarning }) {
+  let current = defaultValue;
   try {
-    const saved = JSON.parse(readFileSync(file, "utf8"));
-    if (typeof saved.enabled === "boolean") enabled = saved.enabled;
+    const parsed = parse(JSON.parse(readFileSync(file, "utf8")));
+    if (parsed !== undefined) current = parsed;
   } catch (error) {
     // Preserve an unreadable file; an absent or malformed preference uses the default.
-    if (error.code !== "ENOENT") console.warn("Pofis menü çubuğu tercihi okunamadı.");
+    if (error.code !== "ENOENT") console.warn(invalidWarning);
   }
   return {
-    get: () => enabled,
+    get: () => current,
     set(value) {
-      const next = Boolean(value);
+      const next = normalize(value);
+      if (next === undefined) return;
       const temp = `${file}.${process.pid}.tmp`;
       mkdirSync(dirname(file), { recursive: true });
       try {
-        writeFileSync(temp, JSON.stringify({ enabled: next }), { mode: 0o600 });
+        writeFileSync(temp, JSON.stringify(serialize(next)), { mode: 0o600 });
         renameSync(temp, file);
-        enabled = next;
+        current = next;
       } catch (error) {
         try { rmSync(temp, { force: true }); } catch {}
         throw error;
@@ -81,4 +82,13 @@ function createMenuClockPreference(file) {
     },
   };
 }
-module.exports = { formatTrayCountdown, formatTrayTooltip, createMenuClockPreference };
+function createMenuClockPreference(file) {
+  return createJsonPreference(file, {
+    defaultValue: true,
+    parse: saved => (typeof saved.enabled === "boolean" ? saved.enabled : undefined),
+    normalize: value => Boolean(value),
+    serialize: enabled => ({ enabled }),
+    invalidWarning: "Pofis menü çubuğu tercihi okunamadı.",
+  });
+}
+module.exports = { dateKey, formatTrayCountdown, formatTrayTooltip, createJsonPreference, createMenuClockPreference };

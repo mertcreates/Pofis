@@ -26,7 +26,7 @@ function decodeTextareaValue(raw: string): string {
   return decoded;
 }
 
-export function hasClassToken(classAttr: string | undefined, target: string): boolean {
+function hasClassToken(classAttr: string | undefined, target: string): boolean {
   if (!classAttr || !classAttr.includes(target)) return false;
   let start = 0;
   for (let i = 0; i <= classAttr.length; i++) {

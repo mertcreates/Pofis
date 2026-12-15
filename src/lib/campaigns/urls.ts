@@ -23,7 +23,7 @@ function normalizeText(value: unknown): string {
   return value.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\u00A0/g, " ").trim();
 }
 
-export function isPublicHttpsHostname(hostname: string): boolean {
+function isPublicHttpsHostname(hostname: string): boolean {
   const lower = hostname.toLowerCase();
   if (!lower || lower.length > 253) return false;
   if (lower.startsWith(".") || lower.endsWith(".") || lower.includes("..")) return false;

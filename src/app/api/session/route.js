@@ -12,8 +12,7 @@ import {
   SESSION_COOKIE,
   SESSION_SECONDS,
 } from "@/server/session.js";
-import { notificationSession } from "@/server/notification-identity";
-import { workPlanSessionId } from "@/server/work-plan-identity.js";
+import { notificationSession, workPlanSessionId } from "@/server/identities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

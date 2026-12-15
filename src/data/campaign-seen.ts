@@ -1,45 +1,22 @@
 import type { FavoriteScope } from "./campaign-favorites";
+import {
+  normalizeStringIds,
+  readScopedJson,
+  writeScopedJson,
+  type ReadStorage,
+  type WriteStorage,
+} from "./scoped-storage";
 
 export const CAMPAIGN_SEEN_KEY = "pofis:campaign-seen:v1";
 const MAX_SEEN_CAMPAIGN_IDS = 500;
-
-type ReadStorage = Pick<Storage, "getItem">;
-type WriteStorage = Pick<Storage, "setItem">;
-
-function storageKey(scope: FavoriteScope, accountKey?: string | null): string {
-  if (scope === "demo") return `demo:${CAMPAIGN_SEEN_KEY}`;
-  const trimmed = typeof accountKey === "string" ? accountKey.trim() : "";
-  return trimmed ? `${CAMPAIGN_SEEN_KEY}:${trimmed}` : CAMPAIGN_SEEN_KEY;
-}
-
-function normalizeIds(values: readonly unknown[]): string[] {
-  // Keep last occurrence so active campaigns appended most recently survive history slicing.
-  const seen = new Set<string>();
-  for (const value of values) {
-    if (typeof value !== "string") continue;
-    const trimmed = value.trim();
-    if (!trimmed) continue;
-    if (seen.has(trimmed)) seen.delete(trimmed);
-    seen.add(trimmed);
-  }
-  return Array.from(seen);
-}
 
 export function readSeenCampaignIds(
   scope: FavoriteScope = "live",
   storage?: ReadStorage,
   accountKey?: string | null,
 ): string[] | null {
-  try {
-    const target = storage ?? localStorage;
-    const raw = target.getItem(storageKey(scope, accountKey));
-    if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return normalizeIds(parsed);
-  } catch {
-    return null;
-  }
+  const parsed = readScopedJson(CAMPAIGN_SEEN_KEY, scope, accountKey, storage);
+  return Array.isArray(parsed) ? normalizeStringIds(parsed, "last") : null;
 }
 
 export function writeSeenCampaignIds(
@@ -48,14 +25,9 @@ export function writeSeenCampaignIds(
   storage?: WriteStorage,
   accountKey?: string | null,
 ): boolean {
-  try {
-    const target = storage ?? localStorage;
-    const normalized = normalizeIds(ids).slice(-MAX_SEEN_CAMPAIGN_IDS);
-    target.setItem(storageKey(scope, accountKey), JSON.stringify(normalized));
-    return true;
-  } catch {
-    return false;
-  }
+  // Keep last occurrence so active campaigns appended most recently survive history slicing.
+  const normalized = normalizeStringIds(ids, "last").slice(-MAX_SEEN_CAMPAIGN_IDS);
+  return writeScopedJson(CAMPAIGN_SEEN_KEY, normalized, scope, accountKey, storage);
 }
 
 export function detectNewCampaignIds(

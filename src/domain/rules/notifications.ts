@@ -49,7 +49,7 @@ function formatIstanbulClock(at: number): string {
   return clockFormatter.format(at);
 }
 
-export function isNearNotificationClock(left: number, right: number): boolean {
+function isNearNotificationClock(left: number, right: number): boolean {
   return Math.abs(left - right) < NOTIFICATION_POLICY.lateMs || formatIstanbulClock(left) === formatIstanbulClock(right);
 }
 

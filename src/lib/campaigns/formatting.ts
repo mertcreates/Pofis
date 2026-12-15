@@ -132,13 +132,6 @@ export function countCampaignCategories(
   return baseCategories.map(([name]) => [name, contextCounts.get(name) ?? 0]);
 }
 
-export function summarizeCategoryCounts(
-  allCampaigns: readonly CampaignItem[],
-  contextCampaigns: readonly CampaignItem[],
-): Array<[string, number]> {
-  return countCampaignCategories(summarizeCategories(allCampaigns), contextCampaigns);
-}
-
 export function summarizeCities(campaigns: readonly CampaignItem[]): string[] {
   const cities = new Set<string>();
   for (const item of campaigns) {

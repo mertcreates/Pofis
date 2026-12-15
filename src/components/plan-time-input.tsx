@@ -13,7 +13,7 @@ export function PlanTimeClear({ label, disabled, onClear }: { label: string; dis
   </button>;
 }
 
-export function editPlanTimeSegment(clock: string, part: ClockPart, input: string) {
+function editPlanTimeSegment(clock: string, part: ClockPart, input: string) {
   const maximum = part === "hour" ? 23 : 59;
   if (!/^\d{0,2}$/.test(input) || Number(input) > maximum) return null;
   const complete = input.length === 2 || (input !== "" && Number(input) * 10 > maximum);
@@ -27,13 +27,13 @@ export function editPlanTimeSegment(clock: string, part: ClockPart, input: strin
   };
 }
 
-export function pastePlanTime(input: string) {
+function pastePlanTime(input: string) {
   const minute = parsePlanClock(input);
   if (minute === null) return null;
   return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
-export function stepPlanTime(clock: string, part: ClockPart, direction: 1 | -1) {
+function stepPlanTime(clock: string, part: ClockPart, direction: 1 | -1) {
   const minutes = parsePlanClock(clock);
   if (minutes === null) return null;
   const next = (minutes + direction * (part === "hour" ? 60 : 1) + 1440) % 1440;

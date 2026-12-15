@@ -9,9 +9,7 @@ import { PdksError } from "@/server/pdks.js";
 import { ui } from "@/lib/ui-text.js";
 import { dateKey } from "@/domain/rules/calendar";
 import { pofiNotesForWeek } from "@/server/pofi-notes.js";
-import { analyticsUserIdForAccount } from "@/server/analytics-identity";
-import { notificationSession } from "@/server/notification-identity";
-import { workPlanSessionId } from "@/server/work-plan-identity.js";
+import { analyticsUserIdForAccount, notificationSession, workPlanSessionId } from "@/server/identities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

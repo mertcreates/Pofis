@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { getMealCalendarPosition } from "@/components/meals/calendar-position";
 import { usePublicHolidaysVersion } from "@/data/use-public-holidays";
 import { TIME_ZONE, isDateKey, weekday } from "@/domain/rules/calendar";
 import { publicHolidayForDate } from "@/domain/rules/public-holidays";
@@ -37,6 +36,28 @@ function formatFullDayLabel(iso: string): string {
   const [year, month, day] = iso.split("-").map(Number);
   if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return iso;
   return fullDayFormatter.format(new Date(Date.UTC(year, month - 1, day, 12)));
+}
+
+function getCalendarPosition(
+  trigger: { left: number; top: number; bottom: number },
+  calendar: { width: number; height: number },
+  viewport: { width: number; height: number },
+) {
+  const horizontalSpace = viewport.width - calendar.width;
+  const horizontalGutter = Math.max(4, Math.min(12, horizontalSpace / 2));
+  const left = Math.max(horizontalGutter, Math.min(trigger.left, horizontalSpace - horizontalGutter));
+  const verticalGutter = 12;
+  const gap = 8;
+  const spaceAbove = Math.max(0, trigger.top - gap - verticalGutter);
+  const spaceBelow = Math.max(0, viewport.height - trigger.bottom - gap - verticalGutter);
+  const placeAbove = calendar.height > spaceBelow && spaceAbove > spaceBelow;
+  const availableHeight = placeAbove ? spaceAbove : spaceBelow;
+  const maxHeight = Math.max(1, Math.min(calendar.height, availableHeight, viewport.height - verticalGutter * 2));
+  const top = placeAbove
+    ? trigger.top - maxHeight - gap
+    : Math.min(trigger.bottom + gap, viewport.height - maxHeight - verticalGutter);
+
+  return { top, left, maxHeight };
 }
 
 export type LeaveDatePickerProps = {
@@ -114,7 +135,7 @@ export function LeaveDatePicker({
       const naturalHeight = Math.ceil(calRect.height) || 320;
       calendar.style.maxHeight = prevMaxHeight;
 
-      const next = getMealCalendarPosition(
+      const next = getCalendarPosition(
         { left: rect.left, top: rect.top, bottom: rect.bottom },
         { width, height: naturalHeight },
         { width: window.innerWidth, height: window.innerHeight },
