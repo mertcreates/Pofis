@@ -33,12 +33,12 @@ Temalar kullanıcıyla belirlenir; metinler ve tüm kombinasyonları incelendikt
 
 Katalog giriş × gelişme × kapanış kombinasyonlarından havuz sırasını bir kez kurar; aynı havuz tüm tarihler için kullanılır. Seçim hesap anahtarına, haftaya ve güne göre deterministiktir. Normal havuz boşken haftalık sonuç yalnız o haftanın özel notlarını içerir; diğer günler için not dönmez. Defter mevcut nötr boş durumunu ve tarih gezinmesini korur. Doğrudan normal gün seçimi içerik yokluğu hatası verir. Dolu normal havuz haftalık tekrarı önlemek için en az beş benzersiz not içermelidir.
 
-İçerik veya havuz sırası değişikliği geçmiş tarihler dahil her tarihteki seçimi etkileyebilir. Tema ve metin değişikliklerini Git diff'i ve [önizleme](#yerel-komutlar) üzerinden temsilî tarih ve hesap anahtarlarıyla kontrol edin.
+İçerik veya havuz sırası değişikliği geçmiş tarihler dâhil her tarihteki seçimi etkileyebilir. Tema ve metin değişikliklerini Git diff'i ve [önizleme](#yerel-komutlar) üzerinden temsilî tarih ve hesap anahtarlarıyla kontrol edin.
 
 ### Tema veya metin eklemek
 
 1. [NoteTheme](../src/lib/pofi-notes/types.ts) yapısıyla yeni dosya ekleyin: `id`, `title`, `premise`, `intros`, `developments`, `endings`.
-2. Temayı `themes/index.js` listesine bir kez ekleyin. Katalog ve seçim motoru yeni kombinasyonları tek havuza dahil eder.
+2. Temayı `themes/index.js` listesine bir kez ekleyin. Katalog ve seçim motoru yeni kombinasyonları tek havuza dâhil eder.
 3. Yeni parçayı ilgili gruba ekleyin; her grupta en az bir dolu metin olmalıdır.
 4. Kimlikler küçük harfle başlamalı; küçük harf, rakam ve tire içerebilir. Normal not kimliği `coffee:i1:d1:e1`, özel not kimliği `special:little-star:v1` biçimindedir.
 5. Her birleşimi [ton rehberindeki ölçütlerle](brand/pofi-tone-guide.md#birleşmiş-notu-okuma) okuyun. Ardından doğrulayın ve temsilî tarih/hesap anahtarıyla önizleyin.
@@ -67,7 +67,7 @@ Mandalinayı soyma → paylaşma gibi bağlantılı anları [linked.js](../src/l
 
 Aynı başlık altında son yedi takvim gününün metni tekrarlanmaz. Her havuzda en az 10 kayıt bulunmalı; aynı başlıktaki metinler havuz ve bağlantılı setler arasında benzersiz olmalıdır. [Katalog](../src/lib/pofi-work/catalogue.ts) bu sınırları, kimlikleri ve dolu metinleri doğrular. [Giriş modülü](../src/lib/pofi-work/index.ts) içeriği bağlar; başlıklar ve sabit oda metinleri [ui-text.js](../src/lib/ui-text.js) içinde kalır.
 
-[Oda bağlantısı](../src/components/pofi-room-content.tsx) canlıda mevcut İstanbul gününü, demoda seçilen sanal günü kullanır. Aynı gün herkes aynı kayıtları görür; yeniden açma veya yenileme seçimi değiştirmez. Hafta sonları dahildir. İçerik veya sıra değişikliği geçmiş ve gelecek seçimlerini etkileyebilir.
+[Oda bağlantısı](../src/components/pofi-room-content.tsx) canlıda mevcut İstanbul gününü, demoda seçilen sanal günü kullanır. Aynı gün herkes aynı kayıtları görür; yeniden açma veya yenileme seçimi değiştirmez. Hafta sonları dâhildir. İçerik veya sıra değişikliği geçmiş ve gelecek seçimlerini etkileyebilir.
 
 ## Doğrulama
 

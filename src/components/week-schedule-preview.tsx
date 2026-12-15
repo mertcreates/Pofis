@@ -6,7 +6,7 @@ import { completeWeekPlan, referenceWeekTarget, readWeekPlan, editRequiredMinute
 import { previewWeekSchedule, resetScheduleDay } from "@/domain/rules/week-schedule";
 import { parsePlanClock, planClockInputState } from "@/domain/rules/plan-duration";
 import { durationText, formatClock } from "@/domain/time";
-import { weekday, weekDates } from "@/domain/rules/calendar";
+import { weekDates } from "@/domain/rules/calendar";
 import { PlanCompletion } from "./plan-completion";
 import { PlanSummary } from "./plan-summary";
 import { PlanDayAction } from "./plan-day-action";

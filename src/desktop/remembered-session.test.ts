@@ -139,6 +139,7 @@ test("bekleyen oturum kontrolü hatası yeniler, rate-limit ve backoff süresini
       const normal = f.runtime.recover();
       await checking;
       const forced = f.runtime.recover(true);
+      expect(forced).toBe(normal);
       release();
       await expect(forced).rejects.toMatchObject({ code: "SOURCE_ERROR" });
       await Bun.sleep(0);
@@ -496,5 +497,82 @@ test("eşzamanlı yenileme paylaşılır; çıkış yarışı eski girişi ve pa
       expect(events).toEqual([]);
       expect(await f.store.load()).toBeNull();
     } finally { runtime.stop(); await f.cleanup(); }
+  }
+});
+
+test("connectAnnualLeave kayıtlı bilgileri kullanır ve KKYS hatasında hatırlama kaydını ya da PDKS yenilemesini bozmaz", async () => {
+  const f = await fixture();
+  let kkysOutcome: "ok" | "auth-failed" | "mismatch" = "ok";
+  const calls: string[] = [];
+  const runtime = createRememberedSession({
+    store: f.store,
+    onRecovered: () => {},
+    onInvalid: () => { throw new Error("KKYS hatası PDKS onInvalid tetiklememeli"); },
+    async fetch(path, options) {
+      calls.push(`${options.method} ${path}`);
+      if (path === "/api/session") return Response.json({ connected: true });
+      expect(path).toBe("/api/annual-leave/connect");
+      expect(JSON.parse(options.body as string)).toEqual(credentials);
+      if (kkysOutcome === "auth-failed") {
+        return Response.json({ error: "KKYS reddetti", code: "KKYS_AUTH_FAILED" }, { status: 401 });
+      }
+      if (kkysOutcome === "mismatch") {
+        return Response.json({ error: "Hesap uyuşmuyor", code: "KKYS_ACCOUNT_MISMATCH" }, { status: 403 });
+      }
+      return Response.json({ connected: true, data: { ok: true } });
+    },
+  });
+
+  try {
+    // Kayıtlı bilgi yoksa sessizce false döner
+    expect(await runtime.connectAnnualLeave()).toEqual({ connected: false, hasRemembered: false });
+
+    // Kayıtlı bilgi varken başarılı bağlantı
+    await runtime.connect(credentials, true);
+    expect(await runtime.connectAnnualLeave()).toEqual({
+      connected: true,
+      hasRemembered: true,
+      payload: { connected: true, data: { ok: true } },
+    });
+
+    // KKYS_AUTH_FAILED ve KKYS_ACCOUNT_MISMATCH hatırlama kaydını silmez
+    for (const next of ["auth-failed", "mismatch"] as const) {
+      kkysOutcome = next;
+      await expect(runtime.connectAnnualLeave()).rejects.toMatchObject({
+        code: next === "auth-failed" ? "KKYS_AUTH_FAILED" : "KKYS_ACCOUNT_MISMATCH",
+      });
+      expect(await f.store.load()).toEqual(credentials);
+    }
+
+    // PDKS kurtarma akışı çalışmayı sürdürür ve recoverWithSession workPlanSession bilgisini döndürür
+    expect(await runtime.recover()).toBe(true);
+    expect(calls).toContain("POST /api/annual-leave/connect");
+  } finally {
+    runtime.stop();
+    await f.cleanup();
+  }
+
+  {
+    const f = await fixture();
+    const workPlanSession = "c".repeat(64);
+    const r = createRememberedSession({
+      store: f.store,
+      onRecovered() {},
+      onInvalid() {},
+      async fetch(_path, options) {
+        if (options.method === "GET") return Response.json({ connected: false });
+        if (options.method === "POST") return Response.json({ connected: true, workPlanSession });
+        return Response.json({ connected: false });
+      },
+    });
+    try {
+      await r.connect(credentials, true);
+      expect(await r.recoverWithSession()).toEqual({ connected: true, workPlanSession });
+      await r.disconnect();
+      expect(await r.recoverWithSession()).toEqual({ connected: false });
+    } finally {
+      r.stop();
+      await f.cleanup();
+    }
   }
 });

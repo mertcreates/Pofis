@@ -9,7 +9,7 @@ export default {
     i4: "Masadaki yerimi seçip oturduğumda sıcak yemeğin buharı yüzüme vurdu.",
   },
   developments: {
-    d1: "İlk lokmayı tam ağzıma almıştım ki yanımdan geçen biri “Afiyet olsun,” dedi, konuşamayınca büyük bir baş selamıyla idare ettim.",
+    d1: "İlk lokmayı tam ağzıma almıştım ki yanımdan geçen biri “Afiyet olsun” dedi, konuşamayınca büyük bir baş selamıyla idare ettim.",
     d2: "Masanın öbür ucunda biri boşuna tuzluğu arıyordu, uzanıp önüne doğru kaydırdım.",
     d3: "Çatala aldığım ilk lokma yarı yolda tabağa geri düştü, kimsenin görmediğine emin olduktan sonra tekrar denedim.",
     d4: "Başlamadan önce peçete almayı unuttuğumu fark edince yerimden kalkıp bir tane kaptım, dönerken tabağım soğumamış diye sevindim.",

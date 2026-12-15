@@ -79,7 +79,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
     onInvalid: cleanupFailed => emit("pofis:remembered:invalid", cleanupFailed),
   }) : null;
   if (remembered) {
-    for (const name of ["connect", "disconnect", "recover"] as const) {
+    for (const name of ["connect", "disconnect", "recover", "connectAnnualLeave"] as const) {
       ipcMain.handle(`pofis:remembered:${name}`, async (event, input) => {
         const main = applicationContents();
         const miniWindow = !stopped && name === "recover" ? getMiniWindow?.() : undefined;
@@ -94,8 +94,11 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
             return { ok: true, value: await remembered.connect({ username: input.username, password: input.password }, input.remember) };
           }
           if (name === "disconnect") { await remembered.disconnect(); return { ok: true, value: undefined }; }
+          if (name === "connectAnnualLeave") {
+            return { ok: true, value: await remembered.connectAnnualLeave() };
+          }
           if (typeof input !== "boolean") throw new Error();
-          return { ok: true, value: await remembered.recover(input) };
+          return { ok: true, value: await remembered.recoverWithSession(input) };
         } catch (error) {
           return { ok: false, error: error instanceof ApiError
             ? { code: error.code, status: error.status, details: readDiagnosticDetails(error.details) }
@@ -191,7 +194,18 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       return runtime.sync(plans, session);
     },
     pause: () => runtime.pause(),
-    refresh: () => runtime.refresh(), save: (preferences: NotificationPreferences) => runtime.save(preferences),
+    refresh: (input: unknown) => {
+      const rawFetchedAt =
+        input && typeof input === "object" && !Array.isArray(input) && "fetchedAt" in input
+          ? (input as { fetchedAt?: unknown }).fetchedAt
+          : undefined;
+      const minFetchedAt =
+        typeof rawFetchedAt === "string" && rawFetchedAt.length <= 64 && Number.isFinite(Date.parse(rawFetchedAt))
+          ? rawFetchedAt
+          : undefined;
+      return runtime.refresh(minFetchedAt ? { minFetchedAt } : undefined);
+    },
+    save: (preferences: NotificationPreferences) => runtime.save(preferences),
     connectTelegram: (input: unknown) => runtime.connectTelegram(input), disconnectTelegram: () => runtime.disconnectTelegram(),
     test: (channel: NotificationChannel) => runtime.test(channel),
     telegramChats: (token: string) => {

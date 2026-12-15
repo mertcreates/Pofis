@@ -25,11 +25,16 @@ export async function GET(request) {
       throw new PdksError(ui.apiErrors.invalidPerson, "INVALID_INPUT", 400);
     const from = params.get("from");
     const to = params.get("to");
+    const bypassCache = params.get("refresh") === "1";
     validDates(from, to);
     let report;
     let person;
     try {
-      report = await session.client.report(id, from, to, { signal: request.signal });
+      report = await session.client.report(id, from, to, {
+        signal: request.signal,
+        bypassCache,
+        clone: false,
+      });
       person = await session.client.personalProfile(request.signal);
     } catch (error) {
       // Revocation takes precedence over the transport error caused by its abort.

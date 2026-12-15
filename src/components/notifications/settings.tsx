@@ -1,6 +1,6 @@
 "use client";
 
-import { ui } from "../../lib/ui-text.js";
+import { product, ui } from "../../lib/ui-text.js";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { TelegramSetup } from "./telegram-setup";
@@ -10,9 +10,100 @@ import {
   isValidNotificationClock,
   NOTIFICATION_POLICY,
   type NotificationChannel,
+  type NotificationKind,
   type NotificationPreferences,
 } from "@/domain/rules/notifications";
 import "./settings.css";
+
+export type NotificationPreviewKind = NotificationKind | "telegramCommands";
+
+export type NotificationPreviewData = {
+  title: string;
+  body: string;
+  time: string;
+  channels: readonly NotificationChannel[];
+  sourceLabel: string;
+};
+
+function subtractClockMinutes(hour: number, minute: number, deltaMinutes: number): string {
+  const totalMinutes = (((hour * 60 + minute - deltaMinutes) % (24 * 60)) + 24 * 60) % (24 * 60);
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const mm = String(totalMinutes % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+export function buildNotificationPreview(
+  kind: NotificationPreviewKind,
+  { leadMinutes, mealTime }: { leadMinutes: number; mealTime: string },
+): NotificationPreviewData {
+  const safeLead = Number.isInteger(leadMinutes) &&
+      leadMinutes >= NOTIFICATION_POLICY.minLeadMinutes &&
+      leadMinutes <= NOTIFICATION_POLICY.maxLeadMinutes
+    ? leadMinutes
+    : NOTIFICATION_POLICY.defaultLeadMinutes;
+  const safeMealTime = isValidNotificationClock(mealTime)
+    ? mealTime
+    : NOTIFICATION_POLICY.defaultMealTime;
+
+  switch (kind) {
+    case "morningBriefing":
+      return {
+        title: ui.notificationMessages.morningBriefingTitle,
+        body: ui.notificationMessages.morningBriefingBody("09:00", "17:00", null, ui.notifications.previewMealSample),
+        time: "09:00",
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.morningBriefingTitle,
+      };
+    case "approaching":
+      return {
+        title: ui.notificationMessages.approachingTitle,
+        body: ui.notificationMessages.approachingBody("17:00", safeLead),
+        time: subtractClockMinutes(17, 0, safeLead),
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.approachingTitle,
+      };
+    case "reached":
+      return {
+        title: ui.notificationMessages.reachedTitle,
+        body: ui.notificationMessages.reachedBody("17:00"),
+        time: "17:00",
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.reachedTitle,
+      };
+    case "catchUpReached":
+      return {
+        title: ui.notificationMessages.catchUpReachedTitle,
+        body: ui.notificationMessages.catchUpReachedBody("17:45"),
+        time: "17:45",
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.catchUpReachedTitle,
+      };
+    case "weeklyReached":
+      return {
+        title: ui.notificationMessages.weeklyReachedTitle,
+        body: ui.notificationMessages.weeklyReachedBody("17:00", `40 ${ui.units.hour}`),
+        time: "17:00",
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.weeklyReachedTitle,
+      };
+    case "dailyMeal":
+      return {
+        title: ui.notificationMessages.dailyMealTitle,
+        body: ui.notifications.previewMealDetailSample,
+        time: safeMealTime,
+        channels: ["native", "telegram"],
+        sourceLabel: ui.notifications.dailyMealTitle,
+      };
+    case "telegramCommands":
+      return {
+        title: ui.telegramCommandReplies.statusTitle,
+        body: `${ui.todayWork}: 5 ${ui.units.hour} 20 ${ui.units.minute} (${ui.mesaiOngoing})\n${ui.targetExit}: 17:00 · 2 ${ui.units.hour} 40 ${ui.units.minute} kaldı\n(${ui.notifications.previewCommandHint("/durum")})`,
+        time: "14:20",
+        channels: ["telegram"],
+        sourceLabel: ui.notifications.telegramCommandsTitle,
+      };
+  }
+}
 
 export type NotificationSettingsSource = {
   mode: "desktop" | "web";
@@ -56,6 +147,8 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
   const [editingLead, setEditingLead] = useState(false);
   const [leadDraft, setLeadDraft] = useState(String(preferences.leadMinutes));
   const [leadError, setLeadError] = useState(false);
+  const [previewKind, setPreviewKind] = useState<NotificationPreviewKind>("morningBriefing");
+  const [previewChannel, setPreviewChannel] = useState<NotificationChannel>("native");
   const leadErrorId = useId();
   const leadPopover = useRef<HTMLDivElement>(null);
   const leadInput = useRef<HTMLInputElement>(null);
@@ -101,6 +194,17 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
   const leadOptions = [5, 10, 15, 30].filter(minutes =>
     minutes >= NOTIFICATION_POLICY.minLeadMinutes && minutes <= NOTIFICATION_POLICY.maxLeadMinutes);
   const customLead = !leadOptions.includes(leadMinutes);
+  const parsedLeadDraft = Number(leadDraft);
+  const effectiveLeadMinutes = editingLead &&
+      Number.isInteger(parsedLeadDraft) &&
+      parsedLeadDraft >= NOTIFICATION_POLICY.minLeadMinutes &&
+      parsedLeadDraft <= NOTIFICATION_POLICY.maxLeadMinutes
+    ? parsedLeadDraft
+    : leadMinutes;
+  const preview = buildNotificationPreview(previewKind, {
+    leadMinutes: effectiveLeadMinutes,
+    mealTime: preferences.mealTime,
+  });
   useEffect(() => {
     if (editingLead) {
       leadPopover.current?.showPopover();
@@ -118,6 +222,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
     setPreferences(current => ({ ...current, leadMinutes: minutes }));
     setLeadError(false);
     setEditingLead(false);
+    setPreviewKind("approaching");
   }
   function commitLead(field: HTMLInputElement) {
     if (!field.validity.valid) {
@@ -164,7 +269,14 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
               ["catchUpReached", ui.notifications.catchUpReachedTitle, ui.notifications.catchUpReachedDescription],
               ["weeklyReached", ui.notifications.weeklyReachedTitle, ui.notifications.weeklyReachedDescription],
               ["dailyMeal", ui.notifications.dailyMealTitle, ui.notifications.dailyMealDescription] ] as const).map(([kind, label, description]) =>
-              <section className="notification-event" key={kind} aria-labelledby={`notification-${kind}`}>
+              <section
+                className={`notification-event${previewKind === kind ? " is-previewed" : ""}`}
+                key={kind}
+                aria-labelledby={`notification-${kind}`}
+                onMouseEnter={() => setPreviewKind(kind)}
+                onFocus={() => setPreviewKind(kind)}
+                onClick={() => setPreviewKind(kind)}
+              >
                 <div className="notification-event-heading">
                   <h2 id={`notification-${kind}`}>{label}</h2>
                   {description && <p>{description}</p>}
@@ -179,7 +291,10 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                           type="button"
                           aria-pressed={preferences.mealTime === preset}
                           disabled={!!busy}
-                          onClick={() => setPreferences(current => ({ ...current, mealTime: preset }))}
+                          onClick={() => {
+                            setPreviewKind("dailyMeal");
+                            setPreferences(current => ({ ...current, mealTime: preset }));
+                          }}
                         >
                           {preset}
                         </button>
@@ -193,6 +308,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                       disabled={!!busy}
                       onChange={event => {
                         if (isValidNotificationClock(event.target.value)) {
+                          setPreviewKind("dailyMeal");
                           setPreferences(current => ({ ...current, mealTime: event.target.value }));
                         }
                       }}
@@ -273,10 +389,20 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                 <div className="notification-event-footer" role="group" aria-label={ui.notifications.eventChannels(label)}>
                   {(["native", "telegram"] as const).map(channel => <NotificationTarget key={channel} channel={channel}
                     kind={kind} status={status} preferences={preferences}
-                    onChange={value => setPreferences(current => ({ ...current, [kind]: { ...current[kind], [channel]: value } }))} />)}
+                    onChange={value => {
+                      setPreviewKind(kind);
+                      setPreviewChannel(channel);
+                      setPreferences(current => ({ ...current, [kind]: { ...current[kind], [channel]: value } }));
+                    }} />)}
                 </div>
               </section>)}
-            <section className="notification-event" aria-labelledby="notification-telegram-commands">
+            <section
+              className={`notification-event${previewKind === "telegramCommands" ? " is-previewed" : ""}`}
+              aria-labelledby="notification-telegram-commands"
+              onMouseEnter={() => setPreviewKind("telegramCommands")}
+              onFocus={() => setPreviewKind("telegramCommands")}
+              onClick={() => setPreviewKind("telegramCommands")}
+            >
               <div className="notification-event-heading">
                 <h2 id="notification-telegram-commands">{ui.notifications.telegramCommandsTitle}</h2>
                 <p>{ui.notifications.telegramCommandsDescription}</p>
@@ -292,7 +418,11 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                     aria-label={ui.notifications.telegramCommandsSwitch}
                     checked={preferences.telegramCommands}
                     disabled={!preferences.telegramCommands && !status.telegram.connected}
-                    onChange={event => setPreferences(current => ({ ...current, telegramCommands: event.target.checked }))}
+                    onChange={event => {
+                      setPreviewKind("telegramCommands");
+                      setPreviewChannel("telegram");
+                      setPreferences(current => ({ ...current, telegramCommands: event.target.checked }));
+                    }}
                   />
                   <span className="notification-switch-label">{ui.notifications.telegram}</span>
                   <span className="notification-switch-track" aria-hidden="true" />
@@ -309,7 +439,14 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
           </fieldset>
         </section>
       </form>
-      <section className="notification-channels" aria-labelledby="channels-title">
+      <div className="notification-aside">
+        <NotificationPreview
+          preview={preview}
+          channel={previewChannel}
+          telegramLabel={status.telegram.connected ? status.telegram.label : ""}
+          onChannelChange={setPreviewChannel}
+        />
+        <section className="notification-channels" aria-labelledby="channels-title">
         <h2 id="channels-title">{ui.notifications.channelsTitle}</h2>
         <div className="notification-channel notification-native-channel">
           <div className="notification-channel-info"><h3>{ui.notifications.native}</h3><span>{status.nativeSupported ? ui.notifications.thisDevice : ui.notifications.unsupported}</span></div>
@@ -340,8 +477,73 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
           }} />}
         {mode !== "web" && !status.secureStorageAvailable && <p className="notification-error">{ui.notifications.secureStorageUnavailable}</p>}
       </section>
+      </div>
     </div>
   </div>;
+}
+
+function NotificationPreview({
+  preview,
+  channel,
+  telegramLabel,
+  onChannelChange,
+}: {
+  preview: NotificationPreviewData;
+  channel: NotificationChannel;
+  telegramLabel: string;
+  onChannelChange: (channel: NotificationChannel) => void;
+}) {
+  const activeChannel = preview.channels.includes(channel) ? channel : preview.channels[0];
+  const isTelegram = activeChannel === "telegram";
+  const sender = telegramLabel || ui.notifications.previewTelegramSender;
+  return (
+    <section className="notification-preview" aria-labelledby="notification-preview-title">
+      <div className="notification-preview-header">
+        <h2 id="notification-preview-title">{ui.notifications.previewTitle}</h2>
+        <div className="notification-preview-channels" role="group" aria-label={ui.notifications.previewChannelLabel}>
+          {(["native", "telegram"] as const).map(option => {
+            const supported = preview.channels.includes(option);
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={activeChannel === option}
+                disabled={!supported}
+                onClick={() => onChannelChange(option)}
+              >
+                {option === "native" ? ui.notifications.native : ui.notifications.telegram}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className={`notification-preview-surface${isTelegram ? " is-telegram" : ""}`}>
+        {isTelegram ? (
+          <div className="notification-preview-meta">
+            <span className="notification-preview-sender">{sender}</span>
+            <time>{preview.time}</time>
+          </div>
+        ) : (
+          <div className="notification-preview-meta">
+            <span className="notification-preview-brand">
+              <img
+                className="notification-preview-icon"
+                src="/pofi/pofi-mark-256.png"
+                alt=""
+                width={24}
+                height={24}
+              />
+              <span>{product.name}</span>
+            </span>
+            <time>{preview.time}</time>
+          </div>
+        )}
+        <p className="notification-preview-title">{preview.title}</p>
+        <p className="notification-preview-body">{preview.body}</p>
+      </div>
+      <p className="notification-preview-source">{ui.notifications.previewSource(preview.sourceLabel)}</p>
+    </section>
+  );
 }
 
 function ActionFeedback({ id, result, deliveryError }: { id: string; result?: Feedback; deliveryError?: string }) {

@@ -14,10 +14,6 @@ interface CalendarViewport {
   height: number;
 }
 
-export function getMealCalendarHeight(calendar: Pick<HTMLElement, "offsetHeight" | "scrollHeight" | "clientHeight">) {
-  return calendar.offsetHeight + calendar.scrollHeight - calendar.clientHeight;
-}
-
 export function getMealCalendarPosition(
   trigger: CalendarTriggerPosition,
   calendar: CalendarSize,

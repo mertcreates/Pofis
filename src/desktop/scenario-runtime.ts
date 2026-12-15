@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { dateKey } from "@/domain/rules/calendar";
+import { createDemoAnnualLeaveData } from "@/demo/annual-leave";
 import { createScenarioFixture, desktopScenarios, type DesktopScenarioId } from "@/demo/desktop-scenarios";
 import { scenarioTime, type ScenarioSeed } from "./scenario-contract";
 import * as reportAccess from "@/domain/rules/report-access";
@@ -31,6 +33,7 @@ export function createScenarioRuntime({ realNow = Date.now } = {}) {
       conditions = { ...conditions, [key]: value }; version++;
     },
     session,
+    annualLeave: () => createDemoAnnualLeaveData(dateKey(now())),
     report: (from: string, to: string) => ({ ...fixture.report(from, to, now()),
       notificationSession: session() }),
   };

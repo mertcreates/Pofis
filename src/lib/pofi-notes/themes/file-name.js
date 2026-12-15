@@ -15,7 +15,7 @@ export default {
     d4: "Sonuna “son” yazacaktım, içimdeki tecrübeli ses güler gibi olunca vazgeçip sade bir kelimeyle yetindim.",
   },
   endings: {
-    e1: "Enter’a basıp pencereyi kapattım; nedense dosya adını koyunca içindeki iş de gözüme biraz daha resmi göründü.",
+    e1: "Enter’a basıp pencereyi kapattım; nedense dosya adını koyunca içindeki iş de gözüme biraz daha resmî göründü.",
     e2: "Kaydettikten iki dakika sonra dosyayı yeniden açmam gerekti, neyse ki adını daha unutmamıştım.",
     e3: "Tamam deyip kaydettim; yarın klasörde ararken kesin başka bir kelime yazıp bulamayacağım ama şimdilik içime sindi.",
     e4: "Dosyayı kaydedince listede öbürlerinin arasına usulca yerleşti, ben de sanki önemli bir töreni bitirmiş gibi arkama yaslandım.",

@@ -182,12 +182,26 @@ export function createPdksLifecycle(options?: {
         let connected = readSessionResponse(result, "/api/session", "GET");
         if (!connected && window.pofisRememberedSession) {
           clearCache();
-          connected = readRememberedResult(await window.pofisRememberedSession.recover(false));
+          const recovered = readRememberedResult(await window.pofisRememberedSession.recover(false));
           if (signal.aborted || id !== generation) return;
-          if (connected) {
-            result = await api("/api/session", { signal });
-            if (signal.aborted || id !== generation) return;
-            connected = readSessionResponse(result, "/api/session", "GET");
+          if (typeof recovered === "boolean") {
+            connected = recovered;
+            if (connected) {
+              result = await api("/api/session", { signal });
+              if (signal.aborted || id !== generation) return;
+              connected = readSessionResponse(result, "/api/session", "GET");
+            }
+          } else {
+            connected = recovered.connected;
+            if (connected) {
+              if (typeof recovered.workPlanSession === "string" && /^[a-f0-9]{64}$/.test(recovered.workPlanSession)) {
+                result = { connected: true, workPlanSession: recovered.workPlanSession };
+              } else {
+                result = await api("/api/session", { signal });
+                if (signal.aborted || id !== generation) return;
+                connected = readSessionResponse(result, "/api/session", "GET");
+              }
+            }
           }
         }
         const workPlanSession = connected ? readWorkPlanSession(result) : null;
@@ -253,7 +267,12 @@ export function createPdksLifecycle(options?: {
     const promise = (async () => {
       try {
         const result = await requests.run(
-          `/api/report?${new URLSearchParams({ person: REPORT_ACCESS.person, from: week, to: addDays(week, 6) })}`,
+          `/api/report?${new URLSearchParams({
+            person: REPORT_ACCESS.person,
+            from: week,
+            to: addDays(week, 6),
+            ...(bypassCache ? { refresh: "1" } : {}),
+          })}`,
           {},
           options?.fetchImpl,
         );

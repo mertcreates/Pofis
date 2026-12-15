@@ -93,6 +93,14 @@ export function createRememberedStore(directory: string, storage: SafeStorage, p
   };
 }
 
+function extractWorkPlanSession(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || !("workPlanSession" in payload)) {
+    return undefined;
+  }
+  const value = (payload as { workPlanSession?: unknown }).workPlanSession;
+  return typeof value === "string" && /^[a-f0-9]{64}$/.test(value) ? value : undefined;
+}
+
 export function createRememberedSession({ store, fetch, onRecovered, onInvalid, setTimer = setTimeout, clearTimer = clearTimeout }: {
   store: Store;
   fetch: (path: string, options: RequestInit) => Promise<Response>;
@@ -108,7 +116,8 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryForce = false;
   let tail: Promise<unknown> = Promise.resolve();
-  let recovering: { promise: Promise<boolean>; state: { force: boolean; checkedConnected: boolean } } | null = null;
+  let recovering: { promise: Promise<boolean>; state: { force: boolean; checkedConnected: boolean; workPlanSession?: string } } | null = null;
+  const recoveryStateByPromise = new WeakMap<Promise<boolean>, { workPlanSession?: string }>();
 
   function invalidate() {
     generation++;
@@ -161,22 +170,24 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       return Promise.resolve(false);
     }
     const version = generation;
-    const state = { force, checkedConnected: false };
+    const state = { force, checkedConnected: false, workPlanSession: undefined as string | undefined };
     const run = enqueue(async () => {
       if (version !== generation || stopped) return false;
       if (!state.force) {
-        const connected = await request("GET");
+        const checked = await requestRaw("GET");
         if (version !== generation || stopped) return false;
-        if (connected && !state.force) {
+        if (checked.connected && !state.force) {
           state.checkedConnected = true;
+          state.workPlanSession = extractWorkPlanSession(checked.payload);
           return true;
         }
       }
       if (version !== generation || stopped) return false;
       const credentials = await store.load();
       if (!credentials || version !== generation || stopped) return false;
+      let loginResult: { connected: boolean; payload: unknown };
       try {
-        await request("POST", credentials);
+        loginResult = await requestRaw("POST", credentials);
       } catch (error) {
         if (version !== generation || stopped) return false;
         if (isCredentialFailure(error)) {
@@ -189,6 +200,7 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
         throw error;
       }
       if (version !== generation || stopped) return false;
+      state.workPlanSession = loginResult.connected ? extractWorkPlanSession(loginResult.payload) : undefined;
       failures = 0;
       onRecovered();
       return true;
@@ -197,11 +209,20 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       if (version === generation && !stopped && !disabled) scheduleRetry(error, state.force);
       throw error;
     }).finally(() => { if (recovering?.state === state) recovering = null; });
+    recoveryStateByPromise.set(result, state);
     recovering = { promise: result, state };
     return result;
   }
+  async function recoverWithSession(force = false): Promise<{ connected: boolean; workPlanSession?: string }> {
+    const promise = recover(force);
+    const connected = await promise;
+    if (!connected || stopped) return { connected: false };
+    const workPlanSession = recoveryStateByPromise.get(promise)?.workPlanSession;
+    return workPlanSession ? { connected: true, workPlanSession } : { connected: true };
+  }
   return {
     recover,
+    recoverWithSession,
     connect(input: unknown, remember: boolean) {
       invalidate();
       const version = generation;
@@ -227,11 +248,7 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
             }
             throw error;
           }
-          const rawWorkPlanSession = loginPayload && typeof loginPayload === "object" && !Array.isArray(loginPayload) &&
-            "workPlanSession" in loginPayload ? (loginPayload as { workPlanSession?: unknown }).workPlanSession : undefined;
-          const workPlanSession = typeof rawWorkPlanSession === "string" && /^[a-f0-9]{64}$/.test(rawWorkPlanSession)
-            ? rawWorkPlanSession
-            : undefined;
+          const workPlanSession = extractWorkPlanSession(loginPayload);
           if (prepared) {
             try { await prepared.commit(); }
             catch {
@@ -255,6 +272,26 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       invalidate();
       disabled = true;
       return enqueue(async () => { await store.clear(); await request("DELETE"); });
+    },
+    async connectAnnualLeave() {
+      if (stopped) return { connected: false as const, hasRemembered: false as const };
+      let credentials: Credentials | null;
+      try {
+        credentials = await store.load();
+      } catch {
+        return { connected: false as const, hasRemembered: false as const };
+      }
+      if (!credentials) return { connected: false as const, hasRemembered: false as const };
+      try {
+        const payload = await api("/api/annual-leave/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(credentials),
+        }, (input, options) => fetch(String(input), options ?? {}));
+        return { connected: true as const, hasRemembered: true as const, payload };
+      } finally {
+        credentials = null;
+      }
     },
     stop() { stopped = true; invalidate(); },
   };

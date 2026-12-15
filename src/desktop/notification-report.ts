@@ -39,7 +39,7 @@ function prepareNotificationPresentation(
   return { targetSeconds, evaluator };
 }
 
-export function projectDesktopProgress(
+function projectDesktopProgress(
   presentation: PreparedReportPresentation,
   targetSeconds: number,
   today: string,
@@ -63,7 +63,7 @@ export function projectDesktopProgress(
   };
 }
 
-export function projectNotificationGoal(
+function projectNotificationGoal(
   report: Report,
   presentation: PreparedReportPresentation,
   targetSeconds: number,
@@ -153,13 +153,6 @@ export function createNotificationReportEvaluator() {
       };
     },
   };
-}
-
-export function desktopProgress(report: Report | null, plans: WorkPlans | null, now: number): DesktopProgressSnapshot | null {
-  const today = dateKey(now);
-  const prepared = prepareNotificationPresentation(report, plans, today);
-  if (!prepared) return null;
-  return projectDesktopProgress(prepared.evaluator(now), prepared.targetSeconds, today, now);
 }
 
 export function notificationGoal(report: Report | null, plans: WorkPlans | null, now: number): NotificationGoal | null {

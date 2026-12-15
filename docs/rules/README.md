@@ -29,6 +29,7 @@ Her kuralın bir kod sahibi vardır. Görünümler, route'lar ve depolama adapt�
 | [Oturum politikası](session-policy.md)             | [session-policy.ts](../../src/domain/rules/session-policy.ts); masaüstü hatırlama [remembered-session.ts](../../src/desktop/remembered-session.ts) |
 | [Kendi raporu ve tarih aralığı](report-access.md)  | [report-access.ts](../../src/domain/rules/report-access.ts)         |
 | [PDKS erişimi ve HTTP sınırları](source-policy.md) | [source-policy.ts](../../src/domain/rules/source-policy.ts)         |
+| [Yıllık izin durumu](annual-leave.md)              | [annual-leave.ts](../../src/domain/rules/annual-leave.ts)         |
 
 ## Hesap bağımlılıkları
 
@@ -53,7 +54,9 @@ Turnike hareketleri ve takvim, günlük özet ile geçişleri belirler. Bu sonu�
 | Telegram girdileri | [telegram-input](../../src/lib/telegram-input.ts): token ve kişisel sohbet kimliği biçimi; form, keşif ve sağlayıcı adaptörü aynı sahibi kullanır |
 | Demo verisi ve saati | [Demo rehberi](../demo.md): veri, gezinti ve istemci sahipleri; canlı görünümle ortak hesaplar |
 | Yemek menüsü | [Menü sözleşmesi](meal-menu.md): TRT kaynağı, tarih sınırı, önbellek ve kategori ayrıştırma; [sunucu](../../src/server/meals.ts), [sunum](../../src/lib/meals/presentation.ts) ve [modal](../../src/components/meals/menu-modal.tsx) |
+| Resmî tatil güncellemesi | [Resmî tatil sözleşmesi](public-holidays.md#uzaktan-güncelleme): paket içi [katalog](../../src/domain/rules/public-holidays.json), GitHub ham JSON [sunucu adaptörü](../../src/server/public-holidays.ts), [API](../../src/app/api/public-holidays/route.ts) ve [istemci eşitleme](../../src/data/use-public-holidays.ts) |
 | Bize Özel avantajlar | [Avantaj sözleşmesi](campaigns.md): TRT kampanya kaynağı, HTML temizleme, saatlik önbellek ve dinamik yükleme; [sunucu](../../src/server/campaigns.ts), [ayrıştırıcı](../../src/lib/campaigns/parser.ts) ve [sayfa/modal](../../src/components/campaigns/campaigns-page.tsx) |
+| Yıllık izin (KKYS) | [Yıllık izin sözleşmesi](annual-leave.md): KKYS tembel oturum ve salt okunur okuma; [KKYS adaptörü](../../src/server/kkys.ts), [API](../../src/app/api/annual-leave/route.ts), [yanıt doğrulayıcı](../../src/lib/annual-leave/response.ts), [veri kancası](../../src/data/use-annual-leave.ts), [gizlenen öneriler](../../src/data/annual-leave-dismissed.ts) ve [sayfa](../../src/components/annual-leave/annual-leave-page.tsx) |
 
 `prepareReport` günlük özetleri, hedefleri ve geçiş analizini bir kez hazırlar; dönen fonksiyon saat değişiminde bugünün süre/Pofi sonucunu günceller. [DashboardView](../../src/components/dashboard/view.tsx), rapor/plan/İstanbul tarihi/tazelik değiştiğinde hazırlığı yeniler. [ReportContent](../../src/components/dashboard/report-content.tsx) güncel haftada canlı açık giriş varken saniyelik, diğer durumlarda dakikalık saatle çalışır; [Dashboard](../../src/components/dashboard.tsx) İstanbul gün değişimini yönetir; demo kendi sanal saatini sağlar. `presentReport` tek çağrıda aynı yolu kullanır. Sabit alanların korunması [rapor testleriyle](../../src/domain/report.test.ts) denetlenir.
 

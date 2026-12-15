@@ -14,6 +14,7 @@ import { version as appVersion } from "../../../package.json";
 import { NotificationSettings } from "../notifications/settings";
 import { ChangelogHistory } from "../changelog/history";
 import { CampaignsPage } from "../campaigns/campaigns-page";
+import { AnnualLeavePage } from "../annual-leave/annual-leave-page";
 
 /**
  * @param {{
@@ -24,6 +25,7 @@ import { CampaignsPage } from "../campaigns/campaigns-page";
  *   onDisconnect?: () => void,
  *   notifications?: import('../notifications/settings').NotificationSettingsSource,
  *   campaigns?: { onSessionExpired: (error: unknown) => Promise<void>, loader?: import('@/data/use-campaigns').CampaignDemoLoader, today?: string, accountKey?: string | null } | null,
+ *   annualLeave?: import('../annual-leave/annual-leave-page').AnnualLeaveShellSource | null,
  *   settingsOpen?: boolean,
  *   mealsOpen?: boolean,
  *   showMeals?: boolean,
@@ -39,6 +41,7 @@ export default function AppShell({
   onDisconnect,
   notifications,
   campaigns = null,
+  annualLeave = null,
   settingsOpen = false,
   mealsOpen = false,
   showMeals = false,
@@ -53,13 +56,15 @@ export default function AppShell({
   const [changelogSeen, setChangelogSeen] = useState(false);
   const [activeSection, setActiveSection] = useState("content");
   const [campaignsMounted, setCampaignsMounted] = useState(false);
+  const [annualLeaveMounted, setAnnualLeaveMounted] = useState(false);
   const [campaignsNewCount, setCampaignsNewCount] = useState(0);
   const [changelogVersion, setChangelogVersion] = useState();
   const [changelogOpening, setChangelogOpening] = useState(0);
   const notificationsOpen = connected && activeSection === "notifications";
   const campaignsOpen = connected && activeSection === "campaigns";
+  const annualLeaveOpen = connected && activeSection === "annual-leave";
   const changelogOpen = activeSection === "changelog";
-  const contentActive = !notificationsOpen && !campaignsOpen && !changelogOpen && !updateOpen;
+  const contentActive = !annualLeaveOpen && !notificationsOpen && !campaignsOpen && !changelogOpen && !updateOpen;
   useEffect(() => {
     try {
       setDismissedUpdateVersion(localStorage.getItem(UPDATE_DISMISSED_KEY));
@@ -74,8 +79,11 @@ export default function AppShell({
   useEffect(() => {
     if (!connected) {
       setCampaignsMounted(false);
+      setAnnualLeaveMounted(false);
       setCampaignsNewCount(0);
-      setActiveSection((current) => (current === "campaigns" || current === "notifications" ? "content" : current));
+      setActiveSection((current) =>
+        current === "annual-leave" || current === "campaigns" || current === "notifications" ? "content" : current,
+      );
     }
   }, [connected]);
   useEffect(() => {
@@ -129,11 +137,14 @@ export default function AppShell({
         settingsOpen={settingsOpen}
         mealsOpen={mealsOpen}
         showMeals={showMeals}
+        showAnnualLeave={!!annualLeave}
+        annualLeaveOpen={annualLeaveOpen}
         showCampaigns={!!campaigns}
         campaignsOpen={campaignsOpen}
         campaignsNewCount={campaignsNewCount}
         changelogOpen={changelogOpen}
         onSection={(section) => { setActiveSection("content"); onSection?.(section); }}
+        onOpenAnnualLeave={() => { setAnnualLeaveMounted(true); setActiveSection("annual-leave"); }}
         onOpenCampaigns={() => { setCampaignsMounted(true); setActiveSection("campaigns"); }}
         updateAvailable={!!update}
         canCheckUpdate={canCheck && !update}
@@ -163,8 +174,24 @@ export default function AppShell({
               onDismiss={markChangelogSeen}
             />
           )}
-          <div hidden={notificationsOpen || campaignsOpen || changelogOpen}>{children}</div>
+          <div hidden={annualLeaveOpen || notificationsOpen || campaignsOpen || changelogOpen}>{children}</div>
           {connected && notifications && <NotificationSettings visible={notificationsOpen} source={notifications} />}
+          {connected && annualLeaveMounted && annualLeave && (
+            <AnnualLeavePage
+              visible={annualLeaveOpen}
+              onSessionExpired={annualLeave.onSessionExpired}
+              loader={annualLeave.loader}
+              today={annualLeave.today}
+              scope={annualLeave.scope}
+              accountKey={annualLeave.accountKey}
+              plans={annualLeave.plans}
+              planSaving={annualLeave.planSaving}
+              planError={annualLeave.planError}
+              lockedDates={annualLeave.lockedDates}
+              onApplyLeaveDates={annualLeave.onApplyLeaveDates}
+              onRemoveLeaveDates={annualLeave.onRemoveLeaveDates}
+            />
+          )}
           {connected && campaignsMounted && campaigns && (
             <CampaignsPage
               visible={campaignsOpen}

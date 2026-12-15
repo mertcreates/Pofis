@@ -11,6 +11,18 @@ type Props = {
   onOpen: () => void;
   onMomentDiscovered?: (moments: PofiMomentRecord[]) => void;
 };
+function arePofiPanelPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    prev.now === next.now &&
+    prev.onOpen === next.onOpen &&
+    prev.onMomentDiscovered === next.onMomentDiscovered &&
+    prev.day.source.pofi.state === next.day.source.pofi.state &&
+    prev.day.source.pofi.title === next.day.source.pofi.title &&
+    prev.day.source.pofi.message === next.day.source.pofi.message &&
+    prev.day.source.pofi.basis === next.day.source.pofi.basis &&
+    prev.day.source.pofi.asset === next.day.source.pofi.asset
+  );
+}
 export const PofiPanel = memo(function PofiPanel({ day, now, onOpen, onMomentDiscovered }: Props) {
   const minuteNow = Math.floor(now / 60_000) * 60_000;
   const pofiText = day.source.pofi;
@@ -76,4 +88,4 @@ export const PofiPanel = memo(function PofiPanel({ day, now, onOpen, onMomentDis
       </div>
     </section>
   );
-});
+}, arePofiPanelPropsEqual);

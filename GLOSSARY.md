@@ -62,10 +62,10 @@ Günlük geçiş bütünlüğü, raporun İstanbul tarihi, açık giriş ve çal
 Kaynak yenilemesi başarısız olduğu için güncelliği doğrulanamayan son rapor.
 
 **Açık çalışma günü**:
-Mesai planına dahil olan hafta günü. Gereken süresi sıfır olsa da çalışma planında açıktır.
+Mesai planına dâhil olan hafta günü. Gereken süresi sıfır olsa da çalışma planında açıktır.
 
 **Kapalı gün**:
-Çalışma planına dahil olmayan gün. Haftalık izinli gün ve varsayılan şablonda kapalı gün bu kapsamdadır.
+Çalışma planına dâhil olmayan gün. Haftalık izinli gün ve varsayılan şablonda kapalı gün bu kapsamdadır.
 
 **Seçili gün**:
 Plan düzenleyicisinde ayrıntıları ve süre kontrolleri gösterilen gün.
@@ -75,6 +75,16 @@ Mesai planında giriş ve çıkış saatleriyle haftalık süreyi deneme sekmesi
 
 **Manuel gün kilidi**:
 Kullanıcının haftalık planda günün gereken süresini korumak için koyduğu kilit. Otomatik devir ve toplu düzenlemeler o günü korur; Planı sıfırla kilidi kaldırır. Tamamlanmış günün PDKS kaydı nedeniyle oluşan kilidi kayıt sahibine bağlıdır.
+
+## Yıllık izin (KKYS)
+
+**Yıllık izin durumu**:
+KKYS’den salt okunur okunan kişisel resmî yıllık izin özeti ve izin kayıtları; yerel mesai planındaki **İzinli gün** tercihinden ayrıdır.
+_Kaçın_: İzin bakiyesi, resmî izin durumu
+
+**Planlanan yıllık izin**:
+**Yıllık izin durumu** içinde KKYS’de ileri tarihe planlanmış yıllık izin günleri; haftalık saat denemesindeki **Planlama** sekmesinden ayrıdır.
+_Kaçın_: Planlanan, planlanan izin
 
 ## Pofi içeriği
 

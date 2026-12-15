@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
-import { NotificationSettings } from "./settings";
+import { defaultNotificationPreferences } from "@/domain/rules/notifications";
+import { ui } from "@/lib/ui-text.js";
+import { buildNotificationPreview, NotificationSettings } from "./settings";
 
 test("NotificationSettings yinelenen açıklamaları gizler ve Telegram komutlarını chiplerle gösterir", () => {
   const html = load(renderToStaticMarkup(
@@ -29,4 +31,74 @@ test("NotificationSettings yinelenen açıklamaları gizler ve Telegram komutlar
 
   const commandsSection = html("#notification-telegram-commands").closest(".notification-event");
   expect(commandsSection.find(".notification-switch-label").text()).toBe("Telegram");
+
+  // Sağ sütunda varsayılan canlı önizleme kartı gerçek bildirim metnini gösterir.
+  const preview = html(".notification-preview");
+  expect(preview).toHaveLength(1);
+  expect(preview.find("h2").text()).toBe(ui.notifications.previewTitle);
+  expect(preview.find(".notification-preview-icon").attr("src")).toBe("/pofi/pofi-mark-256.png");
+  expect(preview.find(".notification-preview-title").text()).toBe(ui.notificationMessages.morningBriefingTitle);
+  expect(preview.find(".notification-preview-body").text()).toBe(
+    ui.notificationMessages.morningBriefingBody("09:00", "17:00", null, ui.notifications.previewMealSample),
+  );
+  expect(preview.find(".notification-preview-channels button").map((_, el) => html(el).text()).get())
+    .toEqual([ui.notifications.native, ui.notifications.telegram]);
+  expect(html("#notification-morningBriefing").closest(".notification-event").hasClass("is-previewed")).toBe(true);
+});
+
+test("buildNotificationPreview tüm bildirim türlerini gerçek metin sahiplerinden canlı üretir", () => {
+  const sample = { leadMinutes: 25, mealTime: "12:15" };
+
+  expect(buildNotificationPreview("approaching", sample)).toEqual({
+    title: ui.notificationMessages.approachingTitle,
+    body: ui.notificationMessages.approachingBody("17:00", 25),
+    time: "16:35",
+    channels: ["native", "telegram"],
+    sourceLabel: ui.notifications.approachingTitle,
+  });
+  expect(buildNotificationPreview("reached", sample).body).toBe(ui.notificationMessages.reachedBody("17:00"));
+  expect(buildNotificationPreview("catchUpReached", sample).body).toBe(ui.notificationMessages.catchUpReachedBody("17:45"));
+  expect(buildNotificationPreview("weeklyReached", sample).body).toBe(
+    ui.notificationMessages.weeklyReachedBody("17:00", `40 ${ui.units.hour}`),
+  );
+  expect(buildNotificationPreview("dailyMeal", sample)).toEqual({
+    title: ui.notificationMessages.dailyMealTitle,
+    body: ui.notifications.previewMealDetailSample,
+    time: "12:15",
+    channels: ["native", "telegram"],
+    sourceLabel: ui.notifications.dailyMealTitle,
+  });
+  expect(buildNotificationPreview("telegramCommands", sample)).toEqual({
+    title: ui.telegramCommandReplies.statusTitle,
+    body: `${ui.todayWork}: 5 ${ui.units.hour} 20 ${ui.units.minute} (${ui.mesaiOngoing})\n${ui.targetExit}: 17:00 · 2 ${ui.units.hour} 40 ${ui.units.minute} kaldı\n(${ui.notifications.previewCommandHint("/durum")})`,
+    time: "14:20",
+    channels: ["telegram"],
+    sourceLabel: ui.notifications.telegramCommandsTitle,
+  });
+
+  // İlk açılışta masaüstü aktifken mevcut tercih değerleriyle de aynı önizleme kuralları çalışır.
+  const desktopHtml = load(renderToStaticMarkup(
+    <NotificationSettings
+      visible
+      source={{
+        mode: "desktop",
+        status: {
+          active: true,
+          preferences: { ...defaultNotificationPreferences(), leadMinutes: 25, mealTime: "12:15" },
+          telegram: { connected: true, label: "@pofis_test_bot" },
+          nativeSupported: true,
+          secureStorageAvailable: true,
+          lastRefreshAt: null,
+          refreshError: "",
+          recordError: "",
+          deliveryErrors: {},
+        },
+        actions: null,
+        error: "",
+      }}
+    />,
+  ));
+  expect(desktopHtml(".notification-preview-source").text()).toBe(
+    ui.notifications.previewSource(ui.notifications.morningBriefingTitle),
+  );
 });

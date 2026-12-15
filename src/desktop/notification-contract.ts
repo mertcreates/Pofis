@@ -18,7 +18,7 @@ export type DesktopNotificationBridge = {
   get(): Promise<NotificationStatus>;
   sync(plans: string, session: string | null): Promise<NotificationStatus>;
   pause(): Promise<void>;
-  refresh(): Promise<void>;
+  refresh(options?: { fetchedAt?: string }): Promise<void>;
   save(preferences: NotificationPreferences): Promise<NotificationStatus>;
   connectTelegram(input: { token: string; chatId: string }): Promise<NotificationStatus>;
   telegramChats(token: string): Promise<{ id: string; name: string }[]>;

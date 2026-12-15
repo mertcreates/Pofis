@@ -168,9 +168,11 @@ app.whenReady().then(async () => {
     await wait(() => execute(`window.fixtureNotificationExpiry === ${expiresAt}`));
     await execute("window.rememberFixture.openMeal()");
     await wait(() => execute('document.querySelector("dialog.meal-menu-modal")?.open && !!document.querySelector(".meal-empty")'));
+    await execute('document.querySelector(".meal-menu-modal .app-modal-close").click()');
+    await wait(() => execute('!document.querySelector("dialog.meal-menu-modal")'));
     const mealTraceStart = trace.length;
     authenticated = false;
-    await execute('document.querySelectorAll(".meal-week-day")[2].click()');
+    await execute("window.rememberFixture.openMeal()");
     await wait(async () => logins === 6 && await connected());
     await wait(() => execute('!document.querySelector("dialog.meal-menu-modal")'));
     const mealTrace = trace.slice(mealTraceStart);

@@ -15,7 +15,7 @@
 
 ## Koşullar ve zamanlama
 
-Her bildirim türü (**Sabah özeti**, **Hedefe yaklaşırken**, **Hedef çıkış saatinde**, **Açığı kapatma saatinde**, **Haftalık hedef tamamlanınca**, **Günün yemek menüsü**) için masaüstü ve Telegram ayrı ayrı açılır. Varsayılanların tamamı kapalıdır; eski v1 hesap kayıtlarında bulunmayan `catchUpReached`, `weeklyReached`, `dailyMeal`, `morningBriefing`, `mealTime` ve `telegramCommands` alanları da varsayılan değerleriyle (`false` / `11:30`) okunur. Hatırlatma ön süresi 1–120 dakika, başlangıç değeri 10 dakikadır. Deneme gönderimi kullanıcının ilgili düğmeye basmasıyla yapılır.
+Her bildirim türü (**Sabah özeti**, **Hedef çıkışa yaklaşınca**, **Hedef çıkış saatinde**, **Açığı kapatma saatinde**, **Haftalık hedef tamamlanınca**, **Günün yemek menüsü**) için masaüstü ve Telegram ayrı ayrı açılır. Varsayılanların tamamı kapalıdır; eski v1 hesap kayıtlarında bulunmayan `catchUpReached`, `weeklyReached`, `dailyMeal`, `morningBriefing`, `mealTime` ve `telegramCommands` alanları da varsayılan değerleriyle (`false` / `11:30`) okunur. Hatırlatma ön süresi 1–120 dakika, başlangıç değeri 10 dakikadır. Deneme gönderimi kullanıcının ilgili düğmeye basmasıyla yapılır.
 
 - **Sabah özeti (`morningBriefing`):** günün ilk güvenilir giriş kaydı (`firstEntry`) açılıştan veya tercihlerin son kaydedilmesinden sonra alındıysa, ilk giriş anından başlayarak `NOTIFICATION_POLICY.briefingWindowMs` (2 saat; en geç günlük hedef çıkış anı `at`) boyunca ilk giriş saatini, hedef çıkış saatini, farklı dakikadaysa açık kapatma saatini ve varsa günün ana yemeğini tek mesajda gönderir (`YYYY-MM-DD:morning-briefing`). Yemek menüsü boşsa veya geçici olarak alınamazsa brifing yemek satırı olmadan yine gönderilir; açılış öncesi mevcut giriş için geriye dönük gönderim yapılmaz.
 
@@ -27,7 +27,7 @@ Her bildirim türü (**Sabah özeti**, **Hedefe yaklaşırken**, **Hedef çıkı
 
 Ön süre sınırları ve başlangıç değeri `NOTIFICATION_POLICY` sahibindedir. Doğrulayıcı, formun min/max değerleri ve hata metinleri bu değerleri kullanır; hazır seçenekler bu aralığa göre süzülür. Bildirim saatinin gösterimi ortak [takvimin](calendar.md) saat dilimini kullanır.
 
-Güncel haftanın raporu açılışta ve 30 dakikada bir ana süreçten yenilenir. Görünen geçmiş hafta bu işi değiştirmez ve geçmiş haftaya geçişlerde arka plan bildirimi yenilemesi tetiklenmez. Başarılı güncel hafta yenilemesi arka plan raporunun yenilenmesini de ister. Ekran planı ve oturum bağlayıcısını ana sürece aktarır; plan değişikliğinde hedef yeniden hesaplanır ve oturum değişmeden geçerli hafta raporu zaten eldeyse gereksiz rapor isteği tekrarlanmaz. Canlı Electron oturumunda plan ve rapor güncel oturumla eşleşir. Plan hazır değilse hedef temizlenir. Paketli senaryo örnek oturumla çalışır.
+Güncel haftanın raporu açılışta ve 30 dakikada bir ana süreçten yenilenir. Görünen geçmiş hafta bu işi değiştirmez ve geçmiş haftaya geçişlerde arka plan bildirimi yenilemesi tetiklenmez. Başarılı güncel hafta yenilemesi raporun `fetchedAt` bilgisiyle (`minFetchedAt`) arka plan yenilemesi ister; bildirim çalışma zamanı zaten hatasız ve en az o kadar taze aktif hafta raporu tutuyorsa yinelenen `/api/report` isteğini atlar, eşzamanlı `sync()` sırasında gelen veya kesilen yenilemeleri ise eşitleme başarıyla tamamlanınca yürütür. Ekran planı ve oturum bağlayıcısını ana sürece aktarır; plan değişikliğinde hedef yeniden hesaplanır ve oturum değişmeden geçerli hafta raporu zaten eldeyse gereksiz rapor isteği tekrarlanmaz. Canlı Electron oturumunda plan ve rapor güncel oturumla eşleşir. Plan hazır değilse hedef temizlenir. Paketli senaryo örnek oturumla çalışır.
 
 Eşzamanlı plan senkronizasyonlarında son istek geçerlidir; geciken yanıtlar yeni oturumu değiştirmez. Aynı oturumun yeni planı doğrulanana kadar hedef temizlenir ve bildirim bekler. Geçici oturum okuma hatasında son plan yeniden denenir. Gönderim kaydı sürerken başlayan eşitlemede de bu sıra uygulanır.
 
@@ -63,7 +63,7 @@ Gönderilen içerik bildirim başlığı ve hesaplanan çıkış saatini anlatan
 
 İşlem geri bildirimi kendi eyleminin yanında gösterilir: tercih kaydı kaydetme satırında, masaüstü ve Telegram deneme/bağlantı sonuçları ilgili kanal satırında yer alır. Başarı mesajları beş saniye sonra kaybolur; hatalar yeniden denemeye kadar kalır. Arka plan gönderim hataları da kendi kanalında görünür. İşlem sürerken ilgili eylem bekleme metni gösterir. Sonuçlar kalıcı canlı durum alanlarıyla duyurulur; kurulum hataları Telegram modalında kalır. Bağlantı/oturum hataları sayfanın üstünde gösterilir.
 
-Bildirimler yan menüden açılır. İlk durum okunurken yeni bir durum gelirse ekran onu kullanır. Kanal tercihleri ve ön süre, açık kaydetme eylemiyle uygulanır; Mesaim'e dönüp yeniden açıldığında kaydedilmemiş seçimler korunur. Ön süre 5 / 10 / 15 / 30 dakika veya 1–120 aralığında özel değerdir. Telegram kurulumu Bildirim kanalları bölümünden açılır. Bağlı olmayan kanalın kapalı tercihi açılamaz; daha önce açık kaydedilmiş tercih kapatılabilir. Yerleşim, switch ve popover kararları [DESIGN](../../DESIGN.md#bildirim-kontrolleri) sahibindedir.
+Bildirimler yan menüden açılır. İlk durum okunurken yeni bir durum gelirse ekran onu kullanır. Kanal tercihleri ve ön süre, açık kaydetme eylemiyle uygulanır; Mesaim'e dönüp yeniden açıldığında kaydedilmemiş seçimler korunur. Ön süre 5 / 10 / 15 / 30 dakika veya 1–120 aralığında özel değerdir. Sağ sütundaki **Örnek görünüm** kartı (`Masaüstü | Telegram` görünümleriyle) doğrudan `ui.notificationMessages` ve `ui.telegramCommandReplies` biçimleyicilerini kullanarak seçili veya üzerine gelinen hatırlatmanın örnek başlık ve gövdesini seçilen ön süre/saatle canlı önizler. Telegram kurulumu Bildirim kanalları bölümünden açılır. Bağlı olmayan kanalın kapalı tercihi açılamaz; daha önce açık kaydedilmiş tercih kapatılabilir. Yerleşim, switch ve popover kararları [DESIGN](../../DESIGN.md#bildirim-kontrolleri) sahibindedir.
 
 Masaüstü, web ve `/demo` aynı [NotificationSettings](../../src/components/notifications/settings.tsx) bileşenini kullanır. Normal web oturumunda ekran salt okunurdur ve masaüstü gereksinimini gösterir. [Demo bildirimleri](../demo.md#mesai-bildirimi-ayarları) aynı akışı örnek sonuçlarla sunar; gerçek zamanlayıcı Electron ana sürecindedir.
 
@@ -71,8 +71,8 @@ Native bildirimin işletim sistemi kaynak adı **Pofis** olur. Windows ve Linux'
 
 | Durum | Başlık | Gövde örneği |
 | --- | --- | --- |
-| Hedefe 10 dakika | Çıkış hedefin yaklaşıyor | Planına göre çıkış hedefin 17:00. Hedefe 10 dakika kaldı. |
-| Hedef anı | Çıkış hedefin tamamlandı | Son alınan kayıtlara ve planına göre 17:00 çıkış hedefine ulaştın. |
+| Hedefe 10 dakika | Hedef çıkış yaklaşıyor | Hedef çıkış saatin 17:00. 10 dakika kaldı. |
+| Hedef anı | Hedef çıkış saatin geldi | Planına ve son kayıtlara göre hedef çıkış saatin 17:00. |
 | Native deneme | Pofis bildirimi hazır | Mesai hatırlatmaların burada görünecek. |
 | Telegram deneme | Pofis bildirimi hazır | Mesai hatırlatmaların bu sohbete gelecek. |
 

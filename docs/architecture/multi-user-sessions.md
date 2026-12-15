@@ -29,7 +29,7 @@ Bozuk dosyada ilgili kullanıcı yeniden giriş yapar; diğer kullanıcıların 
 
 ## Kaynak istekleri
 
-[Kaynak politikası](../rules/source-policy.md) profil doğrulamasını, kişisel turnike sayfalamasını, oturum başına işlem sırasını ve kısa rapor önbelleğini yönetir. [Hata sözleşmesi](../pdks-errors.md) hangi kaynak yanıtının oturumu bitirdiğini belirler.
+[Kaynak politikası](../rules/source-policy.md) profil doğrulamasını, kişisel turnike sayfalamasını, oturum başına işlem sırasını, kısa rapor önbelleğini ve süreç belleğindeki kapalı gün önbelleğini yönetir. [Hata sözleşmesi](../pdks-errors.md) hangi kaynak yanıtının oturumu bitirdiğini belirler.
 
 Başarılı girişte üretilen `self.accountKey` sunucu oturumunda saklanır ve diskten aynı değerle yüklenir. Anahtarı olmayan oturumlar yeniden giriş ister; [hesap kimliği sözleşmesi](../rules/account-identity.md). Kendi raporuna eklenen [analytics kimliği](../analytics.md#hesap-kimliği) ayrı kullanım alanına sahiptir.
 

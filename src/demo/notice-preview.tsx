@@ -16,9 +16,9 @@ export const DEMO_NOTICE_GROUPS: readonly {
   scenarios: readonly NoticeScenario[];
 }[] = [
   { id: "alerts", scenarios: ["request-notice", "stale", "storage-warning"] },
-  { id: "plans", scenarios: ["plan-holidays", "plan-holiday-uncovered", "plan-storage"] },
-  { id: "features", scenarios: ["moments-empty", "rhythm-states", "campaigns-states", "notebook"] },
-  { id: "modals", scenarios: ["desktop-update"] },
+  { id: "plans", scenarios: ["plan-holidays", "plan-holiday-uncovered", "plan-storage", "week-leave-banner"] },
+  { id: "features", scenarios: ["moments-empty", "rhythm-states", "campaigns-states", "annual-leave-states", "notebook"] },
+  { id: "modals", scenarios: ["desktop-update", "meal-states"] },
 ];
 
 export type NoticePreviewState = {
@@ -99,11 +99,14 @@ export function DemoNoticePreview({ state, onChange, today, notes }: {
     case "plan-holidays":
     case "plan-holiday-uncovered":
     case "plan-storage":
+    case "week-leave-banner":
     case "moments-empty":
     case "rhythm-states":
     case "campaigns-states":
+    case "annual-leave-states":
     case "notebook":
     case "desktop-update":
+    case "meal-states":
       return <div className="demo-notice-preview"><DemoLocalPreview key={state.scenario}
         scenario={state.scenario} today={today} notes={notes} /></div>;
   }

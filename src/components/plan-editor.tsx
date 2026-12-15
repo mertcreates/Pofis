@@ -5,6 +5,7 @@ import { ui } from "@/lib/ui-text.js";
 import {
   completeWeekPlan, editRequiredMinutes, isOpenPlanDay, referenceWeekTarget, resolveWeekPlan, samePlan, setDayLeaveMode, setDayMinutes, weekBaselineLeaves, weekBaselinePlan, weeklyTarget, DEFAULT_WORK_PLAN, PLAN_LIMITS, WORK_PLAN_POLICY, WORKING_DAY_COUNT, type DayLeaveMode, type IndependentWeekPlan, type WorkPlan, type PlanDay, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
+import { usePublicHolidaysVersion } from "@/data/use-public-holidays";
 import {
   weekHolidayCoverageIssue,
   weekPublicHolidays,
@@ -128,9 +129,19 @@ export function PlanEditor({
   const canApplyToOtherDays = activePlan.some((minutes, day) => day !== selectedDay &&
     (scope === "week" ? resolved.eligible[day] : minutes > 0) &&
     (scope === "week" ? resolved.displaySeconds[day] / 60 : minutes) !== value);
-  const holidays = useMemo(() => weekPublicHolidays(week), [week]);
-  const baselineLeaves = useMemo(() => weekBaselineLeaves(defaultPlan, week), [defaultPlan, week]);
-  const baselinePlan = useMemo(() => weekBaselinePlan(defaultPlan, week), [defaultPlan, week]);
+  const holidayVersion = usePublicHolidaysVersion();
+  const holidays = useMemo(() => {
+    void holidayVersion;
+    return weekPublicHolidays(week);
+  }, [week, holidayVersion]);
+  const baselineLeaves = useMemo(() => {
+    void holidayVersion;
+    return weekBaselineLeaves(defaultPlan, week);
+  }, [defaultPlan, week, holidayVersion]);
+  const baselinePlan = useMemo(() => {
+    void holidayVersion;
+    return weekBaselinePlan(defaultPlan, week);
+  }, [defaultPlan, week, holidayVersion]);
   const resetLeaveDays = Array.from({ length: WORKING_DAY_COUNT }, (_, day) =>
     resolved.locked[day] ? leaveDays.includes(day) : baselineLeaves.full.includes(day),
   ).flatMap((active, day) => active ? [day] : []);

@@ -45,7 +45,7 @@ export const sceneScenarios = [
     id: "menu-paper", kind: "scene", when: "source",
     variants: [
       "Arkadaşım gözlüğünü ararken listedeki bütün satırları sesli okudum, gözlüğünü bulunca da dinlemeyi bırakmadı.",
-      "Kâğıdı katlayınca son satır içerde kalmış, açık dursun diye köşesine boş bardağımı ağırlık yaptım.",
+      "Kâğıdı katlayınca son satır içeride kalmış, açık dursun diye köşesine boş bardağımı ağırlık yaptım.",
       "İki kişi aynı anda okumaya çalışınca satırlar şaştı, sonunda ikimiz de parmağımızı kendi satırımıza koyduk.",
     ],
   },

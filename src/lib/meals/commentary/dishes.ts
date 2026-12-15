@@ -36,7 +36,7 @@ export const dishScenarios = [
     id: "musakka", kind: "dish", requires: [{ food: "musakka", role: "main" }],
     variants: [
       "Patlıcan musakkayı heceleyerek söyledim, yine de görevli benden önce tabağı uzatmıştı.",
-      "Diğer yemekleri de adettendir diye okudum ama parmağım musakkanın hizasında kaldı.",
+      "Diğer yemekleri de âdettendir diye okudum ama parmağım musakkanın hizasında kaldı.",
     ],
   },
   {
@@ -289,7 +289,7 @@ export const dishScenarios = [
     variants: [
       "Tam menüyü kapatacakken en alttaki şekerpareyi yakaladım, iyi ki son satırı atlamamışım.",
       "Şekerpare adını duyunca yan masadan “Nerede?” sesi geldi, kâğıdı sessizce o tarafa çevirdim.",
-      "Adı “şekerpare” olunca sanki resmi bir unvan taşıyor, masada da pek ağırbaşlı.",
+      "Adı “şekerpare” olunca sanki resmî bir unvan taşıyor, masada da pek ağırbaşlı.",
     ],
   },
   {
@@ -317,7 +317,7 @@ export const dishScenarios = [
     id: "kebab", kind: "dish", requires: [{ food: "kebab", role: "main" }],
     variants: [
       "Kebap yazan satıra gelince duraksadım. Menüde bu kelime geçince insan ister istemez ciddileşiyor.",
-      "Kebap için boş tabakları sıraya dizerken kendimi bir an resmi bir davetin görevlisi sandım.",
+      "Kebap için boş tabakları sıraya dizerken kendimi bir an resmî bir davetin görevlisi sandım.",
     ],
   },
   {

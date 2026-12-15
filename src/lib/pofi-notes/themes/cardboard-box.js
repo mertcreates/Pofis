@@ -16,8 +16,8 @@ export default {
   },
   endings: {
     e1: "Dört yanım kartonla çevrilince ofisin bütün telaşı dışarıda kalmış gibi geldi.",
-    e2: "Yanımdan geçen biri durup ne yaptığımı sordu, ben de gayet ciddi bir yüzle “Oturuyorum,” dedim.",
-    e3: "Tam o sırada biri kutuyu kaldırmaya geldi, içinden başımı çıkarınca “Ben daha sonra alırım,” deyip geri gitti.",
+    e2: "Yanımdan geçen biri durup ne yaptığımı sordu, ben de gayet ciddi bir yüzle “Oturuyorum” dedim.",
+    e3: "Tam o sırada biri kutuyu kaldırmaya geldi, içinden başımı çıkarınca “Ben daha sonra alırım” deyip geri gitti.",
     e4: "Çenemi kutunun kenarına dayayıp etrafı izledim, sandalyeden alçak ama kesinlikle daha korunaklıydı.",
   },
 };

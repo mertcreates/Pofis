@@ -6,7 +6,7 @@
 
 [record-status.ts](../../src/domain/rules/record-status.ts): `dailyRecordStatus`, `DayState`.
 
-Girdiler günlük ilk giriş/son çıkış özeti, geçiş analizi, raporun İstanbul tarihi, çalışma planına dahil olma ve süre sahibinin canlı sonuç üretip üretmediğidir. Etiketler [labels.ts](../../src/components/attendance/labels.ts) üzerinden [metin sözlüğünden](../../src/lib/ui-text.js) alınır; görünüm bu sahibin kararını sunar.
+Girdiler günlük ilk giriş/son çıkış özeti, geçiş analizi, raporun İstanbul tarihi, çalışma planına dâhil olma ve süre sahibinin canlı sonuç üretip üretmediğidir. Etiketler [labels.ts](../../src/components/attendance/labels.ts) üzerinden [metin sözlüğünden](../../src/lib/ui-text.js) alınır; görünüm bu sahibin kararını sunar.
 
 ## Öncelikli karar tablosu
 

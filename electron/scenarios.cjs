@@ -12,11 +12,20 @@ function createScenarioTransport({ runtime, transport, reportAccess, delay = ms 
     if (url.pathname === "/api/session" && request.method === "DELETE") {
       runtime.setCondition("expired", true); return Response.json({ connected: false });
     }
-    if (!["/api/session", "/api/session/heartbeat", "/api/report"].includes(url.pathname))
+    if (!["/api/session", "/api/session/heartbeat", "/api/report", "/api/annual-leave", "/api/annual-leave/connect"].includes(url.pathname))
       return failure(503, "CONNECTION_FAILED", "Bu kaynak senaryo modunda kullanılmıyor.");
     if (initial.conditions.expired) return failure(401, "SESSION_EXPIRED", "Örnek oturum sona erdi.");
-    if (url.pathname !== "/api/report") return Response.json({ connected: true, notificationSession: runtime.session() });
+    if (url.pathname === "/api/session" || url.pathname === "/api/session/heartbeat")
+      return Response.json({ connected: true, notificationSession: runtime.session() });
     if (initial.conditions.offline) return failure(503, "NETWORK_ERROR", "Örnek bağlantı kesildi.");
+    if (url.pathname === "/api/annual-leave") {
+      if (request.method !== "GET") return new Response(null, { status: 405 });
+      return Response.json({ connected: true, data: runtime.annualLeave() });
+    }
+    if (url.pathname === "/api/annual-leave/connect") {
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      return Response.json({ connected: true, data: runtime.annualLeave() });
+    }
     if (request.method !== "GET") return new Response(null, { status: 405 });
     const from = url.searchParams.get("from"), to = url.searchParams.get("to");
     if (!reportAccess.isOwnReport(url.searchParams.get("person")) || reportAccess.reportRangeIssue(from, to))

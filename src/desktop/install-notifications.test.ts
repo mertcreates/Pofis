@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installDesktopNotifications } from "./install-notifications";
 import { emptyWorkPlans } from "@/domain/rules/work-plan";
+import { defaultNotificationPreferences } from "@/domain/rules/notifications";
 
 test("bildirim sahibi canlı pencereye durum gönderir; yok edilmiş pencere ve durdurulmuş köprüye erişmez", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-notification-lifecycle-"));
@@ -176,26 +177,28 @@ test("fetchOrigin, bypassCustomProtocolHandlers, async decryptStringAsync ve wor
   const fetchCalls: { url: string; bypass?: unknown }[] = [];
   let secureChecks = 0;
   const workPlanSession = "f".repeat(64);
+  const sessionExpiresAt = Date.now() + 60_000;
   const notification = installDesktopNotifications({
     app: { getPath: () => directory },
     ipcMain: { handle: (name: string, handler: (event: unknown, value?: unknown) => Promise<unknown>) => handlers.set(name, handler) },
     session: { async fetch(url: string, options: RequestInit & { bypassCustomProtocolHandlers?: boolean }) {
       fetchCalls.push({ url, bypass: options.bypassCustomProtocolHandlers });
-      const path = new URL(url).pathname;
+      const requestUrl = new URL(url);
+      const path = requestUrl.pathname;
       if (path === "/api/session") {
         return Response.json({
           connected: true,
           workPlanSession,
-          notificationSession: { accountId: "a".repeat(64), expiresAt: Date.now() + 60_000, workPlanSession },
+          notificationSession: { accountId: "a".repeat(64), expiresAt: sessionExpiresAt, workPlanSession },
         });
       }
       return Response.json({
         person: { id: "self", name: "Fixture", unit: "", title: "" },
-        from: "2026-10-19",
-        to: "2026-10-25",
-        fetchedAt: new Date().toISOString(),
+        from: requestUrl.searchParams.get("from") ?? "2026-10-19",
+        to: requestUrl.searchParams.get("to") ?? "2026-10-25",
+        fetchedAt: "2026-12-15T12:00:00.000Z",
         passages: [],
-        notificationSession: { accountId: "a".repeat(64), expiresAt: Date.now() + 60_000, workPlanSession },
+        notificationSession: { accountId: "a".repeat(64), expiresAt: sessionExpiresAt, workPlanSession },
       });
     } },
     safeStorage: {
@@ -230,6 +233,20 @@ test("fetchOrigin, bypassCustomProtocolHandlers, async decryptStringAsync ve wor
 
     await invoke("pofis:notifications:sync", { plans: JSON.stringify(emptyWorkPlans()), session: workPlanSession });
     await invoke("pofis:notifications:connectTelegram", { token: "123456:abcdefghijklmnopqrstuvwxyzABCDEF", chatId: "12345678" });
+    await invoke("pofis:notifications:refresh");
+    const afterInitialRefresh = fetchCalls.filter(call => new URL(call.url).pathname === "/api/report").length;
+    await invoke("pofis:notifications:refresh", { fetchedAt: "2026-12-15T12:00:00.000Z" });
+    expect(fetchCalls.filter(call => new URL(call.url).pathname === "/api/report")).toHaveLength(afterInitialRefresh);
+    await invoke("pofis:notifications:refresh", { fetchedAt: "2026-12-15T12:00:01.000Z" });
+    expect(fetchCalls.filter(call => new URL(call.url).pathname === "/api/report")).toHaveLength(afterInitialRefresh + 1);
+
+    const savedPrefs = await invoke("pofis:notifications:save", {
+      ...defaultNotificationPreferences(),
+      leadMinutes: 25,
+      approaching: { native: true, telegram: false },
+    });
+    expect(savedPrefs).toMatchObject({ ok: true, value: { preferences: { leadMinutes: 25 } } });
+
     await invoke("pofis:notifications:get");
     await invoke("pofis:notifications:get");
     // secureStorageAvailable true olduğunda önbellekten gelir.

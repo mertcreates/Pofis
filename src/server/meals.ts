@@ -1,6 +1,6 @@
 import { ui } from "../lib/ui-text.js";
 import { isDateKey } from "@/domain/rules/calendar";
-import { getIstanbulDate, getMealDateRange } from "@/lib/meals/dates";
+import { getIstanbulDate } from "@/lib/meals/dates";
 import type { MealMenu } from "@/lib/meals/presentation";
 import { readMealMenu } from "@/lib/meals/response";
 
@@ -26,44 +26,44 @@ export function readMealSourceResponse(value: unknown, requestedDate: string): M
 type MealFetch = (url: URL, init: RequestInit) => Promise<Response>;
 
 export function createMealSource(fetchImpl: MealFetch = fetch, clock: () => number = Date.now) {
-  const cache = new Map<string, { checkedAt: number; menu: MealMenu | null }>();
-  const inFlight = new Map<string, Promise<MealMenu | null>>();
+  let cached: { date: string; checkedAt: number; menu: MealMenu | null } | null = null;
+  let inFlight: { date: string; promise: Promise<MealMenu | null> } | null = null;
 
-  return async function getMealForDate(date: string): Promise<MealMenu | null> {
+  return async function getMealForDate(requestedDate?: string): Promise<MealMenu | null> {
     const now = clock();
-    const { minDate, maxDate } = getMealDateRange(getIstanbulDate(new Date(now)));
-    if (!isDateKey(date) || date < minDate || date > maxDate) {
-      throw new MealInputError(ui.mealErrors.dateOutsideRange);
+    const today = getIstanbulDate(new Date(now));
+    const date = requestedDate ?? today;
+    if (!isDateKey(date) || date !== today) {
+      throw new MealInputError(ui.mealErrors.onlyTodayAllowed);
     }
 
-    for (const [key, entry] of cache) {
-      if (key < minDate || key > maxDate || now - entry.checkedAt >= CACHE_MS) cache.delete(key);
+    if (cached && (cached.date !== today || now - cached.checkedAt >= CACHE_MS)) {
+      cached = null;
     }
-    const cached = cache.get(date);
     if (cached) return cached.menu;
-    const pending = inFlight.get(date);
-    if (pending) return pending;
+    if (inFlight?.date === today) return inFlight.promise;
 
     const request = (async () => {
       const url = new URL(SOURCE_URL);
-      url.searchParams.set("date", date);
+      url.searchParams.set("date", today);
       let response: Response;
       try {
         response = await fetchImpl(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!response.ok) throw new MealSourceError(ui.mealErrors.sourceStatus(response.status));
-        const menu = readMealSourceResponse(await response.json(), date);
+        const menu = readMealSourceResponse(await response.json(), today);
         const checkedAt = clock();
-        const currentRange = getMealDateRange(getIstanbulDate(new Date(checkedAt)));
-        if (date >= currentRange.minDate && date <= currentRange.maxDate) {
-          cache.set(date, { checkedAt, menu });
+        if (getIstanbulDate(new Date(checkedAt)) === today) {
+          cached = { date: today, checkedAt, menu };
         }
         return menu;
       } catch (error) {
         if (error instanceof MealSourceError) throw error;
         throw new MealSourceError(ui.mealErrors.sourceFailed, { cause: error });
       }
-    })().finally(() => inFlight.delete(date));
-    inFlight.set(date, request);
+    })().finally(() => {
+      if (inFlight?.promise === request) inFlight = null;
+    });
+    inFlight = { date: today, promise: request };
     return request;
   };
 }

@@ -85,7 +85,7 @@ export const pairScenarios = [
     id: "courgette-twice", kind: "pair",
     requires: [{ food: "courgette", role: "vegetarian" }, { food: "courgetteFry", role: "extras" }],
     variants: [
-      "Kabak yemeği yukarda, yoğurtlu kabak kızartması aşağıda durunca aynı sebzeye iki kez selam verdim.",
+      "Kabak yemeği yukarıda, yoğurtlu kabak kızartması aşağıda durunca aynı sebzeye iki kez selam verdim.",
       "“Kabak alacağım” deyince “Hangisi?” diye sordular, yoğurtlu kabak kızartmasıyla ötekini parmakla ayırdım.",
       "Kabak yemeğini seçmişken yoğurtlu kabak kızartmasını da görünce ikisini karıştırmadan söylemek epey sürdü.",
     ],

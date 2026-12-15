@@ -11,13 +11,13 @@ export default {
   developments: {
     d1: "Ekrandaki başlığı okuyunca hiç bilmediğim bir konunun ortasına düştüğümü anladım.",
     d2: "İçeridekilerden biri beni görünce nazikçe başka bir toplantının başlamak üzere olduğunu söyledi.",
-    d3: "İçerideki biriyle göz göze gelip gülümsedik, ardından “Sanırım yanlış odaya geldim,” diye fısıldadım.",
+    d3: "İçerideki biriyle göz göze gelip gülümsedik, ardından “Sanırım yanlış odaya geldim” diye fısıldadım.",
     d4: "Kapıdaki küçük tabelayı içeri girerken hiç okumamışım, camdaki ters numarayı seçince yanlış odayı hemen anladım.",
   },
   endings: {
     e1: "Kimseyi daha fazla oyalamadan çıktım, koridorda bizim ekipten birini yakalayınca peşine takıldım.",
     e2: "Yavaşça kapıyı kapatıp çıktım, doğru odanın önünde durduğumda numarayı bu sefer iki kez kontrol ettim.",
-    e3: "Çıkarken “Size kolay gelsin,” dedim, içeriden aynı anda üç kişi birden “Sağ ol,” diye karşılık verdi.",
+    e3: "Çıkarken “Size kolay gelsin” dedim, içeriden aynı anda üç kişi birden “Sağ ol” diye karşılık verdi.",
     e4: "Koridora çıkar çıkmaz takvimdeki oda numarasını içimden tekrarladım, doğru kapıyı bulana kadar aklımdan çıkarmadım.",
   },
 };

@@ -909,3 +909,106 @@ export function applyWeekSchedule(
   }
   return updated;
 }
+
+export function personalWeekLeaveDays(
+  defaultPlan: WorkPlan,
+  week: string,
+  leaveDays: readonly number[],
+): number[] {
+  const baselineFull = weekBaselineLeaves(defaultPlan, week).full;
+  return [...new Set(leaveDays)]
+    .filter(
+      (day) =>
+        Number.isInteger(day) &&
+        day >= 0 &&
+        day < WORKING_DAY_COUNT &&
+        !baselineFull.includes(day),
+    )
+    .sort((left, right) => left - right);
+}
+
+export function findLeavePassageConflicts(
+  days: readonly PlanDay[],
+  week: string,
+  leaveDays: readonly number[],
+  defaultPlan: WorkPlan,
+): { date: string; day: number }[] {
+  if (!isPlanWeek(week)) return [];
+  const personal = new Set(personalWeekLeaveDays(defaultPlan, week, leaveDays));
+  if (personal.size === 0) return [];
+  const seenDays = new Map<number, string>();
+  for (const day of days) {
+    if (weekStart(day.date) !== week) continue;
+    const wd = weekday(day.date);
+    if (!personal.has(wd) || seenDays.has(wd)) continue;
+    if (day.records?.length || day.recordedSeconds !== null) {
+      seenDays.set(wd, day.date);
+    }
+  }
+  return [...seenDays.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([day, date]) => ({ date, day }));
+}
+
+export function clearConflictingLeaveDays(
+  plans: WorkPlans,
+  week: string,
+  daysToClear: readonly number[],
+  completed: readonly (number | null)[] = [],
+): WorkPlans {
+  if (!isPlanWeek(week)) throw new Error(ui.validationErrors.workPlan);
+  for (const day of daysToClear) {
+    if (!Number.isInteger(day) || day < 0 || day >= WORKING_DAY_COUNT) {
+      throw new Error(ui.validationErrors.planDay);
+    }
+  }
+  const currentLeaves = resolveLeaveDays(plans, week);
+  const baseline = weekBaselineLeaves(plans.defaultPlan, week);
+  const userLocked = resolveUserLockedDays(plans, week);
+  const removable = [...new Set(daysToClear)]
+    .filter(
+      (day) =>
+        currentLeaves.includes(day) &&
+        !baseline.full.includes(day) &&
+        !userLocked.includes(day),
+    )
+    .sort((left, right) => left - right);
+  if (removable.length === 0) return plans;
+
+  let currentPlan = resolveStoredPlan(plans, week);
+  let currentTarget = resolveStoredTarget(plans, week);
+  let leaves: number[] = [...currentLeaves];
+  let halfLeaves: number[] = [...resolveHalfLeaveDays(plans, week)];
+
+  for (const day of removable) {
+    const mode: DayLeaveMode = baseline.half.includes(day) ? "half" : "work";
+    const next = setDayLeaveMode(
+      currentPlan,
+      currentTarget,
+      day,
+      mode,
+      plans.defaultPlan,
+      leaves,
+      halfLeaves,
+      [],
+      userLocked,
+    );
+    currentPlan = next.plan;
+    currentTarget = next.targetSeconds;
+    leaves = next.leaveDays;
+    halfLeaves = next.halfLeaveDays;
+  }
+
+  const sanitizedCompleted = completed.map((value, idx) =>
+    removable.includes(idx) ? null : value,
+  );
+  return changeWeekPlan(
+    plans,
+    week,
+    currentPlan,
+    sanitizedCompleted,
+    currentTarget,
+    leaves,
+    halfLeaves,
+  );
+}

@@ -1,0 +1,1700 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarRange,
+  Check,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import { InlineNotice } from "@/components/inline-notice";
+import { Tooltip } from "@/components/tooltip";
+import {
+  dismissLeaveSuggestionId,
+  readDismissedLeaveIds,
+  undismissLeaveSuggestionId,
+} from "@/data/annual-leave-dismissed";
+import { useAnnualLeave, type AnnualLeaveDemoLoader, type AnnualLeaveState } from "@/data/use-annual-leave";
+import { usePublicHolidaysVersion } from "@/data/use-public-holidays";
+import type { PlanScope } from "@/data/work-plans";
+import {
+  KKYS_POLICY,
+  buildLeavePlanSuggestions,
+  calendarSpanDays,
+  collectActiveRecordDates,
+  findNextUpcomingLeave,
+  findStalePlanLeaves,
+  findUpcomingBridgeOpportunities,
+  getRecordPlanState,
+  isAnnualLeaveType,
+  recordMatchesMonth,
+  shouldShowCompTime,
+  shouldShowUnionLeave,
+  simulateAnnualLeaveRange,
+  summarizeAnnualLeaveYear,
+  totalRemainingAfterPlannedDays,
+  totalRemainingLeaveDays,
+  type AnnualLeaveRecord,
+  type LeavePlanSuggestion,
+  type StaleLeavePlanEntry,
+} from "@/domain/rules/annual-leave";
+import { TIME_ZONE, addDays, dateKey, isDateKey, weekday } from "@/domain/rules/calendar";
+import { SESSION_POLICY } from "@/domain/rules/session-policy";
+import { WORKING_DAY_COUNT, emptyWorkPlans, type WorkPlans } from "@/domain/rules/work-plan";
+import { ui } from "@/lib/ui-text.js";
+import {
+  SHORT_MONTHS,
+  SHORT_WEEKDAYS,
+  formatCompactDateList,
+  formatDays,
+  formatLeaveTypeLabel,
+  formatNextEarnCountdown,
+  formatRelativeStart,
+  formatShortDate,
+  formatShortDateRange,
+  recordYear,
+} from "./format";
+import { LeaveDatePicker } from "./leave-date-picker";
+import "./annual-leave.css";
+
+export type AnnualLeaveShellSource = {
+  onSessionExpired: (error: unknown) => Promise<void>;
+  loader?: AnnualLeaveDemoLoader;
+  today?: string;
+  scope?: PlanScope;
+  accountKey?: string | null;
+  plans?: WorkPlans;
+  planSaving?: boolean;
+  planError?: string;
+  lockedDates?: ReadonlySet<string>;
+  onApplyLeaveDates?: (dates: readonly string[]) => Promise<boolean>;
+  onRemoveLeaveDates?: (dates: readonly string[]) => Promise<boolean>;
+};
+
+const EMPTY_PLANS = emptyWorkPlans();
+
+const updatedTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: TIME_ZONE,
+});
+
+function formatUpdatedTime(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  return updatedTimeFormatter.format(new Date(ms));
+}
+
+function isInactiveRecord(record: AnnualLeaveRecord): boolean {
+  return record.status === "cancelled" || record.status === "rejected";
+}
+
+function statusBadgeClass(status: AnnualLeaveRecord["status"]): string {
+  return `annual-leave-badge annual-leave-badge--${status}`;
+}
+
+function defaultPlannerRange(today: string, defaultPlan: readonly number[]): { start: string; end: string } {
+  if (!isDateKey(today)) return { start: "", end: "" };
+  for (let offset = 1; offset <= 14; offset++) {
+    const candidate = addDays(today, offset);
+    const wd = weekday(candidate);
+    if (wd < WORKING_DAY_COUNT && (defaultPlan[wd] ?? 0) > 0) {
+      return { start: candidate, end: candidate };
+    }
+  }
+  return { start: today, end: today };
+}
+
+function AnnualLeaveSkeleton() {
+  return (
+    <div className="annual-leave-skeleton" role="status" aria-label={ui.annualLeave.loading}>
+      <div className="annual-leave-summary-grid" aria-hidden="true">
+        <div className="annual-leave-skeleton-box" />
+        <div className="annual-leave-skeleton-box" />
+      </div>
+      <div className="annual-leave-skeleton-table" aria-hidden="true" />
+    </div>
+  );
+}
+
+export function AnnualLeaveView({
+  visible,
+  today = "",
+  state,
+  refreshing,
+  refreshError,
+  connecting,
+  plans = EMPTY_PLANS,
+  lockedDates,
+  suggestions = [],
+  stalePlanLeaves = [],
+  planSaving = false,
+  planError = "",
+  applyingId = null,
+  appliedMessage = "",
+  appliedUndoLabel = "",
+  applyError = "",
+  showCancelled,
+  onToggleCancelled,
+  onConnect,
+  onRetry,
+  onRefresh,
+  onApplySuggestion,
+  onApplyRecordDates,
+  onRemoveRecordDates,
+  onDismissSuggestion,
+  onUndoApplied,
+  onDismissAppliedMessage,
+}: {
+  visible: boolean;
+  today?: string;
+  state: AnnualLeaveState;
+  refreshing: boolean;
+  refreshError: string;
+  connecting: boolean;
+  plans?: WorkPlans;
+  lockedDates?: ReadonlySet<string>;
+  suggestions?: readonly LeavePlanSuggestion[];
+  stalePlanLeaves?: readonly StaleLeavePlanEntry[];
+  planSaving?: boolean;
+  planError?: string;
+  applyingId?: string | null;
+  appliedMessage?: string;
+  appliedUndoLabel?: string;
+  applyError?: string;
+  showCancelled: boolean;
+  onToggleCancelled: () => void;
+  onConnect: (input: { username?: string; password: string }) => Promise<void>;
+  onRetry: () => void;
+  onRefresh: () => void;
+  onApplySuggestion?: (suggestion: LeavePlanSuggestion) => void;
+  onApplyRecordDates?: (recordId: string, dates: readonly string[]) => void;
+  onRemoveRecordDates?: (
+    recordId: string,
+    dates: readonly string[],
+    options?: { suppressSuggestion?: boolean },
+  ) => void;
+  onDismissSuggestion?: (recordId: string) => void;
+  onUndoApplied?: () => void;
+  onDismissAppliedMessage?: () => void;
+}) {
+  const passwordId = useId();
+  const usernameId = useId();
+  const plannerStartId = useId();
+  const plannerEndId = useId();
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [localError, setLocalError] = useState("");
+  const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [showAllBridges, setShowAllBridges] = useState(false);
+  const [plannerRange, setPlannerRange] = useState<{ start: string; end: string } | null>(null);
+
+  const effectiveToday = useMemo(() => {
+    if (isDateKey(today)) return today;
+    if (state.kind === "loaded") {
+      const ms = Date.parse(state.data.fetchedAt);
+      if (Number.isFinite(ms)) return dateKey(ms);
+    }
+    return "";
+  }, [today, state]);
+
+  const updatedLabel = useMemo(
+    () => (state.kind === "loaded" ? formatUpdatedTime(state.data.fetchedAt) : ""),
+    [state],
+  );
+
+  const cancelledCount = useMemo(
+    () => (state.kind === "loaded" ? state.data.records.filter(isInactiveRecord).length : 0),
+    [state],
+  );
+
+  const baseRecords = useMemo(() => {
+    if (state.kind !== "loaded") return [];
+    return showCancelled
+      ? state.data.records
+      : state.data.records.filter((record) => !isInactiveRecord(record));
+  }, [state, showCancelled]);
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    for (const record of baseRecords) {
+      const year = recordYear(record.startDate);
+      if (year) years.add(year);
+    }
+    return [...years].sort((left, right) => right.localeCompare(left));
+  }, [baseRecords]);
+
+  const activeYear =
+    availableYears.length > 1 && selectedYear !== "all" && availableYears.includes(selectedYear)
+      ? selectedYear
+      : "all";
+
+  const summaryYear =
+    activeYear !== "all"
+      ? activeYear
+      : (availableYears[0] ?? (effectiveToday ? effectiveToday.slice(0, 4) : ""));
+
+  const yearSummary = useMemo(() => {
+    if (state.kind !== "loaded" || !summaryYear) return null;
+    return summarizeAnnualLeaveYear(state.data.records, summaryYear);
+  }, [state, summaryYear]);
+
+  const activeMonth =
+    selectedMonth !== null && yearSummary && (yearSummary.months[selectedMonth] ?? 0) > 0
+      ? selectedMonth
+      : null;
+
+  const visibleRecords = useMemo(() => {
+    const yearFiltered =
+      activeYear === "all"
+        ? baseRecords
+        : baseRecords.filter((record) => recordYear(record.startDate) === activeYear);
+    if (activeMonth === null || !summaryYear) return yearFiltered;
+    return yearFiltered.filter((record) => recordMatchesMonth(record, summaryYear, activeMonth));
+  }, [baseRecords, activeYear, activeMonth, summaryYear]);
+
+  const nextUpcoming = useMemo(() => {
+    if (state.kind !== "loaded" || !effectiveToday) return null;
+    return findNextUpcomingLeave(state.data.records, effectiveToday);
+  }, [state, effectiveToday]);
+
+  const activeCoveredDates = useMemo(() => {
+    if (state.kind !== "loaded" || !effectiveToday) return new Set<string>();
+    return collectActiveRecordDates(state.data.records, effectiveToday);
+  }, [state, effectiveToday]);
+
+  const holidayVersion = usePublicHolidaysVersion();
+
+  const bridges = useMemo(() => {
+    void holidayVersion;
+    if (state.kind !== "loaded" || !effectiveToday) return [];
+    return findUpcomingBridgeOpportunities({
+      today: effectiveToday,
+      remainingDays: totalRemainingAfterPlannedDays(state.data.summary),
+      defaultPlan: plans.defaultPlan,
+      limit: 8,
+    });
+  }, [state, effectiveToday, plans.defaultPlan, holidayVersion]);
+
+  const fallbackRange = useMemo(
+    () =>
+      bridges[0]
+        ? { start: bridges[0].leaveStart, end: bridges[0].leaveEnd }
+        : defaultPlannerRange(effectiveToday, plans.defaultPlan),
+    [bridges, effectiveToday, plans.defaultPlan],
+  );
+
+  const calcStart = plannerRange?.start ?? fallbackRange.start;
+  const calcEnd = plannerRange?.end ?? fallbackRange.end;
+
+  const simulation = useMemo(() => {
+    void holidayVersion;
+    if (state.kind !== "loaded" || !calcStart || !calcEnd) return null;
+    return simulateAnnualLeaveRange({
+      startDate: calcStart,
+      endDate: calcEnd,
+      remainingDays: totalRemainingAfterPlannedDays(state.data.summary),
+      defaultPlan: plans.defaultPlan,
+    });
+  }, [state, calcStart, calcEnd, plans.defaultPlan, holidayVersion]);
+
+  const showUnion = state.kind === "loaded" && shouldShowUnionLeave(state.data.summary);
+  const showComp = state.kind === "loaded" && shouldShowCompTime(state.data.summary);
+
+  function handleConnectSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLocalError("");
+    setPasswordVisible(false);
+    const passwordValue = passwordRef.current?.value ?? "";
+    const usernameValue = usernameRef.current?.value?.trim();
+    if (!passwordValue) {
+      setLocalError(ui.annualLeave.passwordRequired);
+      passwordRef.current?.focus();
+      return;
+    }
+    void onConnect({
+      ...(usernameValue ? { username: usernameValue } : {}),
+      password: passwordValue,
+    }).finally(() => {
+      if (passwordRef.current) passwordRef.current.value = "";
+    });
+  }
+
+  return (
+    <section
+      className="annual-leave-page"
+      hidden={!visible}
+      aria-labelledby="annual-leave-title"
+    >
+      <div className="annual-leave-header">
+        <h1 id="annual-leave-title">{ui.annualLeave.title}</h1>
+        {state.kind === "loaded" && (
+          <div className="annual-leave-header-meta">
+            {updatedLabel && (
+              <span className="annual-leave-updated">
+                {ui.annualLeave.updatedAt(updatedLabel)}
+              </span>
+            )}
+            <div className="annual-leave-header-actions">
+              <a
+                href={`${KKYS_POLICY.origin}/home.aspx`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="annual-leave-kkys-link"
+              >
+                <span>{ui.annualLeave.openKkys}</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                className="annual-leave-refresh-btn"
+                onClick={onRefresh}
+                disabled={refreshing}
+              >
+                <RefreshCw
+                  size={14}
+                  aria-hidden="true"
+                  className={refreshing ? "is-spinning" : undefined}
+                />
+                <span>{refreshing ? ui.annualLeave.refreshing : ui.annualLeave.refresh}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {refreshError && state.kind === "loaded" && (
+        <div className="annual-leave-notice">
+          <InlineNotice tone="warning">{refreshError}</InlineNotice>
+        </div>
+      )}
+
+      {(state.kind === "idle" || state.kind === "loading") && <AnnualLeaveSkeleton />}
+
+      {state.kind === "error" && (
+        <div className="annual-leave-error-card">
+          <InlineNotice tone="warning">{state.message}</InlineNotice>
+          <button type="button" className="primary" onClick={onRetry}>
+            {ui.annualLeave.retry}
+          </button>
+        </div>
+      )}
+
+      {state.kind === "connect" && (
+        <div className="dashboard-card connection-form annual-leave-connect-wrap">
+          <h2>{ui.annualLeave.connectTitle}</h2>
+          <p className="annual-leave-connect-lead">
+            {state.reason === "kkys-session-expired"
+              ? ui.annualLeave.sessionExpiredLead
+              : ui.annualLeave.connectLead}
+          </p>
+          <form aria-busy={connecting} onSubmit={handleConnectSubmit}>
+            {state.requiresUsername && (
+              <label htmlFor={usernameId}>
+                {ui.username}
+                <input
+                  id={usernameId}
+                  ref={usernameRef}
+                  name="username"
+                  autoComplete="username"
+                  placeholder={ui.connectionFields.username}
+                  required
+                  maxLength={SESSION_POLICY.maxUsernameLength}
+                  disabled={connecting}
+                />
+              </label>
+            )}
+            <div>
+              <label htmlFor={passwordId}>{ui.password}</label>
+              <div className="connection-password">
+                <input
+                  id={passwordId}
+                  ref={passwordRef}
+                  name="password"
+                  type={passwordVisible && !connecting ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder={ui.connectionFields.password}
+                  required
+                  maxLength={SESSION_POLICY.maxPasswordLength}
+                  disabled={connecting}
+                  aria-invalid={Boolean(localError || state.errorMessage) || undefined}
+                />
+                <button
+                  type="button"
+                  className="connection-password-toggle"
+                  aria-label={passwordVisible ? ui.hidePassword : ui.showPassword}
+                  aria-controls={passwordId}
+                  title={passwordVisible ? ui.hidePassword : ui.showPassword}
+                  disabled={connecting}
+                  onClick={() => setPasswordVisible((prev) => !prev)}
+                >
+                  {passwordVisible ? (
+                    <EyeOff size={18} aria-hidden="true" />
+                  ) : (
+                    <Eye size={18} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+            {(localError || state.errorMessage) && (
+              <p className="annual-leave-connect-error" role="alert">
+                {localError || state.errorMessage}
+              </p>
+            )}
+            <button type="submit" className="primary full" disabled={connecting}>
+              {connecting ? ui.annualLeave.connecting : ui.annualLeave.connectSubmit}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {state.kind === "loaded" && (() => {
+        const summary = state.data.summary;
+        const totalRemaining = totalRemainingLeaveDays(summary);
+        const totalAfterPlanned = totalRemainingAfterPlannedDays(summary);
+        const countdown = formatNextEarnCountdown(summary.nextEarnDate, effectiveToday);
+        const hasPlannedDiff = summary.remainingAfterPlannedDays !== summary.remainingDays;
+
+        const upcomingRelative = nextUpcoming
+          ? formatRelativeStart(nextUpcoming.startDate, nextUpcoming.endDate, effectiveToday)
+          : "";
+        const upcomingPlanState = nextUpcoming
+          ? getRecordPlanState({
+              record: nextUpcoming,
+              plans,
+              today: effectiveToday,
+              lockedDates,
+              activeDates: activeCoveredDates,
+            })
+          : { kind: "none" as const };
+
+        const plannerRangeInvalid =
+          Boolean(calcStart && calcEnd && calcEnd < calcStart);
+        const plannerRangeTooLong =
+          Boolean(calcStart && calcEnd && !plannerRangeInvalid && calendarSpanDays(calcStart, calcEnd) > 180);
+        const maxMonthDays = yearSummary ? Math.max(...yearSummary.months, 0) : 0;
+        const visibleBridges = showAllBridges ? bridges : bridges.slice(0, 3);
+        const showDevirOnlyStrip = Boolean(
+          yearSummary &&
+            yearSummary.activeCount === 0 &&
+            activeYear !== "all" &&
+            baseRecords.some((record) => recordYear(record.startDate) === activeYear),
+        );
+
+        return (
+          <>
+            <section className="annual-leave-summary" aria-label={ui.annualLeave.metricsHeading}>
+              <div className="annual-leave-summary-grid">
+                <div className="dashboard-card annual-leave-balance-card">
+                  <div className="annual-leave-card-head">
+                    <h2>{ui.annualLeave.balanceHeading}</h2>
+                  </div>
+
+                  <div className="annual-leave-hero-row">
+                    <div className="annual-leave-hero-main">
+                      <div className="annual-leave-hero-value">
+                        <span className="annual-leave-kpi-number">
+                          {formatDays(totalRemaining)}
+                        </span>
+                        <span className="annual-leave-kpi-unit">{ui.days}</span>
+                        <span className="annual-leave-hero-caption">
+                          {ui.annualLeave.remainingLabel}
+                        </span>
+                      </div>
+                      {showUnion && (
+                        <p className="annual-leave-hero-breakdown">
+                          {ui.annualLeave.unionBreakdown(
+                            formatDays(summary.remainingDays),
+                            formatDays(summary.unionLeaveRemainingDays),
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    {hasPlannedDiff && (
+                      <span className="annual-leave-after-planned">
+                        {ui.annualLeave.afterPlannedInline(formatDays(totalAfterPlanned))}
+                      </span>
+                    )}
+                  </div>
+
+                  <dl className="annual-leave-breakdown">
+                    <div className="annual-leave-breakdown-item">
+                      <dt>{ui.annualLeave.earnedLabel}</dt>
+                      <dd>{ui.annualLeave.daysValue(formatDays(summary.earnedDays))}</dd>
+                    </div>
+                    <div className="annual-leave-breakdown-item">
+                      <dt>{ui.annualLeave.usedLabel}</dt>
+                      <dd>{ui.annualLeave.daysValue(formatDays(summary.usedDays))}</dd>
+                    </div>
+                    <div
+                      className="annual-leave-breakdown-item"
+                      data-zero={summary.pendingApprovalDays === 0 ? "true" : undefined}
+                      data-tone={summary.pendingApprovalDays > 0 ? "warning" : undefined}
+                    >
+                      <dt>{ui.annualLeave.pendingLabel}</dt>
+                      <dd>
+                        {ui.annualLeave.daysValue(formatDays(summary.pendingApprovalDays))}
+                      </dd>
+                    </div>
+                    <div
+                      className="annual-leave-breakdown-item"
+                      data-zero={summary.plannedDays === 0 ? "true" : undefined}
+                      data-tone={summary.plannedDays > 0 ? "accent" : undefined}
+                    >
+                      <dt>{ui.annualLeave.plannedLabel}</dt>
+                      <dd>{ui.annualLeave.daysValue(formatDays(summary.plannedDays))}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="dashboard-card annual-leave-milestone-card">
+                  <div className="annual-leave-card-head">
+                    <h2>{ui.annualLeave.nextEarnHeading}</h2>
+                  </div>
+                  <div className="annual-leave-milestone-hero">
+                    <div className="annual-leave-milestone-date">
+                      {formatShortDate(summary.nextEarnDate)}
+                    </div>
+                    {countdown && (
+                      <p className="annual-leave-milestone-countdown">{countdown}</p>
+                    )}
+                  </div>
+                  <dl className="annual-leave-milestone-facts">
+                    <div className="annual-leave-milestone-fact">
+                      <dt>{ui.annualLeave.seniorityLabel}</dt>
+                      <dd>
+                        {ui.annualLeave.seniorityYears(formatDays(summary.seniorityYears))}
+                      </dd>
+                    </div>
+                    <div className="annual-leave-milestone-fact">
+                      <dt>{ui.annualLeave.basisDateLabel}</dt>
+                      <dd>{formatShortDate(summary.entitlementBasisDate)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              {showComp && (
+                <div className="annual-leave-secondary-grid">
+                  <div className="dashboard-card annual-leave-secondary-card">
+                    <h3>{ui.annualLeave.compTimeLabel}</h3>
+                    <dl className="annual-leave-secondary-rows">
+                      <div className="annual-leave-secondary-row">
+                        <dt>{ui.annualLeave.compTimeEarned}</dt>
+                        <dd>
+                          {ui.annualLeave.daysValue(formatDays(summary.compTime.earnedDays))}
+                        </dd>
+                      </div>
+                      <div className="annual-leave-secondary-row">
+                        <dt>{ui.annualLeave.compTimeUsed}</dt>
+                        <dd>
+                          {ui.annualLeave.daysValue(formatDays(summary.compTime.usedDays))}
+                        </dd>
+                      </div>
+                      {summary.compTime.status && (
+                        <div className="annual-leave-secondary-row">
+                          <dt>{ui.annualLeave.compTimeStatus}</dt>
+                          <dd>{summary.compTime.status}</dd>
+                        </div>
+                      )}
+                      {summary.compTime.lastUseDate && (
+                        <div className="annual-leave-secondary-row">
+                          <dt>{ui.annualLeave.compTimeLastUse}</dt>
+                          <dd>{formatShortDate(summary.compTime.lastUseDate)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                </div>
+              )}
+
+              {nextUpcoming && (
+                <div className="annual-leave-upcoming-bar">
+                  <div className="annual-leave-upcoming-main">
+                    <strong>{ui.annualLeave.upcomingLabel}</strong>
+                    <span className="annual-leave-upcoming-sep" aria-hidden="true">·</span>
+                    <span className="annual-leave-upcoming-dates">
+                      {formatShortDateRange(nextUpcoming.startDate, nextUpcoming.endDate)}
+                    </span>
+                    <span className="annual-leave-upcoming-sep" aria-hidden="true">·</span>
+                    <span className="annual-leave-upcoming-days">
+                      {ui.annualLeave.daysValue(formatDays(nextUpcoming.days))}
+                    </span>
+                    {upcomingRelative && (
+                      <>
+                        <span className="annual-leave-upcoming-sep" aria-hidden="true">·</span>
+                        <span className="annual-leave-upcoming-relative">{upcomingRelative}</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="annual-leave-upcoming-actions">
+                    <span className={statusBadgeClass(nextUpcoming.status)}>
+                      <span className="annual-leave-badge-dot" aria-hidden="true" />
+                      {nextUpcoming.statusLabel}
+                    </span>
+                    {upcomingPlanState.kind === "in-plan" && (
+                      <>
+                        <span className="annual-leave-row-in-plan">{ui.annualLeave.inPlanLabel}</span>
+                        {onRemoveRecordDates && upcomingPlanState.removableDates.length > 0 && (
+                          <button
+                            type="button"
+                            className="annual-leave-row-remove-btn"
+                            aria-label={`${formatShortDateRange(nextUpcoming.startDate, nextUpcoming.endDate)} · ${ui.annualLeave.removeFromPlan}`}
+                            disabled={planSaving || applyingId === nextUpcoming.id}
+                            onClick={() =>
+                              onRemoveRecordDates(nextUpcoming.id, upcomingPlanState.removableDates)
+                            }
+                          >
+                            {applyingId === nextUpcoming.id
+                              ? ui.annualLeave.removingFromPlan
+                              : ui.annualLeave.removeFromPlan}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {upcomingPlanState.kind === "can-apply" && onApplyRecordDates && (
+                      <button
+                        type="button"
+                        className="annual-leave-row-plan-btn"
+                        disabled={planSaving || applyingId === nextUpcoming.id}
+                        onClick={() => onApplyRecordDates(nextUpcoming.id, upcomingPlanState.dates)}
+                      >
+                        {applyingId === nextUpcoming.id
+                          ? ui.annualLeave.suggestionApplying
+                          : ui.annualLeave.addToPlanShort}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {(stalePlanLeaves.length > 0 ||
+              suggestions.length > 0 ||
+              appliedMessage ||
+              applyError ||
+              planError) && (
+              <section
+                className="annual-leave-sync-region"
+                aria-labelledby={
+                  suggestions.length > 0
+                    ? "annual-leave-suggestions-title"
+                    : stalePlanLeaves.length > 0
+                      ? "annual-leave-stale-title"
+                      : undefined
+                }
+              >
+                {appliedMessage && (
+                  <div className="annual-leave-plan-feedback" role="status">
+                    <span className="annual-leave-feedback-main">
+                      <Check size={15} aria-hidden="true" />
+                      <span>{appliedMessage}</span>
+                    </span>
+                    {(onUndoApplied || onDismissAppliedMessage) && (
+                      <span className="annual-leave-feedback-actions">
+                        {onUndoApplied && appliedUndoLabel && (
+                          <button
+                            type="button"
+                            className="annual-leave-feedback-undo"
+                            disabled={planSaving || applyingId !== null}
+                            onClick={onUndoApplied}
+                          >
+                            {appliedUndoLabel}
+                          </button>
+                        )}
+                        {onDismissAppliedMessage && (
+                          <button
+                            type="button"
+                            className="annual-leave-feedback-dismiss"
+                            aria-label={ui.close}
+                            title={ui.close}
+                            onClick={onDismissAppliedMessage}
+                          >
+                            <X size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {(applyError || planError) && (
+                  <InlineNotice tone="warning">{applyError || planError}</InlineNotice>
+                )}
+                {stalePlanLeaves.length > 0 && (
+                  <div
+                    className="annual-leave-stale-panel"
+                    role="region"
+                    aria-labelledby="annual-leave-stale-title"
+                  >
+                    <div className="annual-leave-stale-head">
+                      <AlertTriangle size={15} aria-hidden="true" />
+                      <div className="annual-leave-stale-copy">
+                        <h2 id="annual-leave-stale-title" className="annual-leave-stale-title">
+                          {ui.annualLeave.stalePlanHeading}
+                        </h2>
+                        <p className="annual-leave-stale-note">{ui.annualLeave.stalePlanNote}</p>
+                      </div>
+                    </div>
+                    <div className="annual-leave-stale-list">
+                      {stalePlanLeaves.map((entry) => {
+                        const displayType = formatLeaveTypeLabel(entry.leaveType);
+                        const compactDates =
+                          formatCompactDateList(entry.dates) ||
+                          formatShortDateRange(entry.startDate, entry.endDate);
+                        return (
+                          <article key={entry.recordId} className="annual-leave-stale-row">
+                            <div className="annual-leave-suggestion-info">
+                              <span className="annual-leave-suggestion-dates">{compactDates}</span>
+                              <span className="annual-leave-suggestion-sep" aria-hidden="true">
+                                ·
+                              </span>
+                              <span
+                                className="annual-leave-suggestion-title"
+                                title={
+                                  displayType !== entry.leaveType ? entry.leaveType : undefined
+                                }
+                              >
+                                {displayType}
+                              </span>
+                              <span className={statusBadgeClass(entry.status)}>
+                                <span className="annual-leave-badge-dot" aria-hidden="true" />
+                                {entry.statusLabel}
+                              </span>
+                            </div>
+                            <div className="annual-leave-suggestion-actions">
+                              {onRemoveRecordDates && (
+                                <button
+                                  type="button"
+                                  className="annual-leave-stale-remove-btn"
+                                  aria-label={`${compactDates} · ${ui.annualLeave.removeFromPlan}`}
+                                  disabled={planSaving || applyingId === entry.recordId}
+                                  onClick={() =>
+                                    onRemoveRecordDates(entry.recordId, entry.dates, {
+                                      suppressSuggestion: false,
+                                    })
+                                  }
+                                >
+                                  {applyingId === entry.recordId
+                                    ? ui.annualLeave.removingFromPlan
+                                    : ui.annualLeave.removeFromPlan}
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {suggestions.length > 0 && (
+                  <div className="annual-leave-suggestions-panel">
+                    <div className="annual-leave-suggestions-head">
+                      <h2 id="annual-leave-suggestions-title">{ui.annualLeave.suggestionsHeading}</h2>
+                      <p className="annual-leave-suggestions-note">{ui.annualLeave.suggestionsNote}</p>
+                    </div>
+                    <div className="annual-leave-suggestions-list">
+                      {suggestions.map((suggestion) => {
+                        const displayType = formatLeaveTypeLabel(suggestion.leaveType);
+                        const compactDates =
+                          formatCompactDateList(suggestion.dates) ||
+                          formatShortDateRange(suggestion.startDate, suggestion.endDate);
+                        return (
+                          <article
+                            key={suggestion.recordId}
+                            className="annual-leave-suggestion-row"
+                          >
+                            <div className="annual-leave-suggestion-info">
+                              <span className="annual-leave-suggestion-dates">{compactDates}</span>
+                              <span className="annual-leave-suggestion-sep" aria-hidden="true">·</span>
+                              <span
+                                className="annual-leave-suggestion-title"
+                                title={
+                                  displayType !== suggestion.leaveType
+                                    ? suggestion.leaveType
+                                    : undefined
+                                }
+                              >
+                                {displayType}
+                              </span>
+                              <span className="annual-leave-suggestion-sep" aria-hidden="true">·</span>
+                              <span className="annual-leave-suggestion-days">
+                                {ui.annualLeave.suggestionDaysCount(suggestion.dates.length)}
+                              </span>
+                              <span className={statusBadgeClass(suggestion.status)}>
+                                <span className="annual-leave-badge-dot" aria-hidden="true" />
+                                {suggestion.statusLabel}
+                              </span>
+                            </div>
+                            <div className="annual-leave-suggestion-actions">
+                              <button
+                                type="button"
+                                className="annual-leave-suggestion-apply-btn"
+                                aria-label={`${compactDates} · ${ui.annualLeave.suggestionApply}`}
+                                disabled={planSaving || applyingId === suggestion.recordId}
+                                onClick={() => onApplySuggestion?.(suggestion)}
+                              >
+                                {applyingId === suggestion.recordId
+                                  ? ui.annualLeave.suggestionApplying
+                                  : ui.annualLeave.addToPlanShort}
+                              </button>
+                              <button
+                                type="button"
+                                className="annual-leave-dismiss-btn"
+                                aria-label={`${compactDates} · ${ui.annualLeave.suggestionDismiss}`}
+                                disabled={planSaving || applyingId === suggestion.recordId}
+                                onClick={() => onDismissSuggestion?.(suggestion.recordId)}
+                              >
+                                {ui.annualLeave.suggestionDismiss}
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <details className="dashboard-card annual-leave-planner">
+              <summary className="annual-leave-planner-summary">
+                <span className="annual-leave-planner-title">
+                  <CalendarRange size={16} aria-hidden="true" />
+                  <span>{ui.annualLeave.plannerTitle}</span>
+                </span>
+                <span className="annual-leave-planner-meta">
+                  {bridges[0] && (
+                    <span className="annual-leave-planner-teaser">
+                      {ui.annualLeave.plannerSummaryHint(
+                        bridges[0].title,
+                        formatDays(bridges[0].leaveDaysUsed),
+                        bridges[0].totalBreakDays,
+                      )}
+                    </span>
+                  )}
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className="annual-leave-planner-chevron"
+                  />
+                </span>
+              </summary>
+
+              <div className="annual-leave-planner-body">
+                <div className="annual-leave-calculator">
+                  <div className="annual-leave-planner-fields">
+                    <div className="annual-leave-planner-field">
+                      <label htmlFor={plannerStartId}>{ui.annualLeave.plannerStartLabel}</label>
+                      <LeaveDatePicker
+                        id={plannerStartId}
+                        label={ui.annualLeave.plannerStartLabel}
+                        value={calcStart}
+                        rangeStart={calcStart}
+                        rangeEnd={calcEnd}
+                        today={effectiveToday}
+                        onChange={(nextStart) => {
+                          setPlannerRange((current) => {
+                            const currentEnd = current?.end ?? calcEnd;
+                            return {
+                              start: nextStart,
+                              end: !currentEnd || currentEnd < nextStart ? nextStart : currentEnd,
+                            };
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="annual-leave-planner-field">
+                      <label htmlFor={plannerEndId}>{ui.annualLeave.plannerEndLabel}</label>
+                      <LeaveDatePicker
+                        id={plannerEndId}
+                        label={ui.annualLeave.plannerEndLabel}
+                        value={calcEnd}
+                        rangeStart={calcStart}
+                        rangeEnd={calcEnd}
+                        minDate={calcStart || undefined}
+                        today={effectiveToday}
+                        onChange={(nextEnd) => {
+                          setPlannerRange({ start: calcStart || nextEnd, end: nextEnd });
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="annual-leave-calc-result" aria-live="polite">
+                    {plannerRangeInvalid && (
+                      <p className="annual-leave-calc-warning">
+                        {ui.annualLeave.plannerInvalidRange}
+                      </p>
+                    )}
+                    {plannerRangeTooLong && (
+                      <p className="annual-leave-calc-warning">
+                        {ui.annualLeave.plannerSpanTooLong}
+                      </p>
+                    )}
+                    {!plannerRangeInvalid && !plannerRangeTooLong && simulation && (
+                      <>
+                        {simulation.leaveDaysUsed === 0 ? (
+                          <p className="annual-leave-calc-headline">
+                            {ui.annualLeave.plannerZeroLeave}
+                          </p>
+                        ) : (
+                          <p className="annual-leave-calc-headline">
+                            {ui.annualLeave.plannerResultLine(
+                              formatDays(simulation.leaveDaysUsed),
+                              simulation.totalBreakDays,
+                            )}
+                          </p>
+                        )}
+
+                        <p className="annual-leave-calc-span">
+                          <span>{formatShortDateRange(simulation.breakStart, simulation.breakEnd)}</span>
+                          <span
+                            className={
+                              simulation.exceedsBalance
+                                ? "annual-leave-calc-balance annual-leave-calc-balance--warn"
+                                : "annual-leave-calc-balance"
+                            }
+                          >
+                            {simulation.exceedsBalance
+                              ? ui.annualLeave.plannerExceedsBalance(
+                                  formatDays(Math.abs(simulation.remainingAfter)),
+                                )
+                              : ui.annualLeave.plannerRemainingAfter(
+                                  formatDays(simulation.remainingAfter),
+                                )}
+                          </span>
+                        </p>
+
+                        {(simulation.offDays > 0 ||
+                          simulation.holidays.length > 0 ||
+                          simulation.halfHolidayDays > 0) && (
+                          <p className="annual-leave-calc-facts">
+                            {[
+                              simulation.offDays > 0
+                                ? ui.annualLeave.plannerWeekendsNote(simulation.offDays)
+                                : null,
+                              simulation.holidays.length > 0
+                                ? simulation.holidays.map((item) => item.name).join(", ")
+                                : null,
+                              simulation.halfHolidayDays > 0
+                                ? ui.annualLeave.plannerHalfDayNote
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+
+                        {simulation.uncoveredYears.length > 0 && (
+                          <p className="annual-leave-calc-note">
+                            {ui.annualLeave.plannerUncoveredYear(
+                              simulation.uncoveredYears.join(", "),
+                            )}
+                          </p>
+                        )}
+
+                        {simulation.days.length > 0 && simulation.days.length <= 21 && (
+                          <div className="annual-leave-day-strip-wrap">
+                            <div
+                              className="annual-leave-day-strip"
+                              role="list"
+                              aria-label={ui.annualLeave.dayStripLabel}
+                            >
+                              {simulation.days.map((day) => {
+                                const dayNum = Number(day.date.slice(8, 10));
+                                const weekdayLabel = SHORT_WEEKDAYS[weekday(day.date)] ?? "";
+                                const kindText =
+                                  day.kind === "leave"
+                                    ? ui.annualLeave.dayKindLegend.leave
+                                    : day.kind === "half-leave"
+                                      ? day.holidayName
+                                        ? `${day.holidayName} (${ui.annualLeave.dayKindLegend.halfLeave})`
+                                        : ui.annualLeave.dayKindLegend.halfLeave
+                                      : day.kind === "holiday"
+                                        ? day.holidayName ?? ui.annualLeave.dayKindLegend.holiday
+                                        : day.holidayName
+                                          ? `${day.holidayName} (${ui.annualLeave.dayKindLegend.weekend})`
+                                          : ui.annualLeave.dayKindLegend.weekend;
+                                const roleLabel =
+                                  day.kind === "leave"
+                                    ? ui.annualLeave.dayTileRole.leave
+                                    : day.kind === "half-leave"
+                                      ? ui.annualLeave.dayTileRole.halfLeave
+                                      : day.kind === "holiday"
+                                        ? ui.annualLeave.dayTileRole.holiday
+                                        : "";
+                                const tileLabel = `${formatShortDate(day.date)} ${weekdayLabel} · ${kindText}`;
+                                return (
+                                  <span
+                                    key={day.date}
+                                    role="listitem"
+                                    className="annual-leave-day-tile"
+                                    data-kind={day.kind}
+                                    title={tileLabel}
+                                    aria-label={tileLabel}
+                                  >
+                                    <span className="annual-leave-day-tile-weekday" aria-hidden="true">
+                                      {weekdayLabel}
+                                    </span>
+                                    <span className="annual-leave-day-tile-num" aria-hidden="true">
+                                      {dayNum}
+                                    </span>
+                                    <span className="annual-leave-day-tile-role" aria-hidden="true">
+                                      {roleLabel || "·"}
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <div className="annual-leave-day-legend" aria-hidden="true">
+                              <span className="annual-leave-day-legend-item" data-kind="leave">
+                                <span className="annual-leave-day-legend-swatch" />
+                                {ui.annualLeave.dayKindLegend.leave}
+                              </span>
+                              {simulation.halfHolidayDays > 0 && (
+                                <span
+                                  className="annual-leave-day-legend-item"
+                                  data-kind="half-leave"
+                                >
+                                  <span className="annual-leave-day-legend-swatch" />
+                                  {ui.annualLeave.dayKindLegend.halfLeave}
+                                </span>
+                              )}
+                              {simulation.holidays.some((item) => item.kind === "full") && (
+                                <span className="annual-leave-day-legend-item" data-kind="holiday">
+                                  <span className="annual-leave-day-legend-swatch" />
+                                  {ui.annualLeave.dayKindLegend.holiday}
+                                </span>
+                              )}
+                              <span className="annual-leave-day-legend-item" data-kind="weekend">
+                                <span className="annual-leave-day-legend-swatch" />
+                                {ui.annualLeave.dayKindLegend.weekend}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="annual-leave-bridges">
+                  <h3>{ui.annualLeave.bridgesHeading}</h3>
+                  {bridges.length === 0 ? (
+                    <p className="annual-leave-bridges-empty">{ui.annualLeave.bridgesEmpty}</p>
+                  ) : (
+                    <>
+                      <div className="annual-leave-bridges-list">
+                        {visibleBridges.map((bridge) => {
+                          const selected =
+                            calcStart === bridge.leaveStart && calcEnd === bridge.leaveEnd;
+                          return (
+                            <button
+                              key={bridge.id}
+                              type="button"
+                              className="annual-leave-bridge-item"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                setPlannerRange({
+                                  start: bridge.leaveStart,
+                                  end: bridge.leaveEnd,
+                                })
+                              }
+                            >
+                              <div className="annual-leave-bridge-top">
+                                <span className="annual-leave-bridge-title">{bridge.title}</span>
+                                <span className="annual-leave-bridge-dates">
+                                  {formatShortDateRange(bridge.breakStart, bridge.breakEnd)}
+                                </span>
+                              </div>
+                              <div className="annual-leave-bridge-sub">
+                                <span className="annual-leave-bridge-gain">
+                                  {ui.annualLeave.bridgeDetail(
+                                    formatDays(bridge.leaveDaysUsed),
+                                    bridge.totalBreakDays,
+                                  )}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {ui.annualLeave.bridgeLeaveTake(
+                                    formatShortDateRange(bridge.leaveStart, bridge.leaveEnd),
+                                  )}
+                                </span>
+                                {!bridge.fitsBalance && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="annual-leave-bridge-warn">
+                                      {ui.annualLeave.bridgeExceedsShort}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {bridges.length > 3 && (
+                        <button
+                          type="button"
+                          className="annual-leave-bridges-more"
+                          aria-expanded={showAllBridges}
+                          onClick={() => setShowAllBridges((prev) => !prev)}
+                        >
+                          {showAllBridges
+                            ? ui.annualLeave.bridgesShowLess
+                            : ui.annualLeave.bridgesShowAll(bridges.length)}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </details>
+
+            <section className="annual-leave-section" aria-labelledby="annual-leave-records-title">
+              <div className="annual-leave-section-head">
+                <div className="annual-leave-section-actions">
+                  <h2 id="annual-leave-records-title">{ui.annualLeave.recordsHeading}</h2>
+                  <span className="annual-leave-count">
+                    {activeYear === "all" && activeMonth === null
+                      ? ui.annualLeave.recordsCount(visibleRecords.length)
+                      : ui.annualLeave.filteredRecordsCount(
+                          visibleRecords.length,
+                          baseRecords.length,
+                        )}
+                  </span>
+                  {activeMonth !== null && summaryYear && (
+                    <button
+                      type="button"
+                      className="annual-leave-month-chip"
+                      aria-label={`${ui.annualLeave.monthFilterActive(SHORT_MONTHS[activeMonth], summaryYear)} · ${ui.annualLeave.clearMonthFilter}`}
+                      onClick={() => setSelectedMonth(null)}
+                    >
+                      <span>{ui.annualLeave.monthFilterActive(SHORT_MONTHS[activeMonth], summaryYear)}</span>
+                      <X size={13} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                {(availableYears.length > 1 || cancelledCount > 0) && (
+                  <div className="annual-leave-records-controls">
+                    {availableYears.length > 1 && (
+                      <div
+                        className="annual-leave-year-segments"
+                        role="group"
+                        aria-label={ui.annualLeave.yearFilterLabel}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={activeYear === "all"}
+                          onClick={() => {
+                            setSelectedYear("all");
+                            setSelectedMonth(null);
+                          }}
+                        >
+                          {ui.annualLeave.allYears}
+                        </button>
+                        {availableYears.map((year) => (
+                          <button
+                            key={year}
+                            type="button"
+                            aria-pressed={activeYear === year}
+                            onClick={() => {
+                              setSelectedYear(year);
+                              setSelectedMonth(null);
+                            }}
+                          >
+                            {year}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {cancelledCount > 0 && (
+                      <button
+                        type="button"
+                        className="annual-leave-toggle-btn"
+                        aria-pressed={showCancelled}
+                        onClick={onToggleCancelled}
+                      >
+                        {showCancelled
+                          ? ui.annualLeave.hideCancelled
+                          : ui.annualLeave.showCancelled(cancelledCount)}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {yearSummary && (yearSummary.activeCount > 0 || showDevirOnlyStrip) && (
+                <div className="annual-leave-year-strip">
+                  {yearSummary.activeCount === 0 ? (
+                    <div className="annual-leave-year-summary">
+                      <strong>{yearSummary.year}</strong>
+                      <span>{ui.annualLeave.yearSummaryBulkOnly}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="annual-leave-year-summary">
+                        <strong>{yearSummary.year}</strong>
+                        <span>{ui.annualLeave.yearSummaryAnnual(formatDays(yearSummary.annualDays))}</span>
+                        {yearSummary.otherDays > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {ui.annualLeave.yearSummaryOther(formatDays(yearSummary.otherDays))}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div
+                        className="annual-leave-month-strip"
+                        role="group"
+                        aria-label={ui.annualLeave.monthlyStripLabel(yearSummary.year)}
+                      >
+                        {SHORT_MONTHS.map((monthLabel, idx) => {
+                          const days = yearSummary.months[idx] ?? 0;
+                          const heightPct =
+                            days > 0 && maxMonthDays > 0
+                              ? Math.max(20, Math.round((days / maxMonthDays) * 100))
+                              : 0;
+                          const daysText =
+                            days > 0 ? ui.annualLeave.daysValue(formatDays(days)) : "";
+                          const isSelected = activeMonth === idx;
+                          const canFilter = days > 0;
+                          const tooltipLabel = canFilter
+                            ? ui.annualLeave.monthBarFilterTooltip(
+                                monthLabel,
+                                yearSummary.year,
+                                daysText,
+                              )
+                            : ui.annualLeave.monthBarTooltip(
+                                monthLabel,
+                                yearSummary.year,
+                                daysText,
+                              );
+
+                          return (
+                            <Tooltip
+                              key={monthLabel}
+                              className="annual-leave-month-cell"
+                              label={tooltipLabel}
+                              content={tooltipLabel}
+                              pressed={canFilter ? isSelected : undefined}
+                              onActivate={
+                                canFilter
+                                  ? () => setSelectedMonth((prev) => (prev === idx ? null : idx))
+                                  : undefined
+                              }
+                            >
+                              <span className="annual-leave-month-track" aria-hidden="true">
+                                {heightPct > 0 && (
+                                  <span
+                                    className="annual-leave-month-fill"
+                                    style={{ height: `${heightPct}%` }}
+                                  />
+                                )}
+                              </span>
+                              <span className="annual-leave-month-label" aria-hidden="true">
+                                {monthLabel}
+                              </span>
+                              <span className="annual-leave-month-initial" aria-hidden="true">
+                                {monthLabel[0]}
+                              </span>
+                            </Tooltip>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {visibleRecords.length === 0 ? (
+                <div className="annual-leave-records-wrap">
+                  <p className="empty">{ui.annualLeave.emptyRecords}</p>
+                </div>
+              ) : (
+                <div
+                  className="annual-leave-records-wrap"
+                  role="region"
+                  aria-labelledby="annual-leave-records-title"
+                  tabIndex={0}
+                >
+                  <table className="annual-leave-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{ui.annualLeave.columns.dates}</th>
+                        <th scope="col">{ui.annualLeave.columns.type}</th>
+                        <th scope="col" className="annual-leave-col-days">
+                          {ui.annualLeave.columns.days}
+                        </th>
+                        <th scope="col" className="annual-leave-col-status">
+                          {ui.annualLeave.columns.status}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleRecords.map((record) => {
+                        const displayType = formatLeaveTypeLabel(record.leaveType);
+                        const inactive = isInactiveRecord(record);
+                        const nonAnnual = !inactive && !isAnnualLeaveType(record.leaveType);
+                        const rowPlanState = getRecordPlanState({
+                          record,
+                          plans,
+                          today: effectiveToday,
+                          lockedDates,
+                          activeDates: activeCoveredDates,
+                        });
+                        const showRequestedDate =
+                          record.status === "pending" && Boolean(record.requestedDate);
+                        const canApplyRow =
+                          rowPlanState.kind === "can-apply" && Boolean(onApplyRecordDates);
+                        const canRemoveRow = Boolean(
+                          onRemoveRecordDates &&
+                            rowPlanState.kind !== "none" &&
+                            rowPlanState.removableDates.length > 0,
+                        );
+                        const hasPlanDetail =
+                          rowPlanState.kind === "in-plan" ||
+                          rowPlanState.kind === "stale-in-plan" ||
+                          canApplyRow ||
+                          canRemoveRow;
+                        const showRowSub = showRequestedDate || hasPlanDetail;
+
+                        return (
+                          <tr
+                            key={record.id}
+                            className={
+                              inactive ? "annual-leave-row--inactive" : undefined
+                            }
+                          >
+                            <th scope="row" className="annual-leave-cell-date">
+                              {formatShortDateRange(record.startDate, record.endDate)}
+                            </th>
+                            <td
+                              data-label={ui.annualLeave.columns.type}
+                              className="annual-leave-cell-type"
+                            >
+                              <div className="annual-leave-type-main">
+                                <span
+                                  title={
+                                    displayType !== record.leaveType ? record.leaveType : undefined
+                                  }
+                                >
+                                  {displayType}
+                                </span>
+                                {record.isBulkAdjustment && (
+                                  <Tooltip
+                                    className="annual-leave-bulk-trigger"
+                                    label={`${ui.annualLeave.bulkBadge}: ${ui.annualLeave.bulkTooltip}`}
+                                    content={ui.annualLeave.bulkTooltip}
+                                  >
+                                    <span className="annual-leave-bulk-badge">
+                                      {ui.annualLeave.bulkBadge}
+                                    </span>
+                                  </Tooltip>
+                                )}
+                              </div>
+                              {showRowSub && (
+                                <div className="annual-leave-requested-sub">
+                                  {showRequestedDate && record.requestedDate && (
+                                    <span>
+                                      {ui.annualLeave.requestedPrefix(
+                                        formatShortDate(record.requestedDate),
+                                      )}
+                                    </span>
+                                  )}
+                                  {showRequestedDate && hasPlanDetail && (
+                                    <span aria-hidden="true">·</span>
+                                  )}
+                                  {rowPlanState.kind === "in-plan" && (
+                                    <span className="annual-leave-row-in-plan">
+                                      {ui.annualLeave.inPlanLabel}
+                                    </span>
+                                  )}
+                                  {rowPlanState.kind === "stale-in-plan" && (
+                                    <span className="annual-leave-row-stale">
+                                      {ui.annualLeave.staleInPlanBadge}
+                                    </span>
+                                  )}
+                                  {canApplyRow && rowPlanState.kind === "can-apply" && (
+                                    <button
+                                      type="button"
+                                      className="annual-leave-row-plan-btn"
+                                      disabled={planSaving || applyingId === record.id}
+                                      onClick={() =>
+                                        onApplyRecordDates?.(record.id, rowPlanState.dates)
+                                      }
+                                    >
+                                      {applyingId === record.id
+                                        ? ui.annualLeave.suggestionApplying
+                                        : ui.annualLeave.addToPlanShort}
+                                    </button>
+                                  )}
+                                  {canRemoveRow &&
+                                    rowPlanState.kind !== "none" &&
+                                    (rowPlanState.kind === "in-plan" ||
+                                      rowPlanState.kind === "stale-in-plan" ||
+                                      canApplyRow) && <span aria-hidden="true">·</span>}
+                                  {canRemoveRow && rowPlanState.kind !== "none" && (
+                                    <button
+                                      type="button"
+                                      className="annual-leave-row-remove-btn"
+                                      aria-label={`${formatShortDateRange(record.startDate, record.endDate)} · ${ui.annualLeave.removeFromPlan}`}
+                                      disabled={planSaving || applyingId === record.id}
+                                      onClick={() =>
+                                        onRemoveRecordDates?.(
+                                          record.id,
+                                          rowPlanState.removableDates,
+                                          rowPlanState.kind === "stale-in-plan"
+                                            ? { suppressSuggestion: false }
+                                            : undefined,
+                                        )
+                                      }
+                                    >
+                                      {applyingId === record.id
+                                        ? ui.annualLeave.removingFromPlan
+                                        : ui.annualLeave.removeFromPlan}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td
+                              data-label={ui.annualLeave.columns.days}
+                              className={
+                                nonAnnual
+                                  ? "annual-leave-cell-days annual-leave-cell-days--non-annual"
+                                  : "annual-leave-cell-days"
+                              }
+                            >
+                              {ui.annualLeave.daysValue(formatDays(record.days))}
+                            </td>
+                            <td
+                              data-label={ui.annualLeave.columns.status}
+                              className="annual-leave-cell-status"
+                            >
+                              <span className={statusBadgeClass(record.status)}>
+                                <span className="annual-leave-badge-dot" aria-hidden="true" />
+                                {record.statusLabel}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        );
+      })()}
+    </section>
+  );
+}
+
+export function AnnualLeavePage({
+  visible,
+  onSessionExpired,
+  loader,
+  today,
+  scope = "live",
+  accountKey,
+  plans,
+  planSaving = false,
+  planError = "",
+  lockedDates,
+  onApplyLeaveDates,
+  onRemoveLeaveDates,
+}: {
+  visible: boolean;
+  onSessionExpired: (error: unknown) => Promise<void>;
+  loader?: AnnualLeaveDemoLoader;
+  today?: string;
+  scope?: PlanScope;
+  accountKey?: string | null;
+  plans?: WorkPlans;
+  planSaving?: boolean;
+  planError?: string;
+  lockedDates?: ReadonlySet<string>;
+  onApplyLeaveDates?: (dates: readonly string[]) => Promise<boolean>;
+  onRemoveLeaveDates?: (dates: readonly string[]) => Promise<boolean>;
+}) {
+  const {
+    state,
+    refreshing,
+    refreshError,
+    connecting,
+    connect,
+    retry,
+    refresh,
+  } = useAnnualLeave(true, onSessionExpired, loader, today);
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() =>
+    readDismissedLeaveIds(scope, accountKey),
+  );
+  const [applyingId, setApplyingId] = useState<string | null>(null);
+  const [appliedMessage, setAppliedMessage] = useState("");
+  const [undoState, setUndoState] = useState<{ recordId: string; dates: string[] } | null>(null);
+  const [applyError, setApplyError] = useState("");
+
+  useEffect(() => {
+    setDismissedIds(readDismissedLeaveIds(scope, accountKey));
+    setAppliedMessage("");
+    setUndoState(null);
+    setApplyError("");
+  }, [scope, accountKey]);
+
+  useEffect(() => {
+    if (!appliedMessage) return;
+    const timer = window.setTimeout(
+      () => {
+        setAppliedMessage("");
+        setUndoState(null);
+      },
+      undoState ? 8000 : 6000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [appliedMessage, undoState]);
+
+  const effectivePlans = plans ?? EMPTY_PLANS;
+  const dismissedSet = useMemo(() => new Set(dismissedIds), [dismissedIds]);
+  const holidayVersion = usePublicHolidaysVersion();
+
+  const suggestions = useMemo(() => {
+    void holidayVersion;
+    if (state.kind !== "loaded" || !today) return [];
+    return buildLeavePlanSuggestions({
+      records: state.data.records,
+      plans: effectivePlans,
+      today,
+      lockedDates,
+      dismissedIds: dismissedSet,
+    });
+  }, [state, today, effectivePlans, lockedDates, dismissedSet, holidayVersion]);
+
+  const stalePlanLeaves = useMemo(() => {
+    void holidayVersion;
+    if (state.kind !== "loaded" || !today) return [];
+    return findStalePlanLeaves({
+      records: state.data.records,
+      plans: effectivePlans,
+      today,
+    });
+  }, [state, today, effectivePlans, holidayVersion]);
+
+  async function handleApplyDates(recordId: string, dates: readonly string[]) {
+    if (!onApplyLeaveDates || applyingId || dates.length === 0) return;
+    setApplyingId(recordId);
+    setApplyError("");
+    setAppliedMessage("");
+    setUndoState(null);
+    try {
+      const ok = await onApplyLeaveDates(dates);
+      if (ok) {
+        setUndoState({ recordId, dates: [...dates] });
+        setAppliedMessage(
+          ui.annualLeave.suggestionApplied(formatCompactDateList(dates)),
+        );
+      } else {
+        setApplyError(ui.annualLeave.suggestionApplyFailed);
+      }
+    } catch {
+      setApplyError(ui.annualLeave.suggestionApplyFailed);
+    } finally {
+      setApplyingId(null);
+    }
+  }
+
+  async function handleRemoveDates(
+    recordId: string,
+    dates: readonly string[],
+    options?: { suppressSuggestion?: boolean },
+  ) {
+    if (!onRemoveLeaveDates || applyingId || dates.length === 0) return;
+    const suppressSuggestion = options?.suppressSuggestion ?? true;
+    setApplyingId(recordId);
+    setApplyError("");
+    setAppliedMessage("");
+    setUndoState(null);
+    try {
+      const ok = await onRemoveLeaveDates(dates);
+      if (ok) {
+        setDismissedIds(
+          suppressSuggestion
+            ? dismissLeaveSuggestionId(recordId, scope, accountKey)
+            : undismissLeaveSuggestionId(recordId, scope, accountKey),
+        );
+        setAppliedMessage(
+          ui.annualLeave.suggestionRemoved(formatCompactDateList(dates)),
+        );
+      } else {
+        setApplyError(ui.annualLeave.suggestionRemoveFailed);
+      }
+    } catch {
+      setApplyError(ui.annualLeave.suggestionRemoveFailed);
+    } finally {
+      setApplyingId(null);
+    }
+  }
+
+  function handleDismissSuggestion(recordId: string) {
+    const next = dismissLeaveSuggestionId(recordId, scope, accountKey);
+    setDismissedIds(next);
+  }
+
+  return (
+    <AnnualLeaveView
+      visible={visible}
+      today={today}
+      state={state}
+      refreshing={refreshing}
+      refreshError={refreshError}
+      connecting={connecting}
+      plans={effectivePlans}
+      lockedDates={lockedDates}
+      suggestions={suggestions}
+      stalePlanLeaves={stalePlanLeaves}
+      planSaving={planSaving}
+      planError={planError}
+      applyingId={applyingId}
+      appliedMessage={appliedMessage}
+      appliedUndoLabel={undoState && onRemoveLeaveDates ? ui.annualLeave.undoAction : undefined}
+      applyError={applyError}
+      showCancelled={showCancelled}
+      onToggleCancelled={() => setShowCancelled((prev) => !prev)}
+      onConnect={connect}
+      onRetry={retry}
+      onRefresh={refresh}
+      onApplySuggestion={(suggestion) => void handleApplyDates(suggestion.recordId, suggestion.dates)}
+      onApplyRecordDates={(recordId, dates) => void handleApplyDates(recordId, dates)}
+      onRemoveRecordDates={
+        onRemoveLeaveDates
+          ? (recordId, dates, options) => void handleRemoveDates(recordId, dates, options)
+          : undefined
+      }
+      onDismissSuggestion={handleDismissSuggestion}
+      onUndoApplied={
+        undoState && onRemoveLeaveDates
+          ? () =>
+              void handleRemoveDates(undoState.recordId, undoState.dates, {
+                suppressSuggestion: false,
+              })
+          : undefined
+      }
+      onDismissAppliedMessage={() => {
+        setAppliedMessage("");
+        setUndoState(null);
+      }}
+    />
+  );
+}

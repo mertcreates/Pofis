@@ -18,6 +18,6 @@ export default {
     e1: "Listeyi bir süre seyrettim, insan yapacaklarını kâğıda dökünce yarısını halletmiş gibi bir rahatlık geliyor.",
     e2: "Kâğıdı katlayıp cebime koydum ama sıradaki işin ne olduğunu unutunca daha yerimden kalkamadan geri çıkardım.",
     e3: "Kalemin kapağını kapatıp kâğıdın üstüne bıraktım, rüzgâr çıkmazsa gün boyu yerinden kıpırdamaz.",
-    e4: "Listeye son bir kez baktım, en azından neyi erteleyeceğim artık resmi olarak belliydi.",
+    e4: "Listeye son bir kez baktım, en azından neyi erteleyeceğim artık resmî olarak belliydi.",
   },
 };

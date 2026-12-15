@@ -27,6 +27,7 @@
   --error: light-dark(#b6494f, #ea9a9d);
   --error-soft: light-dark(#fdedee, #3d252c);
   --error-line: var(--error);
+  --radius-indicator: 4px;
   --radius: 12px;
   --radius-control: 8px;
   --radius-inner: calc(var(--radius) - 1px);

@@ -2,13 +2,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { usePdks } from "@/data/use-pdks";
 import type { useWorkPlans } from "@/data/use-work-plans";
+import type { PlanScope } from "@/data/work-plans";
 import { markPromptedMissingDates, readPromptedMissingDates } from "@/data/missing-leave-prompt";
+import { dismissWeekLeaveNotice, readDismissedWeekLeaveDays } from "@/data/week-leave-notice";
 import { readPofiMoments, writePofiMoments } from "@/data/pofi-moments";
 import { readAnalyticsUserId } from "@/lib/analytics-identity";
 import { prepareReport, type Report } from "@/domain/report";
-import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
+import { addDays, dateKey, weekDates, weekday, weekStart } from "@/domain/rules/calendar";
+import type { AnnualLeaveDemoLoader } from "@/data/use-annual-leave";
 import { discoverMomentsFromPassages, mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
-import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
+import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselineLeaves, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
 import type { createDemoMealLoader } from "@/demo/meals";
 import type { createDemoCampaignLoader } from "@/demo/campaigns";
 import type { createDemoRhythmLoader } from "@/demo/rhythm";
@@ -19,6 +22,7 @@ import LoadingState from "../loading-state.js";
 import RequestError from "../request-error.js";
 import { InlineNotice } from "../inline-notice";
 import { useAppearance } from "@/data/use-appearance";
+import { usePublicHolidaysSync, usePublicHolidaysVersion } from "@/data/use-public-holidays";
 import { DashboardHeader } from "./header";
 import { ReportContent } from "./report-content";
 import PofiCall from "../pofi-call.js";
@@ -38,6 +42,7 @@ type Source =
       reports?: readonly Report[];
       mealLoader?: ReturnType<typeof createDemoMealLoader>;
       campaignLoader?: ReturnType<typeof createDemoCampaignLoader>;
+      annualLeaveLoader?: AnnualLeaveDemoLoader;
       rhythmLoader?: ReturnType<typeof createDemoRhythmLoader>;
       refresh: () => void;
       firstWeek: string;
@@ -50,6 +55,30 @@ type DashboardDialog =
   | { kind: "room" | "meals" }
   | null;
 const noopSessionExpired = async () => {};
+function samePofiMoments(
+  left: readonly PofiMomentRecord[],
+  right: readonly PofiMomentRecord[],
+): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    const a = left[i];
+    const b = right[i];
+    if (
+      a.id !== b.id ||
+      a.date !== b.date ||
+      a.detail !== b.detail ||
+      a.sortValue !== b.sortValue ||
+      a.occurrences.length !== b.occurrences.length
+    ) {
+      return false;
+    }
+    for (let j = 0; j < a.occurrences.length; j++) {
+      if (a.occurrences[j] !== b.occurrences[j]) return false;
+    }
+  }
+  return true;
+}
 export function DashboardView({
   now,
   week,
@@ -70,13 +99,15 @@ export function DashboardView({
   children?: ReactNode;
 }) {
   const appearance = useAppearance();
+  usePublicHolidaysSync(data.kind === "pdks");
+  const holidayVersion = usePublicHolidaysVersion();
   const [dialog, setDialog] = useState<DashboardDialog>(
     null,
   );
   const [contentActive, setContentActive] = useState(true);
   const sessionPrompted = useRef(new Map<string, Set<string>>());
   const lastPromptReset = useRef(promptReset);
-  const promptScope = data.kind === "demo" ? "demo" : "live";
+  const promptScope: PlanScope = data.kind === "demo" ? "demo" : "live";
   const today = dateKey(now);
   const currentWeek = weekStart(today);
   const navigationDate = data.kind === "demo" ? data.capturedDate : today;
@@ -92,17 +123,57 @@ export function DashboardView({
     pdks?.busy === "connect" || pdks?.busy === "disconnect", workPlans.serialized, workPlans.session);
   const firstWeek = data.kind === "demo" ? data.firstWeek : undefined;
   const prepared = useMemo(() => {
+    void holidayVersion;
     if (!source || !workPlans.ready) return null;
     return prepareReport(source, workPlans.plan, today, stale, workPlans.targetSeconds, workPlans.zeroOpenDays, workPlans.userLockedDays);
-  }, [source, workPlans.ready, workPlans.plan, workPlans.targetSeconds, workPlans.zeroOpenDays, workPlans.userLockedDays, today, stale]);
+  }, [source, workPlans.ready, workPlans.plan, workPlans.targetSeconds, workPlans.zeroOpenDays, workPlans.userLockedDays, today, stale, holidayVersion]);
   const presentation = useMemo(() => {
     return prepared ? prepared(now) : null;
   }, [prepared, now]);
   const days = presentation?.days ?? [];
-  const weekLockedDays = useMemo(() => lockedDays(days, week, today), [days, week, today]);
+  const daysRef = useRef(days);
+  useEffect(() => {
+    daysRef.current = days;
+  }, [days]);
+  const weekLockedMask = days.reduce(
+    (mask, day) => (weekStart(day.date) === week && day.date < today && (day.records?.length || day.recordedSeconds !== null)
+      ? mask | (1 << weekday(day.date))
+      : mask),
+    0,
+  );
+  const weekLockedDays = useMemo(
+    () => Array.from({ length: 7 }, (_, index) => Boolean(weekLockedMask & (1 << index))),
+    [weekLockedMask],
+  );
   const demoMealLoader = data.kind === "demo" ? data.mealLoader : undefined;
   const demoCampaignLoader = data.kind === "demo" ? data.campaignLoader : undefined;
+  const demoAnnualLeaveLoader = data.kind === "demo" ? data.annualLeaveLoader : undefined;
   const demoRhythmLoader = data.kind === "demo" ? data.rhythmLoader : undefined;
+  const currentWeekGuardRef = useRef<{
+    week: string;
+    completed: (number | null)[];
+    locked: boolean[];
+    lockedDates: Set<string>;
+  } | null>(null);
+  if (!connected) {
+    currentWeekGuardRef.current = null;
+  } else if (source && source.from === currentWeek && prepared) {
+    const currentLocked = lockedDays(days, currentWeek, today);
+    const currentCompleted = planProtectionMarkers(days, currentWeek, today);
+    const dates = weekDates(currentWeek);
+    const lockedDateSet = new Set<string>();
+    for (let idx = 0; idx < 7; idx++) {
+      if (currentLocked[idx] && dates[idx]) lockedDateSet.add(dates[idx]);
+    }
+    currentWeekGuardRef.current = {
+      week: currentWeek,
+      completed: currentCompleted,
+      locked: currentLocked,
+      lockedDates: lockedDateSet,
+    };
+  }
+  const activeCurrentWeekGuard =
+    currentWeekGuardRef.current?.week === currentWeek ? currentWeekGuardRef.current : null;
   const momentScope = promptScope;
   const accountKey = data.kind === "pdks" && source ? readAnalyticsUserId(source) : null;
   const momentsStorageKey = `${momentScope}:${accountKey ?? ""}:${promptReset}`;
@@ -123,7 +194,7 @@ export function DashboardView({
       : stored;
     const merged = mergePofiMoments(seed, incoming);
     if (loadedMomentsKeyRef.current === momentsStorageKey &&
-        JSON.stringify(merged) === JSON.stringify(momentsRef.current)) return;
+        samePofiMoments(merged, momentsRef.current)) return;
     loadedMomentsKeyRef.current = momentsStorageKey;
     momentsRef.current = merged;
     writePofiMoments(merged, momentScope, accountKey);
@@ -156,14 +227,14 @@ export function DashboardView({
     return new Set([...(inMemory ?? []), ...persisted]);
   }
 
-  function rememberSeenMissingDates(targetWeek: string, dates: readonly string[]) {
+  const rememberSeenMissingDates = useCallback((targetWeek: string, dates: readonly string[]) => {
     if (!dates.length) return;
     const key = `${promptScope}:${targetWeek}`;
     const next = new Set(sessionPrompted.current.get(key) ?? []);
     for (const date of dates) next.add(date);
     sessionPrompted.current.set(key, next);
     markPromptedMissingDates(targetWeek, dates, promptScope);
-  }
+  }, [promptScope]);
 
   useEffect(() => {
     if (lastPromptReset.current === promptReset) return;
@@ -269,6 +340,63 @@ export function DashboardView({
     } : null),
     [connected, onCampaignSessionExpired, demoCampaignLoader, navigationDate, data.kind, promptReset, accountKey],
   );
+  const markAnnualLeaveDates = workPlans.markAnnualLeaveDates;
+  const removeAnnualLeaveDates = workPlans.removeAnnualLeaveDates;
+  const noticeAccountKey = data.kind === "demo" ? String(promptReset) : accountKey;
+  const [dismissedWeekLeaveDays, setDismissedWeekLeaveDays] = useState<number[] | null>(null);
+  useEffect(() => {
+    setDismissedWeekLeaveDays(
+      readDismissedWeekLeaveDays(week, promptScope, noticeAccountKey),
+    );
+  }, [week, promptScope, noticeAccountKey, promptReset]);
+  const annualLeave = useMemo(
+    () => (connected === true ? {
+      onSessionExpired: onCampaignSessionExpired,
+      loader: demoAnnualLeaveLoader,
+      today: navigationDate,
+      scope: promptScope,
+      accountKey: noticeAccountKey,
+      plans: workPlans.plans,
+      planSaving: workPlans.saving,
+      planError: workPlans.error,
+      lockedDates: activeCurrentWeekGuard?.lockedDates,
+      onApplyLeaveDates: (dates: readonly string[]) =>
+        markAnnualLeaveDates(
+          dates,
+          activeCurrentWeekGuard
+            ? {
+                week: activeCurrentWeekGuard.week,
+                completed: activeCurrentWeekGuard.completed,
+                locked: activeCurrentWeekGuard.locked,
+              }
+            : undefined,
+        ),
+      onRemoveLeaveDates: (dates: readonly string[]) =>
+        removeAnnualLeaveDates(
+          dates,
+          activeCurrentWeekGuard
+            ? {
+                week: activeCurrentWeekGuard.week,
+                completed: activeCurrentWeekGuard.completed,
+              }
+            : undefined,
+        ),
+    } : null),
+    [
+      connected,
+      onCampaignSessionExpired,
+      demoAnnualLeaveLoader,
+      navigationDate,
+      promptScope,
+      noticeAccountKey,
+      workPlans.plans,
+      workPlans.saving,
+      workPlans.error,
+      activeCurrentWeekGuard,
+      markAnnualLeaveDates,
+      removeAnnualLeaveDates,
+    ],
+  );
   const openRoom = useCallback(() => setDialog({ kind: "room" }), []);
   const openPlanForDate = useCallback((date: string) => setDialog({ kind: "plan", initialDate: date }), []);
   const closeDialog = useCallback(() => setDialog(null), []);
@@ -276,6 +404,65 @@ export function DashboardView({
   const onDisconnect = useMemo(
     () => (pdksDisconnect ? () => void pdksDisconnect() : undefined),
     [pdksDisconnect],
+  );
+  const handleToggleLeave = useCallback(async (date: string, leave: boolean) => {
+    const dayIndex = weekday(date);
+    const next = leave
+      ? markLeaveDays(
+        workPlans.plan,
+        workPlans.targetSeconds,
+        [dayIndex],
+        workPlans.defaultPlan,
+        workPlans.leaveDays,
+        weekLockedDays,
+        workPlans.userLockedDays,
+        workPlans.halfLeaveDays,
+      )
+      : setDayLeaveMode(
+        workPlans.plan,
+        workPlans.targetSeconds,
+        dayIndex,
+        weekBaselineLeaves(workPlans.defaultPlan, week).half.includes(dayIndex) ? "half" : "work",
+        workPlans.defaultPlan,
+        workPlans.leaveDays,
+        workPlans.halfLeaveDays,
+        weekLockedDays,
+        workPlans.userLockedDays,
+      );
+    const saved = await workPlans.save(
+      next.plan,
+      planProtectionMarkers(daysRef.current, week, today),
+      next.targetSeconds,
+      next.leaveDays,
+      next.halfLeaveDays,
+    );
+    if (saved && date < today) rememberSeenMissingDates(week, [date]);
+  }, [
+    workPlans.plan,
+    workPlans.targetSeconds,
+    workPlans.defaultPlan,
+    workPlans.leaveDays,
+    workPlans.halfLeaveDays,
+    workPlans.userLockedDays,
+    workPlans.save,
+    week,
+    today,
+    weekLockedDays,
+    rememberSeenMissingDates,
+  ]);
+  const clearConflictingLeaves = workPlans.clearConflictingLeaves;
+  const handleClearLeaveConflicts = useCallback(
+    (conflictDays: readonly number[]) =>
+      clearConflictingLeaves(conflictDays, planProtectionMarkers(daysRef.current, week, today)),
+    [clearConflictingLeaves, week, today],
+  );
+  const handleDismissLeaveNotice = useCallback(
+    (dismissedDays: readonly number[]) => {
+      setDismissedWeekLeaveDays(
+        dismissWeekLeaveNotice(week, dismissedDays, promptScope, noticeAccountKey),
+      );
+    },
+    [week, promptScope, noticeAccountKey],
   );
   const onSection = useCallback((section: string) => {
     if (section === "meals") {
@@ -297,6 +484,7 @@ export function DashboardView({
         appearance={appearance}
         notifications={shellNotifications}
         campaigns={campaigns}
+        annualLeave={annualLeave}
         settingsOpen={dialog?.kind === "plan"}
         mealsOpen={dialog?.kind === "meals"}
         showMeals={connected === true}
@@ -363,47 +551,20 @@ export function DashboardView({
                   week={week}
                   owner={source.person.name}
                   targetSeconds={workPlans.targetSeconds}
+                  defaultPlan={workPlans.defaultPlan}
+                  stale={stale}
                   leaveDays={workPlans.leaveDays}
                   halfLeaveDays={workPlans.halfLeaveDays}
                   lockedDays={weekLockedDays}
                   userLockedDays={workPlans.userLockedDays}
                   planBusy={!workPlans.ready || workPlans.saving}
+                  dismissedLeaveNoticeDays={isCurrent ? dismissedWeekLeaveDays : null}
+                  onClearLeaveConflicts={workPlans.ready && source.from === week ? handleClearLeaveConflicts : undefined}
+                  onDismissLeaveNotice={handleDismissLeaveNotice}
                   onOpenRoom={openRoom}
                   onEditPlan={openPlanForDate}
                   onMomentDiscovered={handleMomentsDiscovered}
-                  onToggleLeave={workPlans.ready && source.from === week ? (async (date, leave) => {
-                    const dayIndex = weekday(date);
-                    const next = leave
-                      ? markLeaveDays(
-                        workPlans.plan,
-                        workPlans.targetSeconds,
-                        [dayIndex],
-                        workPlans.defaultPlan,
-                        workPlans.leaveDays,
-                        weekLockedDays,
-                        workPlans.userLockedDays,
-                        workPlans.halfLeaveDays,
-                      )
-                      : setDayLeaveMode(
-                        workPlans.plan,
-                        workPlans.targetSeconds,
-                        dayIndex,
-                        "work",
-                        workPlans.defaultPlan,
-                        workPlans.leaveDays,
-                        workPlans.halfLeaveDays,
-                        weekLockedDays,
-                        workPlans.userLockedDays,
-                      );
-                    const saved = await workPlans.save(
-                      next.plan,
-                      planProtectionMarkers(days, week, today),
-                      next.targetSeconds,
-                      next.leaveDays,
-                      next.halfLeaveDays,
-                    );
-                    if (saved && date < today) rememberSeenMissingDates(week, [date]);
-                  }) : undefined}
+                  onToggleLeave={workPlans.ready && source.from === week ? handleToggleLeave : undefined}
                 />
               ) : !workPlans.ready && !workPlans.error ? (
                 <LoadingState label={ui.loadingSelf} />
@@ -538,7 +699,7 @@ export function DashboardView({
         )}
         {connected && dialog?.kind === "meals" && (
           <MealMenuModal
-            today={navigationDate}
+            today={today}
             onClose={closeDialog}
             onSessionExpired={onCampaignSessionExpired}
             loader={demoMealLoader}

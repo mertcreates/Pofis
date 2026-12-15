@@ -10,7 +10,6 @@ import {
   readNotificationPreferences,
   type NotificationChannel,
   type NotificationGoal,
-  type NotificationKind,
 } from "@/domain/rules/notifications";
 import { readStoredPlans } from "@/lib/plan-storage.js";
 import { readReportResponse } from "@/data/report-response";
@@ -90,6 +89,7 @@ export function createNotificationRuntime(deps: Dependencies) {
   let lastSyncAttempt = 0;
   let syncVersion = 0;
   let syncing = 0;
+  let pendingRefreshDuringSync: { force: boolean; minFetchedAt?: string } | null = null;
   let telegramVersion = 0;
   let cachedMeal: { date: string; meal: MealSnapshot; fetchedAt: number; failed: boolean } | null = null;
   let mealInFlight: { date: string; promise: Promise<{ meal: MealSnapshot; unavailable: boolean }> } | null = null;
@@ -127,7 +127,7 @@ export function createNotificationRuntime(deps: Dependencies) {
     controller.abort();
     controller = new AbortController();
     session = null; account = null; plans = null; report = null; credentials = null;
-    refreshing = null; lastRefreshAt = null; lastAttemptAt = 0; lastHeartbeatAt = 0; refreshError = ""; recordError = ""; deliveryErrors = {};
+    refreshing = null; pendingRefreshDuringSync = null; lastRefreshAt = null; lastAttemptAt = 0; lastHeartbeatAt = 0; refreshError = ""; recordError = ""; deliveryErrors = {};
     cachedMeal = null; mealInFlight = null; telegramPollOffset = null; activePoll = null; nextTelegramPollAt = 0; telegramPollError = false;
     telegramPollFailures = 0;
     eligibleSince = now();
@@ -297,11 +297,13 @@ export function createNotificationRuntime(deps: Dependencies) {
       publishProgress(null);
     }
     // A report from the old session must not cancel or replace this sync.
+    if (refreshing !== null) pendingRefreshDuringSync = { force: true };
     refreshing = null;
     pendingSync = null;
     const version = generation;
     lastSyncAttempt = now();
     let refreshAfterSync = false;
+    let syncSucceeded = false;
     try {
       let next;
       try { next = await deps.readSession(controller.signal); }
@@ -347,18 +349,48 @@ export function createNotificationRuntime(deps: Dependencies) {
       if (sessionChanged || !activeWeekReport() || Boolean(refreshError)) {
         refreshAfterSync = true;
       }
+      syncSucceeded = true;
       return status();
     } finally {
       if (syncing === attempt) {
         syncing = 0;
-        if (refreshAfterSync) void refresh();
+        const deferred = pendingRefreshDuringSync;
+        pendingRefreshDuringSync = null;
+        if (syncSucceeded && session) {
+          if (refreshAfterSync || deferred?.force) void refresh();
+          else if (deferred?.minFetchedAt) void refresh({ minFetchedAt: deferred.minFetchedAt });
+        }
       }
     }
   }
-  async function refresh() {
-    if (syncing || !session) return;
+  async function refresh(options?: { minFetchedAt?: string }) {
+    if (syncing) {
+      if (options?.minFetchedAt) {
+        const nextMs = Date.parse(options.minFetchedAt);
+        if (Number.isFinite(nextMs) && !pendingRefreshDuringSync?.force) {
+          const prevMs = pendingRefreshDuringSync?.minFetchedAt
+            ? Date.parse(pendingRefreshDuringSync.minFetchedAt)
+            : Number.NaN;
+          if (!Number.isFinite(prevMs) || nextMs > prevMs) {
+            pendingRefreshDuringSync = { force: false, minFetchedAt: options.minFetchedAt };
+          }
+        }
+      } else {
+        pendingRefreshDuringSync = { force: true };
+      }
+      return;
+    }
+    if (!session) return;
     if (session.expiresAt <= now()) { expire(); return; }
     if (refreshing) return refreshing;
+    if (options?.minFetchedAt && !refreshError) {
+      const minMs = Date.parse(options.minFetchedAt);
+      const existing = activeWeekReport();
+      const existingMs = existing ? Date.parse(existing.fetchedAt) : Number.NaN;
+      if (Number.isFinite(minMs) && Number.isFinite(existingMs) && existingMs >= minMs) {
+        return;
+      }
+    }
     const current = requireAccount();
     const version = syncVersion;
     const from = weekStart(dateKey(now()));

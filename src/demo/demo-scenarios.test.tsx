@@ -4,6 +4,7 @@ import { load } from "cheerio";
 import { formatMiniMealLine } from "@/components/mini/mini-dashboard";
 import { readCampaignFavorites, writeCampaignFavorites } from "@/data/campaign-favorites";
 import { detectNewCampaignIds, readSeenCampaignIds } from "@/data/campaign-seen";
+import { readMealApiResponse } from "@/lib/meals/response";
 import { ui } from "@/lib/ui-text.js";
 import {
   DEMO_NEW_CAMPAIGN_COUNT,
@@ -13,7 +14,7 @@ import {
 } from "./campaigns";
 import { DemoErrorPreview } from "./error-preview";
 import { DemoLocalPreview } from "./local-preview";
-import { findDemoMealMenu } from "./meals";
+import { createDemoMealLoader, findDemoMealMenu } from "./meals";
 import { DEMO_NOTICE_GROUPS, DemoNoticeControls, initialNoticePreview } from "./notice-preview";
 
 function memoryStorage() {
@@ -29,12 +30,17 @@ function memoryStorage() {
   };
 }
 
-test("findDemoMealMenu demo günü için gerçek yemek menüsü ve Mini satırı üretir", () => {
+test("findDemoMealMenu ve createDemoMealLoader demo günü için yemek menüsü, yorum ve Mini satırı üretir", async () => {
   const menu = findDemoMealMenu("2026-10-16");
   expect(menu).not.toBeNull();
   const line = formatMiniMealLine(menu);
   expect(line.kind).toBe("ready");
   expect(line.text.length).toBeGreaterThan(0);
+
+  const loaded = await createDemoMealLoader()("2026-10-16");
+  expect(readMealApiResponse(loaded, "2026-10-16")).toEqual(loaded);
+  expect(loaded.menu?.date).toBe("2026-10-16T00:00:00");
+  expect(loaded.commentary).toBeTruthy();
 });
 
 test("demo kampanya durumu rateInFileNotice ile eşleşir, Yeni rozetini tohumlar ve sıfırlar", () => {
@@ -64,8 +70,8 @@ test("DEMO_NOTICE_GROUPS tüm durum senaryolarını eksiksiz gruplar ve kontroll
   ));
   expect(controlsHtml(".demo-group-tabs button").map((_, el) => controlsHtml(el).text()).get()).toEqual([
     "Uyarılar",
-    "Plan & Tatiller",
-    "Pofi & Bize Özel",
+    "Plan ve tatiller",
+    "Özellikler",
     "Modallar",
   ]);
   expect(controlsHtml(".demo-scenario-chips button").map((_, el) => controlsHtml(el).text()).get()).toEqual([
@@ -111,6 +117,30 @@ test("DemoLocalPreview yeni 1.3/1.4 durum ve modal önizlemelerini oluşturur", 
   expect(updateHtml(".desktop-update-banner")).toHaveLength(1);
   expect(updateHtml(".whats-new-banner")).toHaveLength(1);
   expect(updateHtml(".demo-preview-open").text()).toBe(ui.demo.notices.openUpdate);
+
+  const weekLeaveHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="week-leave-banner" today="2026-10-16" notes={[]} />,
+  ));
+  expect(weekLeaveHtml(".demo-rhythm-state-switch button")).toHaveLength(3);
+  expect(weekLeaveHtml(".week-leave-banner--conflict")).toHaveLength(1);
+  expect(weekLeaveHtml(".week-leave-conflict-btn").text()).toBe("İzni kaldır");
+  expect(weekLeaveHtml(".week-leave-plan-link").text()).toBe("Mesai planı");
+
+  const annualLeaveHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="annual-leave-states" today="2026-10-16" notes={[]} />,
+  ));
+  expect(annualLeaveHtml(".demo-rhythm-state-switch button")).toHaveLength(5);
+  expect(annualLeaveHtml(".annual-leave-page")).toHaveLength(1);
+  expect(annualLeaveHtml(".annual-leave-stale-panel")).toHaveLength(1);
+  expect(annualLeaveHtml(".annual-leave-stale-panel").text()).toContain("Plandan çıkar");
+  expect(annualLeaveHtml(".annual-leave-hero-breakdown").text()).toBe("16 yıllık + 2 sendikal");
+  expect(annualLeaveHtml(".annual-leave-suggestions-panel")).toHaveLength(1);
+
+  const mealStatesHtml = load(renderToStaticMarkup(
+    <DemoLocalPreview scenario="meal-states" today="2026-10-16" notes={[]} />,
+  ));
+  expect(mealStatesHtml(".demo-rhythm-state-switch button")).toHaveLength(3);
+  expect(mealStatesHtml(".demo-preview-open").text()).toBe("Menüyü aç");
 });
 
 test("DemoErrorPreview 5 hata senaryosunu butonlarla sunar ve oturum süresini kapsar", () => {

@@ -15,7 +15,7 @@
 - `14:0` gibi tamamlanmamış bir değer yazılırken uyarı bekler. Alan grubundan çıkıldığında veya Enter ile “Saati tamamla” görünür. 16 saat sınırı yalnız tamamlanmış, geçerli saat çiftine uygulanır. Eksik veya geçersiz düzenlenebilir saat varken kesin haftalık toplam ve dağıtım seçeneği gizlenir. Planlama 7 günlük tam haftalık raporda etkinleşir, kısmi haftalık raporda (`partial`) devre dışıdır. Gece yarısı aşıldığında detayda önceki veya ertesi gün bilgisi görünür.
 - İzin, o günün şablon karşılığını hedeften düşürür. İzinli günde saat alanları gizlenir. İzin kaldırıldığında saat taslağı geri gelir. Tamamlanmış kayıtlar ve kullanıcı kilitleri izin değişikliğine kapalıdır. İzin işlemi taslak içinde kalır.
 - Gün kartı sürenin altında detayla aynı giriş ve çıkış saatlerini gösterir. Geçmiş günlerde bilinen kayıt saati gösterilir ve eksik kayıt saati boş işaretle belirtilir. İzinli, kapalı veya gösterilebilir saati olmayan günlerde saat satırı gizlenir. Seçili günün detayında **Giriş saati** ve **Çıkış saati** etiketleri kullanılır. Kayıtlı saatler salt okunur görünür.
-- Günün sıfırlama ikonu saatler, izin durumu veya süre başlangıçtan farklıysa görünür. Yalnız ilgili günü etkiler. Başlangıçla aynı hale gelen saat taslağı, alan grubundan çıkıldığında kaldırılır.
+- Günün sıfırlama ikonu saatler, izin durumu veya süre başlangıçtan farklıysa görünür. Yalnız ilgili günü etkiler. Başlangıçla aynı hâle gelen saat taslağı, alan grubundan çıkıldığında kaldırılır.
 
 ## Hedef ve dağıtım
 

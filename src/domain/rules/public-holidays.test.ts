@@ -1,16 +1,24 @@
 import { expect, test } from "bun:test";
 import { dateKey, isDateKey, weekday } from "./calendar";
 import {
+  BUNDLED_PUBLIC_HOLIDAY_CATALOG,
   PUBLIC_HOLIDAY_MAX_YEAR,
   PUBLIC_HOLIDAY_MIN_YEAR,
   PUBLIC_HOLIDAY_YEARS,
   PUBLIC_HOLIDAYS,
+  applyPublicHolidayCatalog,
+  getPublicHolidayCatalogVersion,
+  isPreferredPublicHolidayCatalog,
   isPublicHolidayYearCovered,
+  parsePublicHolidayCatalog,
   publicHolidayForDate,
+  resetPublicHolidayCatalog,
+  subscribePublicHolidays,
   weekHolidayCoverageIssue,
   weekHolidayLeaveDays,
   weekPublicHolidays,
 } from "./public-holidays";
+import { simulateAnnualLeaveRange } from "./annual-leave";
 import {
   DEFAULT_WORK_PLAN,
   changeDefaultPlan,
@@ -170,4 +178,95 @@ test("resmî tatil kapsamı mevcut yılı içerir ve kapsam dışı haftalar tes
 
   const currentYear = Number(dateKey(Date.now()).slice(0, 4));
   expect(isPublicHolidayYearCovered(currentYear)).toBe(true);
+});
+
+test("parsePublicHolidayCatalog geçerli JSON kataloğunu dondurur ve bozuk alanları reddeder", () => {
+  expect(BUNDLED_PUBLIC_HOLIDAY_CATALOG.revision).toBe(1);
+  expect(
+    isPreferredPublicHolidayCatalog(
+      { ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, revision: 2 },
+      BUNDLED_PUBLIC_HOLIDAY_CATALOG,
+    ),
+  ).toBe(true);
+  expect(
+    isPreferredPublicHolidayCatalog(
+      { ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, revision: 1, updatedAt: "2026-12-14" },
+      BUNDLED_PUBLIC_HOLIDAY_CATALOG,
+    ),
+  ).toBe(false);
+
+  expect(() => parsePublicHolidayCatalog(null)).toThrow();
+  expect(() => parsePublicHolidayCatalog({ ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, schemaVersion: 2 })).toThrow();
+  expect(() => parsePublicHolidayCatalog({ ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, revision: 0 })).toThrow();
+  expect(() => parsePublicHolidayCatalog({ ...BUNDLED_PUBLIC_HOLIDAY_CATALOG, updatedAt: "2026-02-30" })).toThrow();
+  expect(() =>
+    parsePublicHolidayCatalog({
+      ...BUNDLED_PUBLIC_HOLIDAY_CATALOG,
+      years: [2026, 2027, 2028],
+    }),
+  ).toThrow("kayıt eksik: 2028");
+  expect(() =>
+    parsePublicHolidayCatalog({
+      ...BUNDLED_PUBLIC_HOLIDAY_CATALOG,
+      holidays: [
+        ...BUNDLED_PUBLIC_HOLIDAY_CATALOG.holidays,
+        { date: "2026-01-01", name: "Tekrar", kind: "full" },
+      ],
+    }),
+  ).toThrow("Yinelenen");
+});
+
+test("dinamik katalog güncellemesi idari izinle 9 günlük bayramı ve yeni yılı anında uygular", () => {
+  const initialVersion = getPublicHolidayCatalogVersion();
+  let notifications = 0;
+  const unsubscribe = subscribePublicHolidays(() => {
+    notifications++;
+  });
+
+  try {
+    const updated = parsePublicHolidayCatalog({
+      schemaVersion: 1,
+      revision: 2,
+      updatedAt: "2027-02-20",
+      years: [2026, 2027, 2028],
+      holidays: [
+        ...BUNDLED_PUBLIC_HOLIDAY_CATALOG.holidays.filter((h) => h.date !== "2027-03-08"),
+        { date: "2027-03-08", name: "Ramazan Bayramı İdari İzni (Arife)", kind: "full" },
+        { date: "2027-03-12", name: "Ramazan Bayramı İdari İzni", kind: "full" },
+        { date: "2028-01-01", name: "Yılbaşı", kind: "full" },
+      ],
+    });
+
+    expect(applyPublicHolidayCatalog(updated)).toBe(true);
+    expect(applyPublicHolidayCatalog(updated)).toBe(false);
+    expect(notifications).toBe(1);
+    expect(getPublicHolidayCatalogVersion()).toBe(initialVersion + 1);
+
+    // 8 Mart ve 12 Mart tam tatil olunca hafta tamamen tatil olur; yıllık izin günü harcanmaz.
+    expect(publicHolidayForDate("2027-03-12")?.name).toBe("Ramazan Bayramı İdari İzni");
+    expect(weekHolidayLeaveDays("2027-03-08")).toEqual({ full: [0, 1, 2, 3, 4], half: [] });
+    expect(resolveStoredTarget(emptyWorkPlans(), "2027-03-08")).toBe(0);
+    expect(
+      simulateAnnualLeaveRange({
+        startDate: "2027-03-08",
+        endDate: "2027-03-12",
+        remainingDays: 14,
+      }),
+    ).toMatchObject({
+      leaveDaysUsed: 0,
+      breakStart: "2027-03-06",
+      breakEnd: "2027-03-14",
+      totalBreakDays: 9,
+    });
+
+    // Eklenen 2028 yılı kapsanır.
+    expect(isPublicHolidayYearCovered(2028)).toBe(true);
+    expect(weekHolidayCoverageIssue("2028-01-03")).toBeNull();
+  } finally {
+    unsubscribe();
+    resetPublicHolidayCatalog();
+    expect(getPublicHolidayCatalogVersion()).toBeGreaterThanOrEqual(initialVersion + 1);
+    expect(isPublicHolidayYearCovered(2028)).toBe(false);
+    expect(weekHolidayLeaveDays("2027-03-08")).toEqual({ full: [1, 2, 3], half: [0] });
+  }
 });

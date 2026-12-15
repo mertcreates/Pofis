@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.5.0",
+    "publishedOn": "2026-12-15",
+    "summary": "KKYS’den yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi, uzaktan güncellenen resmî tatil takvimi ve çalışma hızı iyileştirmeleri.",
+    "features": [
+      "Yıllık izin: KKYS’den yıllık izin durumunu, varsa sendikal izinle birlikte toplam kalan gününü, planlanan günlerini, sonraki hakediş tarihini ve izin geçmişini tek ekranda görebilirsin. KKYS oturumu yalnızca bu sayfayı açtığında kurulur ve PDKS oturumundan ayrı çalışır.",
+      "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini renk körü dostu gün şeridiyle önizleyebilirsin. Yaklaşan uzun tatil fırsatları tek tıkla denenebiliyor.",
+      "Mesai planına izin aktarımı: Onaylı ve onay yolundaki izinlerin uygun iş günlerini Mesai planına İzinli gün olarak ekleyip çıkarabilir, ekleme sonrası tek tıkla geri alabilirsin. KKYS’de iptal edilen izin planda kalırsa veya izinli günde PDKS kaydı oluşursa uyarı görürsün.",
+      "Yıllık dağılım ve filtreler: İzin geçmişini yıla ve tıklanabilir 12 aylık şeride göre süzebilir, iptal edilen kayıtları isteğe bağlı açıp kapatabilirsin.",
+      "Dinamik resmî tatil takvimi: Türkiye resmî tatilleri ve arife günleri artık yeni uygulama sürümü beklemeden arka planda güncelleniyor.",
+      "Canlı bildirim önizlemesi: Bildirim ayarlarında sağ sütundaki Örnek görünüm kartı, seçtiğin veya üzerine geldiğin hatırlatmanın gerçek Masaüstü ve Telegram mesajını seçili ön süre ve yemek saatine göre canlı gösteriyor."
+    ],
+    "fixes": [
+      "Windows yüksek DPI ekranlarda Yıllık izin takvim açılır penceresinde beliren gereksiz kaydırma çubuğu düzeltildi."
+    ],
+    "maintenance": [
+      "Yemek menüsü: TRT kaynağının yalnızca bugünün menüsünü sunması üzerine tarih seçici ve haftalık görünüm kaldırılarak bugünün menüsüne sadeleştirildi.",
+      "Uygulama genelinde köşe yuvarlaklıkları, iç boşluklar ve kenar boşlukları ortak tasarım tokenlarına hizalandı.",
+      "Arayüz metinleri, Pofi notları ve yemek yorumları daha doğal Türkçe ve tutarlı yazım kurallarıyla güncellendi.",
+      "Çalışma hızı: Kapanmış geçmiş günler oturum belleğinde tutularak geçmiş hafta ve Ofis ritmi geçişleri hızlandırıldı; PDKS ve KKYS HTML ayrıştırması tek geçişe indirildi ve KKYS ilk sayfa verileri paralel yüklenir hâle getirildi.",
+      "Masaüstü ve arayüz akıcılığı: Açılışta yinelenen oturum ve rapor istekleri azaltıldı, Pofi Mini ana pencere hazır olduktan sonra arka planda sessizce ön yüklenir hâle getirildi ve canlı saat tiklerinde değişmeyen panellerin yeniden çizimi önlendi."
+    ]
+  },
+  {
     "version": "1.4.1",
     "publishedOn": "2026-12-14",
     "summary": "Kapsamlı çalışma hızı iyileştirmeleri, daha hafif masaüstü açılışı, daha dayanıklı kurulum indirmeleri ve Next.js güncellemesi.",
@@ -95,7 +118,7 @@
     "fixes": [
       "Bazı haftalarda PDKS geçiş kayıtlarının yüklenememesi düzeltildi.",
       "macOS menü çubuğundaki Pofi simgesine hızlıca art arda tıklandığında bazı tıklamaların yanıtsız kalması düzeltildi.",
-      "Pofi Mini'nin ilk açılışı hızlandırıldı; üst üste gelen oturum ve rapor istekleri azaltıldı."
+      "Pofi Mini’nin ilk açılışı hızlandırıldı; üst üste gelen oturum ve rapor istekleri azaltıldı."
     ]
   },
   {

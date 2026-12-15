@@ -150,7 +150,7 @@ Yemek yorumları bütün metin olarak değerlendirilir. Aynı senaryonun varyant
 
 - **Not defteri (`4×4×4`):**
   - *Kaçın:* “Sabah bilgisayarın başına geçtim. / Bir kelimede aynı harfi iki kez yazmışım. Fazlasını sildim. / İşimi bitirince pencereyi kapattım.”
-  - *Böyle kur:* “Ekranda ne zamandır gözüme takılan bir yazıyı sonunda açtım. / Aynı harfe iki kere basmışım; sileyim derken kelimenin yarısı uçtu, neyse ki cümle onsuz da gayet idare etti. / Son halini bir kez daha okuyunca fena görünmedi, bazen eksilince daha çok toparlanıyor.”
+  - *Böyle kur:* “Ekranda ne zamandır gözüme takılan bir yazıyı sonunda açtım. / Aynı harfe iki kere basmışım; sileyim derken kelimenin yarısı uçtu, neyse ki cümle onsuz da gayet idare etti. / Son hâlini bir kez daha okuyunca fena görünmedi, bazen eksilince daha çok toparlanıyor.”
 - **Pofi’nin mesaisi:**
   - *Kaçın:* “Perdenin ucu burnuma değdi. Biraz yana oturdum.”
   - *Böyle kur:* “Perdenin ucu burnuma değip durdu, en sonunda kenarını kalemliğin arkasına sıkıştırdım.”

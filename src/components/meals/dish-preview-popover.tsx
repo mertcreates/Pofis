@@ -8,7 +8,7 @@ import { getMealDishPopoverPosition, type DishPopoverPlacement } from "./dish-po
 
 /**
  * Renders the floating full-bleed dish photo preview directly beside its trigger
- * using the modal dialog's top layer so `preserveMealHeight` stays undisturbed.
+ * using the modal dialog's top layer so the tray layout stays undisturbed.
  */
 export function DishPreviewPopover({
   dishName,

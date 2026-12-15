@@ -86,6 +86,7 @@ test("bozuk profil reddedilir; extractProfileName hızlı span yolunu ve HTML va
     "",
     "<span id=ctl_RPPersonel_LblKisiAdiSoyadi> </span>",
     "<span id=a_RPPersonel_LblKisiAdiSoyadi>A</span><span id=b_RPPersonel_LblKisiAdiSoyadi>B</span>",
+    '<!-- <span id="ctl_RPPersonel_LblKisiAdiSoyadi">Commented</span> -->',
   ]) {
     const client = new PdksClient({ fetchImpl: async url => new Response(
       url.pathname.endsWith("/Giris.aspx") ? '<form><input name="tbUserName"><input name="tbPassword"></form>' : profile,
@@ -401,6 +402,15 @@ test("yönlendirme kurum dışına çıkamaz ve HTTP 200 giriş sayfası oturum 
     code: "SESSION_EXPIRED",
     status: 401,
   });
+
+  const turkishCapitalRedirect = new PdksClient({
+    fetchImpl: async () =>
+      new Response(`<title>TRT Kurum İdare Sistemi</title><script>location.href='/PizzyKurumWeb/Giris.aspx';</script>`),
+  });
+  await expect(turkishCapitalRedirect.request(PASSAGES_PATH)).rejects.toMatchObject({
+    code: "SESSION_EXPIRED",
+    status: 401,
+  });
 });
 
 test("parçalı callback çok sayfalı dönüşte __EVENTVALIDATION, grid durumunu ve sayfalayıcısız metaveriyi günceller", async () => {
@@ -528,7 +538,7 @@ test("en ve tr sayfalayıcıyla haftanın tüm kayıtları birleşir ve filtrele
   }
 });
 
-function cachedReportClient(clock, name = "Fixture Person") {
+function cachedReportClient(clock, name = "Fixture Person", sourceEvents = events) {
   const client = new PdksClient({
     clock,
     fetchImpl: async () => {
@@ -536,17 +546,19 @@ function cachedReportClient(clock, name = "Fixture Person") {
     },
   });
   let loads = 0;
+  const ranges = [];
   client.personalProfile = async () => ({
     name, unit: "", title: "", accountKey: name,
   });
-  client.personalPassages = async () => {
+  client.personalPassages = async (from, to) => {
     loads++;
-    return structuredClone(events);
+    ranges.push({ from, to });
+    return structuredClone(sourceEvents.filter((row) => row.date >= from && row.date <= to));
   };
-  return { client, loads: () => loads };
+  return { client, loads: () => loads, ranges };
 }
 
-test("20 sn rapor önbelleği, İstanbul günü/aralık ayrımı, başarısız yenileme ve 16 girişlik LRU ile iptal sayacı uyumludur", async () => {
+test("20 sn rapor önbelleği, kapalı gün önbelleği, İstanbul günü/aralık ayrımı ve 16 girişlik LRU ile iptal sayacı uyumludur", async () => {
   {
     let now = Date.parse("2026-10-16T12:00:00Z");
     const { client, loads } = cachedReportClient(() => now);
@@ -565,26 +577,49 @@ test("20 sn rapor önbelleği, İstanbul günü/aralık ayrımı, başarısız y
     expect(cached.person.name).toBe("Fixture Person");
     expect(cached.passages).toHaveLength(3);
     expect(cached.fetchedAt).toBe("2026-10-16T12:00:00.000Z");
+    const uncloned = await client.report("self", "2026-10-12", "2026-10-18", { clone: false });
+    expect(uncloned).toBe(await client.report("self", "2026-10-12", "2026-10-18", { clone: false }));
     now++;
     expect((await client.report("self", "2026-10-12", "2026-10-18")).fetchedAt).toBe("2026-10-16T12:00:20.000Z");
     expect(loads()).toBe(2);
   }
 
   {
-    let now = Date.parse("2026-10-18T20:59:55Z");
-    const a = cachedReportClient(() => now, "Alice");
-    const b = cachedReportClient(() => now, "Bob");
+    let now = Date.parse("2026-10-18T20:59:55Z"); // 23:59:55 Istanbul
+    const sampleEvents = [
+      ...events,
+      { date: "2026-10-17", time: "09:00:00", direction: "in" },
+      { date: "2026-10-18", time: "10:00:00", direction: "in" },
+    ];
+    const a = cachedReportClient(() => now, "Alice", sampleEvents);
+    const b = cachedReportClient(() => now, "Bob", sampleEvents);
     const first = await a.client.report("self", "2026-10-12", "2026-10-18");
     const other = await b.client.report("self", "2026-10-12", "2026-10-18");
     expect(first.person.name).toBe("Alice");
     expect(other.person.name).toBe("Bob");
     expect(a.loads()).toBe(1);
     expect(b.loads()).toBe(1);
-    now += 6_000;
-    await a.client.report("self", "2026-10-12", "2026-10-18");
+    now += 6_000; // 2026-10-19 00:00:01 Istanbul -> closedCutoff = 2026-10-17
+    const nextDay = await a.client.report("self", "2026-10-12", "2026-10-18");
     expect(a.loads()).toBe(2);
+    expect(a.ranges.at(-1)).toEqual({ from: "2026-10-17", to: "2026-10-18" });
+    expect(nextDay.passages).toEqual(sampleEvents);
+
+    // Kapalı gün alt aralığı ek ağ isteği yapmaz; bypassCache yeni istek atar ve 20 sn önbelleğini tazeler.
+    const sub = await a.client.report("self", "2026-10-15", "2026-10-17");
+    expect(a.loads()).toBe(2);
+    expect(sub.passages).toEqual([
+      ...events,
+      { date: "2026-10-17", time: "09:00:00", direction: "in" },
+    ]);
+    await a.client.report("self", "2026-10-15", "2026-10-17", { bypassCache: true });
+    expect(a.loads()).toBe(3);
+    expect(a.ranges.at(-1)).toEqual({ from: "2026-10-15", to: "2026-10-17" });
+    // Açıkça yenileme sonrası 10-15..10-17 taze önbellekten dönerken diğer eski kapalı gün (10-12) yeniden çekilir.
     await a.client.report("self", "2026-10-15", "2026-10-17");
     expect(a.loads()).toBe(3);
+    await a.client.report("self", "2026-10-12", "2026-10-12");
+    expect(a.loads()).toBe(4);
     await expect(a.client.report("other-person", "2026-10-15", "2026-10-17"))
       .rejects.toMatchObject({ code: "INVALID_INPUT" });
   }
@@ -618,16 +653,16 @@ test("20 sn rapor önbelleği, İstanbul günü/aralık ayrımı, başarısız y
 
     for (let i = 0; i < 16; i++) {
       const day = String(i + 1).padStart(2, "0");
-      await client.report("self", `2026-09-${day}`, `2026-09-${day}`);
+      await client.report("self", `2026-09-${day}`, "2026-10-16");
     }
     expect(loads).toBe(16);
-    await client.report("self", "2026-09-01", "2026-09-01");
+    await client.report("self", "2026-09-01", "2026-10-16");
     expect(loads).toBe(16);
-    await client.report("self", "2026-09-17", "2026-09-17");
+    await client.report("self", "2026-09-17", "2026-10-16");
     expect(loads).toBe(17);
-    await client.report("self", "2026-09-01", "2026-09-01");
+    await client.report("self", "2026-09-01", "2026-10-16");
     expect(loads).toBe(17);
-    await client.report("self", "2026-09-02", "2026-09-02");
+    await client.report("self", "2026-09-02", "2026-10-16");
     expect(loads).toBe(18);
 
     let releasePending;
@@ -663,4 +698,58 @@ test("20 sn rapor önbelleği, İstanbul günü/aralık ayrımı, başarısız y
     await expect(lone).rejects.toThrow("all-cancelled");
     expect(pendingSignalStates.at(-1).aborted).toBe(true);
   }
+});
+
+test("kapalı gün önbelleği 180 gün sınırında en eski günü tahliye eder; htmlparser2 form/tablo sınırlarını korur", async () => {
+  const now = Date.parse("2026-10-16T12:00:00Z"); // closedCutoff = 2026-10-14
+  let loads = 0;
+  const client = new PdksClient({
+    clock: () => now,
+    fetchImpl: async () => { throw new Error("No network in closed-day cap test"); },
+  });
+  client.personalProfile = async () => ({ name, unit: "", title: "", accountKey: name });
+  client.personalPassages = async (from) => {
+    loads++;
+    return [{ date: from, time: "09:00:00", direction: "in" }];
+  };
+
+  const baseDay = Date.parse("2026-04-01T12:00:00Z");
+  const dayKey = (offset) => new Date(baseDay + offset * 86_400_000).toISOString().slice(0, 10);
+  await client.report("self", dayKey(0), dayKey(179)); // 180 gün
+  expect(loads).toBe(1);
+  // dayKey(0) MRU'ya taşınır; sonraki 5 yeni günde 1..5 tahliye edilir, 0 ve 6..184 korunur.
+  await client.report("self", dayKey(0), dayKey(0));
+  expect(loads).toBe(1);
+  await client.report("self", dayKey(180), dayKey(184));
+  expect(loads).toBe(2);
+  await client.report("self", dayKey(6), dayKey(184));
+  expect(loads).toBe(2);
+  await client.report("self", dayKey(0), dayKey(0));
+  expect(loads).toBe(2);
+  await client.report("self", dayKey(1), dayKey(1));
+  expect(loads).toBe(3);
+
+  const parsedForm = readForm(
+    `<form action="./submit.aspx">
+      <!-- <input name="commentedOut" value="bad"> -->
+      <input name="hiddenField" value="A &amp; B">
+      <textarea name="note">1 &lt; 2 &amp; 3</textarea>
+      <select name="single"><option value="1">Bir<option value="2" selected>İki</select>
+      <select name="fallback"><option>İlk Metin</option><option>İkinci</option></select>
+      <select name="multi" multiple><option selected>İlk<option value="v2" selected>İkinci</select>
+    </form>`,
+    `${PDKS_ORIGIN}/PizzyKurumWeb/Giris.aspx`,
+  );
+  expect(parsedForm.fields.get("hiddenField")).toBe("A & B");
+  expect(parsedForm.fields.get("note")).toBe("1 < 2 & 3");
+  expect(parsedForm.fields.get("single")).toBe("2");
+  expect(parsedForm.fields.get("fallback")).toBe("İlk Metin");
+  expect(parsedForm.fields.getAll("multi")).toEqual(["İlk", "v2"]);
+  expect(parsedForm.fields.has("commentedOut")).toBe(false);
+
+  // tbody olmadan doğrudan table > tr > td içindeki DevExpress grid'i çözer
+  const directGrid = `<table id="${gridId}"><tr><td><table id="${gridId}_DXMainTable"><tr id="DXHeadersRow"><th>Tarih</th><th>İşlem Türü</th></tr><tr id="DXDataRow0"><td>16.10.2026 08:30:00</td><td>Giriş</td></tr></table><div id="${gridId}_DXPagerBottom">Sayfa 1 / 1 (1 &#246;ğe)</div></td></tr></table>`;
+  expect(parsePassages(form(directGrid), passageUrl).rows).toEqual([
+    { date: "2026-10-16", time: "08:30:00", direction: "in" },
+  ]);
 });

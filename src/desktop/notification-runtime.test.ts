@@ -1308,4 +1308,129 @@ test("Telegram hızlı sorgu komutları, 409 çakışması/pencere dolumu, plan 
     expect(pollCalls).toBe(5);
     runtime.pause();
   }
+
+  {
+    const f = fixture();
+    await f.runtime.sync(plans);
+    await f.runtime.refresh();
+    expect(f.reports()).toBe(1);
+
+    // Eşit veya daha eski fetchedAt varken ve refreshError yokken yinelenen rapor isteği atlanir.
+    await f.runtime.refresh({ minFetchedAt: new Date(at("16:40:00")).toISOString() });
+    await f.runtime.refresh({ minFetchedAt: new Date(at("16:39:00")).toISOString() });
+    expect(f.reports()).toBe(1);
+
+    // Daha yeni fetchedAt veya parametresiz refresh yeniden çeker.
+    await f.runtime.refresh({ minFetchedAt: new Date(at("16:40:01")).toISOString() });
+    expect(f.reports()).toBe(2);
+    await f.runtime.refresh();
+    expect(f.reports()).toBe(3);
+
+    // Hata durumu varken minFetchedAt eşit olsa bile kurtarma için yeniden dener.
+    const fErr = fixture();
+    let errAttempts = 0;
+    const errRuntime = createNotificationRuntime({
+      ...fErr.deps,
+      readReport: async () => {
+        errAttempts++;
+        if (errAttempts === 1) {
+          throw Object.assign(new Error("offline"), { code: "CONNECTION_FAILED" });
+        }
+        return fErr.deps.readReport();
+      },
+    });
+    await errRuntime.sync(plans);
+    await errRuntime.refresh();
+    expect(errRuntime.status().refreshError).not.toBe("");
+    await errRuntime.refresh({ minFetchedAt: new Date(at("16:00:00")).toISOString() });
+    expect(errRuntime.status().refreshError).toBe("");
+    errRuntime.pause();
+    f.runtime.pause();
+  }
+
+  {
+    // Aynı oturumda sync() sürerken gelen refresh({ minFetchedAt }) kaybolmaz, sync bitince çalışır.
+    const f = fixture();
+    const emitted: NotificationReport[] = [];
+    const currentIdentity = { accountId: "a".repeat(64), expiresAt: at("23:59:00") };
+    let currentFetchedAt = new Date(at("16:40:00")).toISOString();
+    let holdSession: Promise<void> | null = null;
+    let sessionStarted!: () => void;
+    let releaseSession!: () => void;
+    const runtime = createNotificationRuntime({
+      ...f.deps,
+      onReport: value => emitted.push(value),
+      async readSession() {
+        sessionStarted?.();
+        if (holdSession) await holdSession;
+        return currentIdentity;
+      },
+      async readReport() {
+        const base = await f.deps.readReport();
+        return { ...base, fetchedAt: currentFetchedAt, notificationSession: currentIdentity };
+      },
+    });
+    await runtime.sync(plans);
+    await runtime.refresh();
+    expect(emitted.at(-1)?.fetchedAt).toBe(currentFetchedAt);
+
+    holdSession = new Promise<void>(resolve => { releaseSession = resolve; });
+    const sessionGate = new Promise<void>(resolve => { sessionStarted = resolve; });
+    const updatedAt = new Date(at("16:40:05")).toISOString();
+    const pendingSync = runtime.sync(plans);
+    await sessionGate;
+    currentFetchedAt = updatedAt;
+    await runtime.refresh({ minFetchedAt: updatedAt });
+    holdSession = null;
+    releaseSession();
+    await pendingSync;
+    await Bun.sleep(0);
+    expect(emitted.at(-1)?.fetchedAt).toBe(updatedAt);
+
+    // Aynı oturumda süren refresh() sync() ile kesilirse sync bitince otomatik tazelenir.
+    let releaseOldReport!: () => void;
+    let reportStarted!: () => void;
+    let blockNextReport = true;
+    const preemptedAt = new Date(at("16:40:10")).toISOString();
+    const runtimePreempt = createNotificationRuntime({
+      ...f.deps,
+      onReport: value => emitted.push(value),
+      async readSession() {
+        sessionStarted?.();
+        if (holdSession) await holdSession;
+        return currentIdentity;
+      },
+      async readReport() {
+        if (blockNextReport) {
+          blockNextReport = false;
+          reportStarted();
+          await new Promise<void>(resolve => { releaseOldReport = resolve; });
+          const old = await f.deps.readReport();
+          return { ...old, fetchedAt: updatedAt, notificationSession: currentIdentity };
+        }
+        const next = await f.deps.readReport();
+        return { ...next, fetchedAt: preemptedAt, notificationSession: currentIdentity };
+      },
+    });
+    await runtimePreempt.sync(plans);
+    blockNextReport = false;
+    await runtimePreempt.refresh();
+    blockNextReport = true;
+    const reportGate = new Promise<void>(resolve => { reportStarted = resolve; });
+    const staleRefresh = runtimePreempt.refresh();
+    await reportGate;
+    holdSession = new Promise<void>(resolve => { releaseSession = resolve; });
+    const sessionGate2 = new Promise<void>(resolve => { sessionStarted = resolve; });
+    const nextSync = runtimePreempt.sync(plans);
+    await sessionGate2;
+    releaseOldReport();
+    await staleRefresh;
+    holdSession = null;
+    releaseSession();
+    await nextSync;
+    await Bun.sleep(0);
+    expect(emitted.at(-1)?.fetchedAt).toBe(preemptedAt);
+    runtimePreempt.pause();
+    runtime.pause();
+  }
 });

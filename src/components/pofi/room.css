@@ -352,6 +352,9 @@
   display: grid;
   gap: 16px;
 }
+.pofi-rhythm-error > .inline-notice {
+  margin-bottom: 0;
+}
 .pofi-moments-empty,
 .pofi-rhythm-insufficient {
   display: grid;

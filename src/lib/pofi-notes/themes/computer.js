@@ -17,7 +17,7 @@ export default {
   endings: {
     e1: "Ekrana gereğinden fazla yaklaştığımı fark edip sandalyemi geriye aldım, yazı bu mesafeden bile gayet okunaklıydı.",
     e2: "İmlecin yanıp sönmesini birkaç saniye izledim; o acele etmeyince benim de hızlanasım gelmedi.",
-    e3: "Son haline bir kez daha bakınca fena durmadığına karar verdim; kusuru biraz da kendi haline bırakınca göze batmıyor.",
+    e3: "Son hâline bir kez daha bakınca fena durmadığına karar verdim; kusuru biraz da kendi hâline bırakınca göze batmıyor.",
     e4: "Tam kalkmaya niyetlenmişken satırın ucunda şüpheli bir virgül daha belirdi, elim istemsizce tekrar klavyeye gitti.",
   },
 };

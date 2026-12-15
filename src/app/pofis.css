@@ -235,16 +235,6 @@
   color: var(--accent);
   font-size: 12px;
 }
-.timeline-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  margin: 16px 0;
-  color: var(--secondary);
-  font-size: 12px;
-}
-.timeline-legend span,
 .chart-foot span {
   display: inline-flex;
   align-items: center;
@@ -258,9 +248,6 @@
 }
 .dot.worked {
   background: var(--accent-visual);
-}
-.dot.future {
-  background: var(--track);
 }
 .time-details > div {
   display: flex;
@@ -417,20 +404,6 @@
 }
 .chart-foot > span:last-child {
   text-align: right;
-}
-.record-counts { margin: 4px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; }
-.record-intervals { list-style: none; padding: 0; margin: 16px 0 0; }
-.record-intervals > li { padding: 12px 0; }
-.record-intervals > li + li { border-top: 1px solid var(--line); }
-.record-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.record-pair dt { color: var(--secondary); font-size: 12px; margin-bottom: 4px; }
-.record-pair dd { margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.record-pair dd > span { color: var(--secondary); font-size: 12px; font-weight: 400; }
-.record-intervals > li > small { display: block; margin-top: 4px; color: var(--secondary); font-size: 12px; }
-.record-intervals > li[data-kind="unmatched"] .record-pair { grid-template-columns: 1fr; }
-.record-details-modal .record-intervals { margin-top: 0; }
-@media (min-width: 700px) {
-  .app-modal.record-details-modal { width: min(620px, calc(100% - 48px)); }
 }
 .record-icon {
   color: var(--secondary);
@@ -1102,9 +1075,6 @@ body {
   border-radius: var(--radius-control);
   background: var(--track);
 }
-.dot.outside {
-  background: var(--control);
-}
 .dot.estimated {
   background: var(--duration-estimated);
 }
@@ -1634,9 +1604,6 @@ body {
   .pofi-message-copy {
     font-size: 14px;
   }
-  .timeline-legend {
-    gap: 8px;
-  }
   .chart-grid {
     left: 32px;
   }
@@ -1818,7 +1785,7 @@ body {
   height: var(--control-height);
   min-height: var(--control-height);
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--control);
   font-size: 14px;
   color: var(--ink);

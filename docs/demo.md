@@ -8,7 +8,7 @@ Yerel adres: http://127.0.0.1:3000/demo. Sayfa giriş gerektirmeden Mesaim'i ör
 
 ### Mesaim önizlemesi
 
-Mesaim, Pofi Mini, Hata ekranları ve Durum mesajları sekmeleri arasında seçimler korunur. **Pofi Mini** sekmesinde gerçek kartın önizlemesi ve tek dokunuşla 30 Eylül’de gerçek açık kapatmayı gösteren **Canlı + açık kapatma (30 Eyl)** hızlı önizlemesi bulunur. Üst menüdeki **Yemek menüsü**, [demo yemek adaptörü](../src/demo/meals.ts) üzerinden örnek haftalık/günlük menülerle çalışır. Mesaim'de iki önizleme vardır:
+Mesaim, Pofi Mini, Hata ekranları ve Durumlar sekmeleri arasında seçimler korunur. **Pofi Mini** sekmesinde gerçek kartın önizlemesi ve tek dokunuşla 30 Eylül’de gerçek açık kapatmayı gösteren **Canlı + açık kapatma (30 Eyl)** hızlı önizlemesi bulunur. Üst menüdeki **Yemek menüsü** [demo yemek adaptörü](../src/demo/meals.ts) üzerinden seçili demo gününün örnek menüsüyle, yan menüdeki **Yıllık izin** [demo yıllık izin adaptörü](../src/demo/annual-leave.ts) üzerinden örnek izin kayıtları ve köprü önerileriyle çalışır. Mesaim'de iki önizleme vardır:
 
 | Önizleme | Kontrol ve sonuç |
 | --- | --- |
@@ -31,7 +31,7 @@ Mesai planı → **Planlama** sekmesinde demo kayıtlarıyla **Bu hafta** veya �
 
 ## Mesai bildirimi ayarları
 
-Yan menüdeki Bildirimler, Electron ile aynı [NotificationSettings](../src/components/notifications/settings.tsx) ekranını açar. Kontroller, açık kaydetme eylemi ve Telegram kurulumu aynı bileşenden gelir.
+Yan menüdeki Bildirimler, Electron ile aynı [NotificationSettings](../src/components/notifications/settings.tsx) ekranını açar. Kontroller, sağ sütundaki canlı **Örnek görünüm** kartı, açık kaydetme eylemi ve Telegram kurulumu aynı bileşenden gelir.
 
 [Demo adaptörü](../src/demo/use-notifications.ts), işlemleri bellekte örnek sonuçlarla tamamlar. Tercihler başlangıçta kapalıdır; süre/kanal kaydı, örnek sohbet keşfi, Telegram bağlantısı/kaldırma ve deneme gönderimi yapılabilir. Formda örnek token kullanın. Tercihler ve bağlantı sayfa yenilenince sıfırlanır; gerçek sağlayıcı, Electron ve kalıcı profil kabulü [bildirim sözleşmesine](rules/notifications.md) göre yapılır.
 
@@ -49,7 +49,10 @@ Senaryolar canlı ekranlarla aynı [hata bileşenini](../src/components/request-
 | Tema/plan depolama ve eski rapor | Kompakt bildirim. Eski rapor senaryosu durum mesajıdır; tazelik durum makinesini çalıştırmaz |
 | Plan süre sınırları | “Planı aç” gerçek PlanEditor'ü açar; serbest süre girişi, 30 dakikalık +/- çizgileri, manuel kilit, İzin/Aç, kilitli günden açık günlere uygulama, iki Tamamla seçeneği ve manuel kilidi kaldıran Sıfırla denenir. Günlük sınır 0–16 saattir. |
 | Plan kayıt hatası | Yazma reddedilir, son örnek plan korunur |
-| Eksik Pofi notu | “Defteri aç” gerçek Notebook/Modal'ı açar; ilk seçilecek günün notu önizleme girdisinden çıkarılır, tarih ve gezinme korunur |
+| Haftalık izin uyarısı | Güncel haftada PDKS geçişiyle çakışan izin uyarısını (**İzni kaldır** / **Mesai planı** ile açılan gerçek `PlanEditor`), kapatılabilir hafta hatırlatmasını ve bugün izinli durumunu dener |
+| Yıllık izin · durumlar | Birleşik yıllık + sendikal bakiye, koşullu telafi izni, planda kalmış iptal/red uyarısı, **Plana ekle** / **Plandan çıkar** + **Geri al** etkileşimini ve yükleme/bağlantı/hata durumlarını dener; ağ isteği göndermez |
+| Yemek menüsü · durumlar | Yalnızca bugünün menüsünü gösteren `MealMenuModal`’ı dolu menü, boş menü ve bağlantı hatası durumlarında açar |
+| Eksik Pofi notu | “Not defterini aç” gerçek Notebook/Modal'ı açar; ilk seçilecek günün notu önizleme girdisinden çıkarılır, tarih ve gezinme korunur |
 
 Yerel modal ve örnek plan senaryo/sekme değişiminde sıfırlanır. Bu örneklerin saklama alanı yalnız süreç belleğidir.
 
@@ -90,7 +93,7 @@ Veri kümesinde son hareketi giriş olan gün bulunmuyor. Demo ek süre seçene�
 - [Sunucu adaptörü](../src/demo/report.ts) fixture'ı ortak rapor sözleşmesiyle doğrular, haftalara böler ve mevcut Pofi not üreticisini sabit örnek anahtarla kullanır.
 - [Demo gezinti sahibi](../src/demo/navigation.ts) kullanılabilir günleri, sabit önizleme saatini, seçilen tarihe kadarki raporu ve geçerli son harekete bağlı sanal açık girişi yönetir. Takvim işlemleri [ortak takvim sahibinden](rules/calendar.md) gelir; süre/plan/Pofi formülleri [ortak rapor hazırlığında](../src/domain/report.ts) kendi kural sahiplerinden alınır.
 - Ek süre adımı `EXTRA_TIME_STEP_MINUTES` ile gezinti sahibinde yönetilir; hesap doğrulaması, gün sonu sınırı ve gün seçicinin `step`/kapalı kontrol üst sınırı bu değeri kullanır.
-- [Demo istemcisi](../src/demo/dashboard.tsx) seçili günü, geçici ek süreyi ve demo yemek/kampanya/ofis ritmi adaptörlerini tutar; hafta ve sanal saat bu seçimden türetilir. [Gün seçici](../src/demo/day-picker.tsx) gün/süre kontrollerini ve açıklamaları sunar. [Ortak DashboardView](../src/components/dashboard/view.tsx) demo istemcisinin `data` içinde geçirdiği adaptörleri ve children içeriğini sunar; böylece canlı ana sayfa demo modüllerini yüklemez ve hafta seçicinin üst sınırı başlangıç tarihidir. Canlı [Dashboard](../src/components/dashboard.tsx) kendi saatini ve PDKS hook'unu yönetir.
+- [Demo istemcisi](../src/demo/dashboard.tsx) seçili günü, geçici ek süreyi ve demo yemek/kampanya/yıllık izin/ofis ritmi adaptörlerini tutar; hafta ve sanal saat bu seçimden türetilir. [Gün seçici](../src/demo/day-picker.tsx) gün/süre kontrollerini ve açıklamaları sunar. [Ortak DashboardView](../src/components/dashboard/view.tsx) demo istemcisinin `data` içinde geçirdiği adaptörleri ve children içeriğini sunar; böylece canlı ana sayfa demo modüllerini yüklemez ve hafta seçicinin üst sınırı başlangıç tarihidir. Canlı [Dashboard](../src/components/dashboard.tsx) kendi saatini ve PDKS hook'unu yönetir.
 - [Plan depolama adaptörü](../src/data/work-plans.ts) demo anahtarlarını `demo:` önekiyle ayırır. Demo planları tarayıcıda saklanır; kayıt ve hata davranışı [plan sözleşmesindedir](rules/work-plan.md#kalıcılık-ve-navigasyon). Görünüm tercihi uygulama genelinde paylaşılır.
 - [Route](../src/app/demo/page.tsx) statik üretilir; gezinme ve yenileme fixture üzerinde çalışır.
 

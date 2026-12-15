@@ -101,6 +101,10 @@
   margin-bottom: 16px;
 }
 
+.campaigns-refresh-notice .inline-notice {
+  margin-bottom: 0;
+}
+
 .campaigns-notice-row {
   display: inline-flex;
   flex-wrap: wrap;
@@ -137,8 +141,8 @@
 
 .campaigns-filters {
   display: grid;
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin-bottom: var(--section-gap);
 }
 
 .campaigns-toolbar-primary {
@@ -213,7 +217,7 @@
   height: 22px;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--surface-subtle);
   color: var(--muted);
   font-family: inherit;
@@ -769,7 +773,7 @@
 
 .campaign-featured-tag {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 12px;
@@ -786,7 +790,7 @@
 .campaign-code-hint {
   padding: 1px 6px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 12px;
@@ -801,7 +805,7 @@
 
 .campaign-new-badge {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--accent);
   color: var(--accent-content);
   font-size: 12px;
@@ -836,7 +840,7 @@
 .campaign-skeleton-line {
   display: block;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--surface-subtle);
 }
 
@@ -1117,7 +1121,7 @@
 .campaign-inline-link:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
 }
 
 .campaign-files-list {

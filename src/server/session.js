@@ -38,6 +38,8 @@ export const disconnect = (request) => manager().disconnect(request);
 export const assertSessionActive = (session) => manager().assertActive(session);
 export const commitWhileSessionActive = (session, action) => manager().commitWhileActive(session, action);
 export const heartbeat = (request) => manager().heartbeat(request);
+export const getAnnualLeave = (session, options) => manager().getAnnualLeave(session, options);
+export const connectAnnualLeave = (session, body, options) => manager().connectAnnualLeave(session, body, options);
 
 export function validDates(from, to) {
   const issue = reportRangeIssue(from, to);

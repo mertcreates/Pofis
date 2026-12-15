@@ -5,7 +5,8 @@ export type RememberedResult<T> = { ok: true; value: T } | {
 export type DesktopRememberedSessionBridge = {
   connect(input: { username: FormDataEntryValue | null; password: FormDataEntryValue | null; remember: boolean }): Promise<RememberedResult<{ remembered: boolean; cleanupFailed?: boolean; workPlanSession?: string }>>;
   disconnect(): Promise<RememberedResult<void>>;
-  recover(force: boolean): Promise<RememberedResult<boolean>>;
+  recover(force: boolean): Promise<RememberedResult<boolean | { connected: boolean; workPlanSession?: string }>>;
+  connectAnnualLeave(): Promise<RememberedResult<{ connected: true; hasRemembered: true; payload: unknown } | { connected: false; hasRemembered: false }>>;
   onRecovered(callback: () => void): () => void;
   onInvalid(callback: (cleanupFailed: boolean) => void): () => void;
 };

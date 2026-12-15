@@ -27,13 +27,14 @@ Europe/Istanbul takvimi. Güncel haftada canlı tahmin, geçmiş haftalarda kay�
 ## Capabilities and Constraints
 
 - Kişisel turnike kayıtlarından [kayıtlı süre](docs/rules/recorded-time.md), [anlık tahmin](docs/rules/duration.md) ve [kayıt bütünlüğü](docs/rules/record-status.md) gösterilir.
-- Kullanıcı [mesai planında](docs/rules/work-plan.md) varsayılan şablonu, haftalık süreleri ve izinli günleri düzenler. Plan web'de tarayıcı profilinde, masaüstünde hesaba bağlı dosyada saklanır; gerçekleşen süre PDKS'den gelir.
+- Kullanıcı [mesai planında](docs/rules/work-plan.md) varsayılan şablonu, haftalık süreleri ve izinli günleri düzenler. Türkiye [resmî tatilleri ve arife günleri](docs/rules/public-holidays.md) haftalık hedefe otomatik yansır ve yeni uygulama sürümü beklemeden uzaktan güncellenebilir. Plan web'de tarayıcı profilinde, masaüstünde hesaba bağlı dosyada saklanır; gerçekleşen süre PDKS'den gelir.
 - Kullanıcı **Haftalık toplam** kartında önceki günlerin açığını ve bu açığı bugün kapatabileceği [çıkış saatini](docs/rules/work-plan.md#açığı-bugün-kapatma-saati) görür.
 - Kullanıcı **Planlama** sekmesinde raporda açık olan haftayı veya bağımsız bir yeni haftayı saatler üzerinden deneyebilir. Haftalık farkı görüp süreyi istediğinde dağıtır. Yeni hafta taslağı yeniden açıldığında kaldığı yerden devam eder. [Planlama kuralları](docs/rules/week-schedule.md).
 - Her kullanıcı kendi PDKS hesabıyla giriş yapar ve yalnız kendi raporunu görür. [Oturum politikası](docs/rules/session-policy.md) ve [kaynak politikası](docs/rules/source-policy.md) kimlik, kalıcılık ve erişim sınırlarını yönetir.
 - [Mesaim demosu](docs/demo.md), ortak ekran ve hesapları örnek kayıtlarla giriş gerektirmeden sunar.
-- Oturum açmış kullanıcı [yemek menüsünü](docs/rules/meal-menu.md) ve seçilen güne ait Pofi yorumunu görüntüler.
+- Oturum açmış kullanıcı [yemek menüsünü](docs/rules/meal-menu.md) ve bugünün menüsüne ait Pofi yorumunu görüntüler.
 - Oturum açmış kullanıcı [Bize Özel](docs/rules/campaigns.md) menüsünde çalışanlara özel güncel indirim ve avantajları tıklandığında dinamik olarak yükleyip filtreler ve detaylarını inceler.
+- Oturum açmış kullanıcı [Yıllık izin](docs/rules/annual-leave.md) menüsünde KKYS üzerinden salt okunur yıllık izin özetini ve geçmişini görüntüler; izin planlayıcıyla yaklaşan uzun tatil fırsatlarını dener ve uygun onaylı ya da onay yolundaki izin tarihlerini kendi onayıyla [mesai planına](docs/rules/work-plan.md) ekleyebilir.
 - Pofi [durumları](docs/rules/pofi.md), albüm, [not defteri ve günlük faaliyetleri](docs/pofi-notes.md) ve [sürprizleri](docs/rules/pofi-surprises.md) mesai ekranına eşlik eder.
 - Masaüstü uygulaması pencere kapatılınca arka planda çalışır. Kullanıcının açtığı masaüstü ve kişisel Telegram kanalları [çıkış hedefini hatırlatır](docs/rules/notifications.md).
 - Üretim web ve masaüstü sürümleri [GA4 kullanım ölçümünü](docs/analytics.md) kullanır. Hesap eşleştirmesi ayrı bir takma kimlikle yapılır; PDKS giriş bilgileri ve mesai kayıtları olay alanlarına eklenmez.

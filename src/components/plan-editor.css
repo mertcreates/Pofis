@@ -37,7 +37,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface-subtle);
 }
 .work-plan-tabs button {
@@ -48,7 +48,7 @@
   min-width: 0;
   padding: 4px 8px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--secondary);
   font-size: 14px;
@@ -171,7 +171,7 @@
   margin: 12px 0 0;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--sidebar);
 }
 .work-plan-editor-top {
@@ -227,7 +227,7 @@
 .work-plan-time-field:has(input[aria-invalid="true"]) { border-bottom-color: var(--error); }
 .work-plan-time-input { display: flex; align-items: center; min-height: var(--plan-control-size); cursor: text; }
 .work-plan-time-part { display: flex; align-items: center; }
-.work-plan-time-field input { width: 2.6ch; min-width: 36px; min-height: calc(var(--plan-control-size) - 2px); margin: 0; padding: 0 4px; border: 0; border-radius: 3px; background: transparent; color: var(--ink); caret-color: var(--accent-text); font-family: inherit; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.work-plan-time-field input { width: 2.6ch; min-width: 36px; min-height: calc(var(--plan-control-size) - 2px); margin: 0; padding: 0 4px; border: 0; border-radius: var(--radius-indicator); background: transparent; color: var(--ink); caret-color: var(--accent-text); font-family: inherit; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
 .work-plan-time-field input:focus { background: var(--accent-soft); }
 .work-plan-time-field input[aria-invalid="true"] { background: var(--error-soft); }
 .work-plan-time-field input::selection { background: var(--accent); color: var(--accent-content); }
@@ -258,7 +258,7 @@
   color: var(--ink);
   font-size: 18px;
 }
-.work-plan-duration-input { width: 88px; min-width: 0; min-height: var(--plan-control-size); margin: 0; padding: 4px 4px; border: 1px solid var(--control); border-radius: 8px; color: var(--ink); text-align: center; font-family: inherit; font-size: var(--field-font-size); font-weight: 600; }
+.work-plan-duration-input { width: 88px; min-width: 0; min-height: var(--plan-control-size); margin: 0; padding: 4px 4px; border: 1px solid var(--control); border-radius: var(--radius-control); color: var(--ink); text-align: center; font-family: inherit; font-size: var(--field-font-size); font-weight: 600; }
 .work-plan-duration-input[aria-invalid="true"] { border-color: var(--error); }
 .work-plan-input-help { position: absolute; z-index: 1; top: calc(100% + 4px); right: 0; width: max-content; max-width: 220px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--secondary); font-size: 12px; }
 .work-plan-modal .work-plan-apply { grid-column: 2; justify-self: end; min-height: var(--control-sm); max-width: 100%; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--accent-text); font-size: 12px; font-weight: 500; text-align: right; }

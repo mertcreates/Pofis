@@ -10,8 +10,7 @@ import mealSamples from "@/lib/meals/history-sample.json";
 import { findLocalMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealMenu } from "@/lib/meals/presentation";
 import { getMealDishPopoverPosition } from "./dish-popover-position";
-import { MealDatePicker } from "./date-picker";
-import { MealTrayView } from "./menu-modal";
+import { MealMenuModal, MealTrayView } from "./menu-modal";
 
 const sampleOct19 = mealSamples.find((entry) => entry.date.startsWith("2026-10-19"))! as MealMenu;
 const sampleOct20 = mealSamples.find((entry) => entry.date.startsWith("2026-10-20"))! as MealMenu;
@@ -191,45 +190,19 @@ test("MealTrayView gerçek menüde iki bölgeli düzeni, noktalı tetikleyiciler
   expect(plainMainsHtml("button[data-dish-preview]")).toHaveLength(0);
 });
 
-test("MealDatePicker birleşik takvim tetikleyicisi, koşullu Bugün düğmesi ve noktasız 7 günlük şerit sunar", () => {
-  const onTodayHtml = load(renderToStaticMarkup(
-    <MealDatePicker
-      value="2026-10-20"
-      today="2026-10-20"
-      minDate="2026-09-20"
-      maxDate="2026-11-04"
-      onChange={() => {}}
+test("MealMenuModal tarih seçici ve haftalık anahtar olmadan yalnızca bugünün tarih başlığını ve iskeleti sunar", () => {
+  const html = load(renderToStaticMarkup(
+    <MealMenuModal
+      today="2026-10-19"
+      onClose={() => {}}
+      onSessionExpired={async () => {}}
     />,
   ));
 
-  const trigger = onTodayHtml(".meal-week-control-group .meal-calendar-trigger");
-  expect(trigger).toHaveLength(1);
-  expect(trigger.attr("aria-expanded")).toBe("false");
-  expect(trigger.text().trim()).toBe("19–25 Eki");
-  expect(onTodayHtml(".meal-today-button")).toHaveLength(0);
-  expect(onTodayHtml(".meal-week-days .meal-week-day")).toHaveLength(7);
-  expect(onTodayHtml(".meal-weekday-dot")).toHaveLength(0);
-
-  const otherDayHtml = load(renderToStaticMarkup(
-    <MealDatePicker
-      value="2026-10-13"
-      today="2026-10-20"
-      minDate="2026-09-20"
-      maxDate="2026-11-04"
-      onChange={() => {}}
-    />,
-  ));
-  expect(otherDayHtml(".meal-today-button").text()).toBe("Bugün");
-
-  const weeklyHtml = load(renderToStaticMarkup(
-    <MealDatePicker
-      value="2026-10-20"
-      today="2026-10-20"
-      minDate="2026-09-20"
-      maxDate="2026-11-04"
-      hideDays
-      onChange={() => {}}
-    />,
-  ));
-  expect(weeklyHtml(".meal-week-days")).toHaveLength(0);
+  expect(html(".app-modal-header h2").text()).toBe("Yemek menüsü");
+  expect(html(".app-modal-header p").text()).toBe("19 Ekim Pazartesi");
+  expect(html(".meal-date-picker")).toHaveLength(0);
+  expect(html(".meal-view-switch")).toHaveLength(0);
+  expect(html(".meal-week-days")).toHaveLength(0);
+  expect(html(".meal-menu-skeleton")).toHaveLength(1);
 });

@@ -109,7 +109,7 @@ if (process.versions.electron) {
     await until(`document.querySelector('#notification-save-feedback')?.textContent.includes('kaydedildi')`, "Tercihler kaydedilmedi");
     assert.equal((await evaluate(`window.pofisNotifications.get()`)).preferences.approaching.native, true);
     await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Masaüstünde dene').click()`);
-    await until(`document.querySelector('#notification-native-feedback')?.textContent.includes('işletim sistemine')`, "Native deneme tamamlanmadı");
+    await until(`document.querySelector('#notification-native-feedback')?.textContent.includes('Deneme bildirimi gönderildi')`, "Native deneme tamamlanmadı");
     assert.equal(shown.length, 1);
     assert.equal(shown[0].title, "Pofis bildirimi hazır");
     assert.equal(shown[0].body, "Mesai hatırlatmaların burada görünecek.");

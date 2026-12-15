@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { savePlans, serializePlans } from "@/lib/plan-storage.js";
 import { subscribeWorkPlans, workPlanStorage, type PlanScope } from "./work-plans";
 import { createDesktopWorkPlans } from "./desktop-work-plans";
+import { usePublicHolidaysVersion } from "./use-public-holidays";
 import {
   emptyWorkPlans, hasSpecialWeek, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays, resolveWeekTimes, applyWeekSchedule, changeWeekTime, changeWeekLockedDays, changeWeekPlan, changeDefaultPlan,
-  changeIndependentWeek, type IndependentWeekPlan, type WorkPlan, type WorkPlans, type PlanTime, type WeekTimes,
+  changeIndependentWeek, clearConflictingLeaveDays, type IndependentWeekPlan, type WorkPlan, type WorkPlans, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
+import { applyLeaveDatesToPlans, removeLeaveDatesFromPlans } from "@/domain/rules/annual-leave";
 import { ui } from "@/lib/ui-text.js";
 
 type PlanSession = {
@@ -99,6 +101,7 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
   }, [ready, state.plans]);
   const saving = matches && state.saving;
   const error = matches ? state.error : "";
+  const holidayVersion = usePublicHolidaysVersion();
 
   function retryRead() {
     const current = desktop.current;
@@ -127,8 +130,10 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
   }
 
   const resolved = useMemo(() => {
+    void holidayVersion;
     const source = ready ? state.plans : emptyWorkPlans();
     return {
+      plans: source,
       defaultPlan: source.defaultPlan,
       plan: resolveStoredPlan(source, week),
       targetSeconds: resolveStoredTarget(source, week),
@@ -140,7 +145,7 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
       special: hasSpecialWeek(source, week),
       independentWeekFallback: source.independentWeek,
     };
-  }, [ready, state.plans, week]);
+  }, [ready, state.plans, week, holidayVersion]);
 
   return {
     independentWeek: mode === "desktop" && ready ? desktop.current?.client.independentWeek() : resolved.independentWeekFallback,
@@ -152,6 +157,7 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
       } else void persist(current => changeIndependentWeek(current, value));
     },
     plan: resolved.plan,
+    plans: resolved.plans,
     serialized,
     session: mode === "desktop" && ready ? binding : null,
     targetSeconds: resolved.targetSeconds,
@@ -180,5 +186,17 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
     reset: (completed: readonly (number | null)[] = []) => persist(current => changeWeekPlan(current, week, null, completed)),
     setLockedDays: (days: readonly number[], plan: WorkPlan) => persist(current => changeWeekLockedDays(current, week, days, plan)),
     setTime: (day: number, time: PlanTime | null) => persist(current => changeWeekTime(current, week, day, time)),
+    markAnnualLeaveDates: (
+      dates: readonly string[],
+      currentWeekProtection?: { week: string; completed: readonly (number | null)[]; locked: readonly boolean[] },
+    ) => persist(current => applyLeaveDatesToPlans(current, dates, currentWeekProtection)),
+    removeAnnualLeaveDates: (
+      dates: readonly string[],
+      currentWeekProtection?: { week: string; completed: readonly (number | null)[] },
+    ) => persist(current => removeLeaveDatesFromPlans(current, dates, currentWeekProtection)),
+    clearConflictingLeaves: (
+      daysToClear: readonly number[],
+      completed: readonly (number | null)[] = [],
+    ) => persist(current => clearConflictingLeaveDays(current, week, daysToClear, completed)),
   };
 }

@@ -12,6 +12,55 @@ import { weekday } from "@/domain/rules/calendar";
 import { Tooltip } from "../tooltip";
 const hourNumberFormat = new Intl.NumberFormat("tr-TR");
 
+const WeekChartColumn = memo(function WeekChartColumn({
+  day,
+  today,
+  maximum,
+}: {
+  day: DayReport;
+  today: string;
+  maximum: number;
+}) {
+  const { recorded, estimated, total } = day.source;
+  const live = day.liveSeconds !== null;
+  const label = `${formatDate(day.date)}: ${day.recordedSeconds === null ? ui.noRecordedDuration : `${ui.recordedTime} ${durationText(recorded)}`}${live ? `, ${ui.liveTotalLabel} ${durationText(total)}` : ""}`;
+  return (
+    <Tooltip
+      className={`chart-column ${day.date === today ? "today" : ""} ${live ? "live" : ""}`}
+      label={label}
+      anchorSelector={live ? ".chart-estimate" : ".bar-area"}
+      content={<>
+        <span className="pofis-tooltip-heading">{formatDate(day.date)}</span>
+        <span>{ui.recordedTime}<b>{day.recordedSeconds === null ? ui.noRecordedDuration : durationClock(recorded)}</b></span>
+        {live && <span>{ui.liveTotalLabel}<b>{durationClock(total)}</b></span>}
+      </>}
+    >
+      <div className="bar-area" aria-hidden="true">
+        <div
+          className="chart-bar"
+          style={{ height: `${(recorded / maximum) * 100}%` }}
+        />
+        {live && (
+          <div
+            className="chart-estimate"
+            style={{
+              bottom: `${(recorded / maximum) * 100}%`,
+              height: `${(estimated / maximum) * 100}%`,
+            }}
+          />
+        )}
+      </div>
+      <strong>
+        {day.recordedSeconds === null && !live
+          ? ui.emptyValue
+          : durationClock(total)}
+      </strong>
+      <small>{ui.weekdays[weekday(day.date)].short}</small>
+      {live && <span className="chart-live-label">{ui.live}</span>}
+    </Tooltip>
+  );
+});
+
 export const WeekChart = memo(function WeekChart({
   days,
   today,
@@ -64,47 +113,9 @@ export const WeekChart = memo(function WeekChart({
             gridTemplateColumns: `repeat(${visible.length}, minmax(0, 1fr))`,
           }}
         >
-          {visible.map((day) => {
-            const { recorded, estimated, total } = day.source;
-            const live = day.liveSeconds !== null;
-            const label = `${formatDate(day.date)}: ${day.recordedSeconds === null ? ui.noRecordedDuration : `${ui.recordedTime} ${durationText(recorded)}`}${live ? `, ${ui.liveTotalLabel} ${durationText(total)}` : ""}`;
-            return (
-              <Tooltip
-                key={day.date}
-                className={`chart-column ${day.date === today ? "today" : ""} ${live ? "live" : ""}`}
-                label={label}
-                anchorSelector={live ? ".chart-estimate" : ".bar-area"}
-                content={<>
-                  <span className="pofis-tooltip-heading">{formatDate(day.date)}</span>
-                  <span>{ui.recordedTime}<b>{day.recordedSeconds === null ? ui.noRecordedDuration : durationClock(recorded)}</b></span>
-                  {live && <span>{ui.liveTotalLabel}<b>{durationClock(total)}</b></span>}
-                </>}
-              >
-                <div className="bar-area" aria-hidden="true">
-                  <div
-                    className="chart-bar"
-                    style={{ height: `${(recorded / maximum) * 100}%` }}
-                  />
-                  {live && (
-                    <div
-                      className="chart-estimate"
-                      style={{
-                        bottom: `${(recorded / maximum) * 100}%`,
-                        height: `${(estimated / maximum) * 100}%`,
-                      }}
-                    />
-                  )}
-                </div>
-                <strong>
-                  {day.recordedSeconds === null && !live
-                    ? ui.emptyValue
-                    : durationClock(total)}
-                </strong>
-                <small>{ui.weekdays[weekday(day.date)].short}</small>
-                {live && <span className="chart-live-label">{ui.live}</span>}
-              </Tooltip>
-            );
-          })}
+          {visible.map((day) => (
+            <WeekChartColumn key={day.date} day={day} today={today} maximum={maximum} />
+          ))}
         </div>
       </div>
       <div className="chart-foot">

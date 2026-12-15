@@ -1,5 +1,5 @@
 .request-error.request-error-page { display: block; width: 100%; max-width: var(--public-content-width, 920px); min-height: 0; margin: 36px auto 56px; padding: 0; text-align: left; background: transparent; border: 0; box-shadow: none; }
-.request-error-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; min-height: 360px; border-radius: 12px; background: var(--accent-soft); padding: 44px 40px 44px 48px; gap: 24px; }
+.request-error-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; min-height: 360px; border-radius: var(--radius); background: var(--accent-soft); padding: 44px 40px 44px 48px; gap: 24px; }
 .request-error-message { min-width: 0; }
 .request-error-page .request-error-heading { align-items: flex-start; gap: 0; }
 .request-error-page .request-error-heading h1 { margin: 0; color: var(--accent-text); font-size: var(--page-title-size); font-weight: 700; line-height: 1.2; text-wrap: balance; }
@@ -11,7 +11,7 @@
 .not-found-art { width: 100%; }
 .request-error-art { display: block; width: min(100%, 300px); height: auto; margin-inline: auto; object-fit: contain; }
 .request-error-notice { margin-bottom: 24px; text-align: left; }
-.request-error-notice-scene { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 32px; padding: 28px 32px; border-radius: 12px; background: var(--accent-soft); }
+.request-error-notice-scene { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 32px; padding: 24px 32px; border-radius: var(--radius); background: var(--accent-soft); }
 .request-error-notice-scene .request-error-art { width: 140px; height: 140px; }
 .request-error-notice .request-error-heading { align-items: flex-start; gap: 4px; }
 .request-error-notice h2 { margin: 0; color: var(--accent-text); font-size: 18px; font-weight: 600; line-height: 1.4; }

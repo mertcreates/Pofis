@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld("pofisNotifications", {
   get: () => invokeNotification("get"),
   sync: (plans, session) => invokeNotification("sync", { plans, session }),
   pause: () => invokeNotification("pause"),
-  refresh: () => invokeNotification("refresh"),
+  refresh: options => invokeNotification("refresh", options),
   save: preferences => invokeNotification("save", preferences),
   connectTelegram: input => invokeNotification("connectTelegram", input),
   telegramChats: token => invokeNotification("telegramChats", token),
@@ -50,6 +50,7 @@ if (!process.argv.includes("--pofis-scenarios")) {
     connect: input => invokeRemembered("connect", input),
     disconnect: () => invokeRemembered("disconnect"),
     recover: force => invokeRemembered("recover", force),
+    connectAnnualLeave: () => invokeRemembered("connectAnnualLeave"),
     onRecovered: callback => subscribeRemembered("recovered", callback),
     onInvalid: callback => subscribeRemembered("invalid", callback),
   });

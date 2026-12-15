@@ -15,7 +15,7 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Kahve makinesinin başında karşılaştığım biri yeni yıla hazır olup olmadığımı sordu.",
         "Önce şöyle bir durup sandalyemi düzelttim, ellerimi masaya koydum.",
-        "“Şimdi hazırım,” dedim."
+        "“Şimdi hazırım” dedim."
       ],
       "v4": [
         "Yeni yıla bir değişiklikle gireyim diye kalemliğin yerini değiştirdim.",
@@ -38,7 +38,7 @@ export const POFI_SPECIAL_NOTES = {
         "Emin olmak için az sonra bir kez daha baktım."
       ],
       "v3": [
-        "Defterime hızla 1 Mart yazarken yan masadan “Daha şubattayız,” diye seslendiler.",
+        "Defterime hızla 1 Mart yazarken yan masadan “Daha şubattayız” diye seslendiler.",
         "Kalemi bırakıp takvimin yaprağına dikkatle baktım.",
         "Haklıymış, ses etmeden silgisini istedim."
       ],
@@ -140,12 +140,12 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Sevdiğim biri gelip yanımdaki boş sandalyeye oturunca içim açıldı.",
         "Bunu süsleyip püslemeden nasıl söylerim diye düşündüm.",
-        "Dönüp sadece “Yanıma oturunca sevindim,” dedim."
+        "Dönüp sadece “Yanıma oturunca sevindim” dedim."
       ],
       "v4": [
         "Ekip arkadaşlarımdan biri boş bir kâğıttan minik bir kalp kesti.",
         "Kâğıda bakıp bir köşesinin yamuk olduğunu fark etti.",
-        "“Böyle çok daha güzel,” dedim."
+        "“Böyle çok daha güzel” dedim."
       ]
     }
   },

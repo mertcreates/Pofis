@@ -10,7 +10,7 @@ export default {
   },
   developments: {
     d1: "Masa komşum aradığımı fark etmiş olmalı, tek kelime etmeden çekmecesinden bir kalem çıkarıp önüme bıraktı.",
-    d2: "Yanımdaki, kalem aradığımı görünce elindekilerden birini ayırıp “Bu daha yumuşak yazar,” diye uzattı.",
+    d2: "Yanımdaki, kalem aradığımı görünce elindekilerden birini ayırıp “Bu daha yumuşak yazar” diye uzattı.",
     d3: "Yan masadakine dönüp kalem sordum, o da kalemliğini şöyle bir karıştırıp en dipten ince uçlu bir tane çıkardı.",
     d4: "Karşımdaki, etrafa bakındığımı görünce masasının kenarında duran yedek kalemini bana doğru yuvarladı.",
   },

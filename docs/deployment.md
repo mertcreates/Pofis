@@ -38,7 +38,7 @@ Dockerfile derleme sırasında `POFIS_STANDALONE=1` ayarlar. Çalışma imajına
 
 Çalışma imajı, `/app` altında [LICENSE](../LICENSE) ve [görsel lisans bildirimi](../ASSET-LICENSE.md) dosyalarını da içerir.
 
-Oturumsuz erişilen statik `/demo` aynı derlemeye dahildir. Veri kapsamı ve erişim sınırı [demo rehberindedir](demo.md#veri-ve-zaman).
+Oturumsuz erişilen statik `/demo` aynı derlemeye dâhildir. Veri kapsamı ve erişim sınırı [demo rehberindedir](demo.md#veri-ve-zaman).
 
 ```sh
 docker build -t pofis:local .

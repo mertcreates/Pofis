@@ -5,13 +5,14 @@ import { createPortal } from "react-dom";
 import { tooltipPosition } from "./tooltip-position";
 import "./tooltip.css";
 
-export function Tooltip({ children, content, className, label, anchorSelector, onActivate }: {
+export function Tooltip({ children, content, className, label, anchorSelector, pressed, onActivate }: {
   children: ReactNode;
   content: ReactNode;
   className?: string;
   label?: string;
   // A chart can keep the whole column interactive while positioning at its bar.
   anchorSelector?: string;
+  pressed?: boolean;
   onActivate?: () => void;
 }) {
   const id = useId();
@@ -98,7 +99,8 @@ export function Tooltip({ children, content, className, label, anchorSelector, o
   const Trigger = onActivate ? "button" : "div";
   return <>
     <Trigger ref={(node: HTMLButtonElement | HTMLDivElement | null) => { anchor.current = node; }} type={onActivate ? "button" : undefined}
-      className={`tooltip-trigger${className ? ` ${className}` : ""}`} tabIndex={!onActivate && enabled ? 0 : undefined} aria-label={label} aria-describedby={open && enabled ? id : undefined}
+      className={`tooltip-trigger${className ? ` ${className}` : ""}`} tabIndex={!onActivate && enabled ? 0 : undefined} aria-label={label}
+      aria-pressed={onActivate && pressed !== undefined ? pressed : undefined} aria-describedby={open && enabled ? id : undefined}
       onClick={onActivate ? event => {
         event.currentTarget.focus({ preventScroll: true });
         close();

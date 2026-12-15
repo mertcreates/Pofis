@@ -8,7 +8,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-indicator);
   background: var(--surface-subtle);
 }
 .duration-track > span {
@@ -29,21 +29,8 @@
   background: var(--secondary);
   transform: translateX(-100%);
 }
-.progress-track {
-  height: 4px;
-  margin-top: 12px;
-}
-.timeline-legend .dot.worked {
-  background: var(--duration-recorded);
-}
 .dot.estimated {
   background: var(--duration-estimated);
-}
-.dot.target {
-  width: 12px;
-  height: 2px;
-  border-radius: 0;
-  background: var(--secondary);
 }
 .demo-notice {
   display: flex;
@@ -73,7 +60,7 @@
   min-height: 58px;
   padding: 8px 4px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--secondary);
   font-size: 12px;
@@ -133,7 +120,4 @@
 .demo-extra-time input:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-.record-details-modal .record-intervals {
-  margin-top: 0;
 }

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode }
 import { DashboardView } from "@/components/dashboard/view";
 import { formatMiniMealLine, MiniDashboardCard } from "@/components/mini/mini-dashboard";
 import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
+import { clearDismissedLeaveIds } from "@/data/annual-leave-dismissed";
+import { clearWeekLeaveNotice } from "@/data/week-leave-notice";
 import { clearPofiMoments } from "@/data/pofi-moments";
 import { clearOfficeRhythmCache } from "@/data/use-office-rhythm";
 import { useWorkPlans } from "@/data/use-work-plans";
@@ -11,6 +13,7 @@ import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
 import type { demoData } from "./report";
 import { demoDays, previewDemoDay } from "./navigation";
 import { createDemoCampaignLoader, resetDemoCampaignState, seedDemoSeenCampaigns } from "./campaigns";
+import { createDemoAnnualLeaveLoader } from "./annual-leave";
 import { createDemoMealLoader, findDemoMealMenu } from "./meals";
 import { createDemoRhythmLoader } from "./rhythm";
 import { useDemoClock } from "./use-demo-clock";
@@ -109,6 +112,8 @@ export function DemoDashboard({
     setExtraMinutes(0);
     setOmittedDates([]);
     clearPromptedMissingDates("demo");
+    clearDismissedLeaveIds("demo");
+    clearWeekLeaveNotice("demo");
     clearPofiMoments("demo");
     clearOfficeRhythmCache();
     resetDemoCampaignState();
@@ -182,8 +187,9 @@ export function DemoDashboard({
   </>);
 
   const capturedDate = dateKey(capturedAt);
-  const demoMealLoader = useMemo(() => createDemoMealLoader(capturedDate), [capturedDate]);
+  const demoMealLoader = useMemo(() => createDemoMealLoader(), []);
   const demoCampaignLoader = useMemo(() => createDemoCampaignLoader(), []);
+  const demoAnnualLeaveLoader = useMemo(() => createDemoAnnualLeaveLoader(capturedDate), [capturedDate]);
   const demoRhythmLoader = useMemo(
     () => (reports.length ? createDemoRhythmLoader(reports, capturedDate) : undefined),
     [reports, capturedDate],
@@ -200,6 +206,7 @@ export function DemoDashboard({
         reports,
         mealLoader: demoMealLoader,
         campaignLoader: demoCampaignLoader,
+        annualLeaveLoader: demoAnnualLeaveLoader,
         rhythmLoader: demoRhythmLoader,
         refresh,
         firstWeek,

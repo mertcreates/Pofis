@@ -41,6 +41,7 @@ let updateNotifier;
 let notifications;
 let background;
 let mini;
+let miniPrepareTimer;
 let stopScenarioClock;
 let scenarioReload = Promise.resolve();
 const onUpdateResume = () => updateScheduler?.onResume();
@@ -72,6 +73,8 @@ async function focusAndReport({ skipHealthCheck = false } = {}) {
 async function fail(error) {
   if (quitting || reportingFailure) return;
   reportingFailure = true;
+  clearTimeout(miniPrepareTimer);
+  miniPrepareTimer = undefined;
   const installerIsWaiting = requests.size > 0;
   try { await report("error", error.message); }
   catch {
@@ -103,6 +106,8 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     if (quitting) return;
     event.preventDefault();
     quitting = true;
+    clearTimeout(miniPrepareTimer);
+    miniPrepareTimer = undefined;
     updateScheduler?.stop();
     powerMonitor.removeListener("resume", onUpdateResume);
     notifications?.stop();
@@ -344,6 +349,16 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
     ready = true;
     await focusAndReport({ skipHealthCheck: true });
     if (quitting) return;
+    if (!reportingFailure && !scenarioMode) {
+      miniPrepareTimer = setTimeout(() => {
+        miniPrepareTimer = undefined;
+        if (quitting || reportingFailure) return;
+        void mini?.prepare().catch(error => {
+          console.warn("Pofi Mini ön yüklenemedi:", error?.message || error);
+        });
+      }, 2500);
+      miniPrepareTimer.unref?.();
+    }
     if (app.isPackaged && !scenarioMode) {
       updateScheduler = createUpdateScheduler({
         check: () => checkForUpdates({

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { addDays } from "./calendar";
 import {
-  DEFAULT_WORK_PLAN, applyWeekSchedule, changeDefaultPlan, changeWeekPlan, completeWeekPlan, completedDaySeconds,
-  editRequiredMinutes, emptyWorkPlans, halfLeaveAllowanceMinutes, halfLeaveWorkMinutes, markLeaveDays,
+  DEFAULT_WORK_PLAN, applyWeekSchedule, changeDefaultPlan, changeWeekLockedDays, changeWeekPlan, clearConflictingLeaveDays,
+  completeWeekPlan, completedDaySeconds, editRequiredMinutes, emptyWorkPlans, findLeavePassageConflicts,
+  halfLeaveAllowanceMinutes, halfLeaveWorkMinutes, markLeaveDays, personalWeekLeaveDays,
   readDayPlan, readLeaveDays, readWorkPlans, referenceWeekTarget, resolveHalfLeaveDays,
   resolveLeaveDays, resolveStoredPlan, resolveStoredTarget, resolveWeekPlan as resolvePlan,
   setDayLeaveMode, weeklyTarget, type WorkPlans,
@@ -308,4 +310,67 @@ test("applyWeekSchedule atomik kaydeder; setDayLeaveMode şablon izin payını u
     expect(savedHalfEqual.weekOverrides[week]).toEqual(DEFAULT_WORK_PLAN);
     expect(readWorkPlans(savedHalfEqual)).toEqual(savedHalfEqual);
   }
+});
+
+test("personalWeekLeaveDays ve findLeavePassageConflicts resmî tatilleri ayırıp geçişli izin çakışmalarını bulur", () => {
+  // 2026-10-26 haftası: Çarşamba (2) 28 Ekim arife, Perşembe (3) 29 Ekim resmî tatil.
+  const holidayWeek = "2026-10-26";
+  expect(personalWeekLeaveDays(DEFAULT_WORK_PLAN, holidayWeek, [4, 3, 0, 4])).toEqual([0, 4]);
+  // Kullanıcı 28 Ekim arife gününü tam izin yaptıysa kişisel izin listesinde yer alır.
+  expect(personalWeekLeaveDays(DEFAULT_WORK_PLAN, holidayWeek, [2, 3])).toEqual([2]);
+
+  const holidayDays = [0, 1, 2, 3, 4, 5, 6].map((offset) => ({
+    date: addDays(holidayWeek, offset),
+    state: (offset === 3 ? "recorded" : "outside") as DayState,
+    recordedSeconds: offset === 3 ? 14400 : null,
+    records: offset === 3 ? [{ id: "hol" }] : [],
+  }));
+  // Yalnız 29 Ekim resmî tatilinde PDKS kaydı varsa izin çakışması üretilmez.
+  expect(findLeavePassageConflicts(holidayDays, holidayWeek, [3, 4], DEFAULT_WORK_PLAN)).toEqual([]);
+
+  // Bugün (Perşembe=3) ve geçmiş (Pazartesi=0) kişisel izin günlerinde PDKS kaydı çakışma üretir; Cuma (4) kayıtsız olduğu için dahil edilmez.
+  const weekDays = [0, 1, 2, 3, 4].map((offset) => ({
+    date: `2026-10-${12 + offset}`,
+    state: (offset === 0 || offset === 3 ? "recorded" : "missing") as DayState,
+    recordedSeconds: offset === 0 ? 21600 : offset === 3 ? 10800 : null,
+    records: offset === 0 || offset === 3 ? [{ id: String(offset) }] : [],
+  }));
+  expect(findLeavePassageConflicts(weekDays, week, [0, 3, 4], DEFAULT_WORK_PLAN)).toEqual([
+    { date: "2026-10-12", day: 0 },
+    { date: "2026-10-15", day: 3 },
+  ]);
+});
+
+test("clearConflictingLeaveDays geçmiş PDKS kayıtlı izni açar, arife yarım gününü geri yükler ve kilitleri korur", () => {
+  // 1) Geçmiş Pazartesi (0) izni PDKS kaydıyla çakıştığında açılır, haftalık hedef ve devir korunur.
+  let plans = changeWeekPlan(emptyWorkPlans(), week, DEFAULT_WORK_PLAN, [], undefined, [0]);
+  plans = changeWeekLockedDays(plans, week, [2], resolveStoredPlan(plans, week));
+  const completedWithPast = [21600, 28800, null, null, null, null, null];
+  const clearedPast = clearConflictingLeaveDays(plans, week, [0, 2], completedWithPast);
+  expect(resolveLeaveDays(clearedPast, week)).toEqual([]);
+  expect(resolveStoredPlan(clearedPast, week)[0]).toBe(480);
+  expect(resolveStoredTarget(clearedPast, week)).toBe(40 * 3600);
+  // Çarşamba (2) userLocked kalır; 2 saatlik eksik devri kalan açık günlere yansır.
+  const weekResolved = resolveWeekPlan(
+    source([21600, 28800, null, null, null, null, null]),
+    resolveStoredPlan(clearedPast, week),
+    today,
+    false,
+    resolveStoredTarget(clearedPast, week),
+    clearedPast.weekZeroOpenDays?.[week],
+  );
+  expect(weekResolved.projectedWeeklySeconds).toBe(40 * 3600);
+  expect(weekResolved.displaySeconds[4]).toBe(36000);
+
+  // 2) 2026-10-26 haftasında arife (2) tam izin + Cuma (4) tam izin çıkarılınca arife yarım güne, 29 Eki tam tatile döner.
+  const holidayWeek = "2026-10-26";
+  let bridge = changeWeekPlan(emptyWorkPlans(), holidayWeek, DEFAULT_WORK_PLAN, [], undefined, [2, 3, 4], []);
+  expect(resolveStoredTarget(bridge, holidayWeek)).toBe(16 * 3600);
+  bridge = clearConflictingLeaveDays(bridge, holidayWeek, [2, 3, 4]);
+  expect(resolveLeaveDays(bridge, holidayWeek)).toEqual([3]);
+  expect(resolveHalfLeaveDays(bridge, holidayWeek)).toEqual([2]);
+  expect(resolveStoredPlan(bridge, holidayWeek)).toEqual([480, 480, 240, 0, 480, 0, 0]);
+  expect(resolveStoredTarget(bridge, holidayWeek)).toBe(28 * 3600);
+  // Tekrar çalıştırmak değişiklik üretmez (no-op).
+  expect(clearConflictingLeaveDays(bridge, holidayWeek, [2, 3, 4])).toEqual(bridge);
 });

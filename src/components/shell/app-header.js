@@ -13,11 +13,14 @@ export default function AppHeader({
   settingsOpen = false,
   mealsOpen = false,
   showMeals = false,
+  showAnnualLeave = false,
+  annualLeaveOpen = false,
   showCampaigns = false,
   campaignsOpen = false,
   campaignsNewCount = 0,
   changelogOpen = false,
   onSection,
+  onOpenAnnualLeave = undefined,
   onOpenCampaigns,
   updateAvailable = false,
   canCheckUpdate = false,
@@ -103,16 +106,32 @@ export default function AppHeader({
           }}
         >
           <div className="sidebar-menu">
-            {(onSection || showCampaigns || showNotifications) && (
+            {(onSection || showAnnualLeave || showCampaigns || showNotifications) && (
               <nav className="sidebar-nav" aria-label={ui.mainMenu}>
                 {onSection && (
                   <button
                     type="button"
-                    aria-current={!notificationsOpen && !campaignsOpen && !changelogOpen ? "page" : undefined}
+                    aria-current={!annualLeaveOpen && !notificationsOpen && !campaignsOpen && !changelogOpen ? "page" : undefined}
                     onClick={() => selectSection("overview")}
                   >
                     <Icon name="layout" />
                     {ui.overview}
+                  </button>
+                )}
+                {showAnnualLeave && (
+                  <button
+                    type="button"
+                    aria-current={annualLeaveOpen ? "page" : undefined}
+                    onClick={() => {
+                      if (menuOpen) {
+                        setMenuOpen(false);
+                        menuButton.current?.focus({ preventScroll: true });
+                      }
+                      onOpenAnnualLeave?.();
+                    }}
+                  >
+                    <Icon name="calendar" />
+                    <span>{ui.annualLeave.nav}</span>
                   </button>
                 )}
                 {showCampaigns && (

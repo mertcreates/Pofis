@@ -10,6 +10,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.missing-leave-content > .inline-notice {
+  margin-bottom: 0;
+}
+
 .missing-leave-list {
   display: grid;
   gap: 8px;

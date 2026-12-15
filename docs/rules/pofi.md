@@ -25,7 +25,7 @@ Günlük hedef [plan sahibinin](work-plan.md) etkin hedefidir; son açık günde
 | Kayıtlı hedef tamamlanmış, gösterilen ilerleme `%115` altında | `completed` |
 | Canlı veya kayıtlı hedef tamamlanmış, gösterilen ilerleme `%115` ve üzerinde | `overworked` |
 
-Kayıt geçerliliği ve plan kapsamı kontrolleri ilerleme durumlarından önce gelir. Canlı hedefe ulaşınca Pofi açık giriş durumunda kalır. `overworked` kendi görselini, başlık ve mesajını kullanır. Yüzde yuvarlaması [ilerleme sahibinden](progress.md), molalar dahil süre hesabı [süre sahibinden](duration.md) gelir.
+Kayıt geçerliliği ve plan kapsamı kontrolleri ilerleme durumlarından önce gelir. Canlı hedefe ulaşınca Pofi açık giriş durumunda kalır. `overworked` kendi görselini, başlık ve mesajını kullanır. Yüzde yuvarlaması [ilerleme sahibinden](progress.md), molalar dâhil süre hesabı [süre sahibinden](duration.md) gelir.
 
 İlk girişi ve son çıkışı belli günlerde Pofi, süre sahibinin canlı/kayıtlı ilerlemesini kullanır ve turnike tekrar uyarıları raporda korunur. Okunamayan hareket (`invalid-record`), özet belirsizliği veya hiç çıkışı bulunmayan geçmiş giriş `error` durumunu verir.
 

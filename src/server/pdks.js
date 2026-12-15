@@ -3,10 +3,14 @@ import { REPORT_ACCESS, isOwnReport } from "../domain/rules/report-access";
 import { accountUsername } from "../domain/rules/account-identity";
 import { ui } from "../lib/ui-text.js";
 import { isSessionExpired } from "../lib/pdks-failure";
-import { load } from "cheerio";
+import {
+  findUniqueSpanTextByIdSuffix,
+  hasPasswordInputOrRedirectScript,
+  parseHtmlFormAndGrid,
+} from "./html-parse";
 import { CookieJar } from "tough-cookie";
 import { createHash } from "node:crypto";
-import { dateKey, sourceTimestamp } from "../domain/rules/calendar";
+import { addDays, dateKey, isDateKey, sourceTimestamp } from "../domain/rules/calendar";
 
 export const PDKS_ORIGIN = SOURCE_POLICY.origin;
 export const PASSAGES_PATH =
@@ -15,7 +19,20 @@ const LOGIN_PATH = "/PizzyKurumWeb/Giris.aspx";
 const PROFILE_PATH = "/PizzyKurumWeb/PizzyMain.aspx";
 const REPORT_RECOVERY_COOLDOWN_MS = SOURCE_POLICY.recoveryCooldownMs;
 const PASSAGES_GRID = "ASPxRoundPanel1_CBPItems_gridListe";
+const PASSAGES_TABLE_SUFFIX = `${PASSAGES_GRID}_DXMainTable`;
+const MAX_REPORT_CACHE_ENTRIES = 16;
+const MAX_CLOSED_DAY_CACHE_ENTRIES = 180;
+const CLOSED_DAY_SAFETY_LAG_DAYS = 2;
+const DX_PAGE_INDEX_RE = /dxo\.pageIndex\s*=\s*(\d+)\s*;/;
+const DX_PAGE_COUNT_RE = /dxo\.pageCount\s*=\s*(\d+)\s*;/;
+const DX_PAGE_ROW_COUNT_RE = /dxo\.pageRowCount\s*=\s*(\d+)\s*;/;
 const pdksErrorIdentity = Symbol.for("pofis.pdks-error");
+
+export function deriveAccountKey(origin, username) {
+  return createHash("sha256")
+    .update(JSON.stringify(["pofis:pofi-account:v1", origin, accountUsername(username)]))
+    .digest("hex");
+}
 
 export class PdksError extends Error {
   // Session clients survive Next dev module reloads; constructor identity does not.
@@ -58,26 +75,15 @@ const HEX_2 = /^[0-9a-f]{2}$/i;
 
 const STANDALONE_LOCATION_REDIRECT_RE =
   /^\s*(?:window\.)?(?:(?:parent|top|self)\.)?location(?:\.href)?\s*=\s*(['"])([^'"]+)\1\s*;?\s*$/;
+const SCRIPT_OPEN_RE = /<script(?=[\s/>]|$)/gi;
+const SCRIPT_CLOSE_RE = /<\/script\b/gi;
 
 function hasLoginRedirectCandidate(html) {
   if (!/<script\b/i.test(html) || !/location/i.test(html)) return false;
-  const lower = html.toLowerCase();
-  let pos = 0;
-  while ((pos = lower.indexOf("<script", pos)) !== -1) {
-    const after = lower.charCodeAt(pos + 7);
-    if (
-      !Number.isNaN(after) &&
-      after !== 62 &&
-      after !== 47 &&
-      after !== 32 &&
-      after !== 9 &&
-      after !== 10 &&
-      after !== 13
-    ) {
-      pos += 7;
-      continue;
-    }
-    let gt = pos + 7;
+  SCRIPT_OPEN_RE.lastIndex = 0;
+  let openMatch;
+  while ((openMatch = SCRIPT_OPEN_RE.exec(html)) !== null) {
+    let gt = openMatch.index + 7;
     let quote = 0;
     while (gt < html.length) {
       const ch = html.charCodeAt(gt);
@@ -91,12 +97,12 @@ function hasLoginRedirectCandidate(html) {
       gt++;
     }
     if (gt >= html.length) break;
-    const endTag = lower.indexOf("</script", gt + 1);
-    const body =
-      endTag === -1 ? html.slice(gt + 1) : html.slice(gt + 1, endTag);
+    SCRIPT_CLOSE_RE.lastIndex = gt + 1;
+    const closeMatch = SCRIPT_CLOSE_RE.exec(html);
+    const body = closeMatch ? html.slice(gt + 1, closeMatch.index) : html.slice(gt + 1);
     if (STANDALONE_LOCATION_REDIRECT_RE.test(body)) return true;
-    if (endTag === -1) break;
-    pos = endTag + 9;
+    if (!closeMatch) break;
+    SCRIPT_OPEN_RE.lastIndex = closeMatch.index + closeMatch[0].length;
   }
   return false;
 }
@@ -109,143 +115,96 @@ function isLoginResponse(html, url) {
   const maybePassword = /tbPassword/i.test(html) && /<input\b/i.test(html);
   const maybeRedirect = !maybePassword && hasLoginRedirectCandidate(html);
   if (!maybePassword && !maybeRedirect) return false;
-  const $ = load(html);
-  if ($('input[name="tbPassword"], input[name$="$tbPassword"]').length)
-    return true;
   // Expired WebForms sessions return HTTP 200 with a standalone frame redirect.
-  return $("script:not([src])")
-    .toArray()
-    .some((script) => {
-      const match = STANDALONE_LOCATION_REDIRECT_RE.exec($(script).text());
-      if (!match) return false;
-      try {
-        return isLoginUrl(new URL(match[2], url));
-      } catch {
-        return false;
-      }
-    });
+  return hasPasswordInputOrRedirectScript(html, (scriptBody) => {
+    const match = STANDALONE_LOCATION_REDIRECT_RE.exec(scriptBody);
+    if (!match) return false;
+    try {
+      return isLoginUrl(new URL(match[2], url));
+    } catch {
+      return false;
+    }
+  });
 }
-
-const PROFILE_SPAN_RE =
-  /<span\b[^>]*\bid=(["'])([^"']*_RPPersonel_LblKisiAdiSoyadi)\1[^>]*>([\s\S]*?)<\/span>/gi;
 
 function extractProfileName(html) {
   if (!html.includes("_RPPersonel_LblKisiAdiSoyadi")) return "";
-  if (html.split("_RPPersonel_LblKisiAdiSoyadi").length === 2) {
-    PROFILE_SPAN_RE.lastIndex = 0;
-    const match = PROFILE_SPAN_RE.exec(html);
-    if (match && !PROFILE_SPAN_RE.exec(html)) {
-      const body = match[3];
-      if (!body.includes("<") && !body.includes("&")) return body.trim();
-    }
-  }
-  const $ = load(html);
-  const names = $('span[id$="_RPPersonel_LblKisiAdiSoyadi"]');
-  return names.length === 1 ? names.text().trim() : "";
+  const { count, text } = findUniqueSpanTextByIdSuffix(
+    html,
+    "_RPPersonel_LblKisiAdiSoyadi",
+  );
+  return count === 1 ? text.trim() : "";
 }
 
-function inlineScripts($) {
-  return $("script:not([src])")
-    .map((_, script) => $(script).text())
-    .get();
-}
-
-function collectFieldNames($, root) {
-  const names = new Set();
-  root.find("input[name], select[name], textarea[name]").each((_, element) => {
-    const attribs = element.attribs ?? {};
-    const type = (attribs.type || "").toLowerCase();
-    if (
-      "disabled" in attribs ||
-      ["submit", "button", "image", "file", "reset"].includes(type)
-    )
-      return;
-    if ((type === "checkbox" || type === "radio") && !("checked" in attribs))
-      return;
-    const name = attribs.name;
-    if (name !== undefined) names.add(name);
-  });
-  return names;
-}
-
-function collectFormFields($, root, fallback = null) {
-  const entries = [];
+function resolveDevExpressHiddenFields(entries, primaryScripts, fallbackScripts) {
   let hasEmptyHiddenField = false;
-  root.find("input[name], select[name], textarea[name]").each((_, element) => {
-    const attribs = element.attribs ?? {};
-    const type = (attribs.type || "").toLowerCase();
-    if (
-      "disabled" in attribs ||
-      ["submit", "button", "image", "file", "reset"].includes(type)
-    )
-      return;
-    if ((type === "checkbox" || type === "radio") && !("checked" in attribs))
-      return;
-    const name = attribs.name;
-    if (name === undefined) return;
-    const value =
-      element.name === "input"
-        ? (attribs.value ??
-          (type === "checkbox" || type === "radio" ? "on" : ""))
-        : $(element).val();
-    for (const item of Array.isArray(value) ? value : [value ?? ""]) {
-      entries.push([name, item]);
-      if (name.endsWith("$I") && !item) hasEmptyHiddenField = true;
+  for (let i = 0; i < entries.length; i++) {
+    const [name, value] = entries[i];
+    if (name.endsWith("$I") && !value) {
+      hasEmptyHiddenField = true;
+      break;
     }
-  });
+  }
   // DevExpress fills hidden field values on submit; the original HTML leaves them empty.
-  if (hasEmptyHiddenField) {
-    const scripts = [...inlineScripts($)];
-    if (fallback?.$ && fallback.$ !== $) {
-      scripts.push(...(fallback.scripts ??= inlineScripts(fallback.$)));
-    }
-    for (const entry of entries) {
-      const [name, value] = entry;
-      if (!name.endsWith("$I") || value) continue;
-      const id = name.slice(0, -2).replaceAll("$", "_");
-      const script = scripts.find((text) =>
-        text.includes(`new ASPxClientHiddenField('${id}')`),
+  if (!hasEmptyHiddenField) return;
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const [name, value] = entry;
+    if (!name.endsWith("$I") || value) continue;
+    const id = name.slice(0, -2).replaceAll("$", "_");
+    const marker = `new ASPxClientHiddenField('${id}')`;
+    const script =
+      primaryScripts.find((text) => text.includes(marker)) ??
+      fallbackScripts.find((text) => text.includes(marker));
+    if (!script) continue;
+    const mode =
+      /dxo\.properties\s*=\s*\{\s*'dxpmode'\s*:\s*(\d+)\s*\}\s*;/.exec(
+        script,
+      )?.[1];
+    if (mode !== undefined && /'dxpmode'\s*:\s*18/.test(script))
+      entry[1] = `12|#|mode|18|${mode.length}|${mode}#`;
+    else if (!/dxo\.properties\s*=/.test(script)) entry[1] = "12|#|#";
+    else
+      throw new PdksError(
+        ui.sourceErrors.formStateUnreadable,
+        "SOURCE_CHANGED",
       );
-      if (!script) continue;
-      const mode =
-        /dxo\.properties\s*=\s*\{\s*'dxpmode'\s*:\s*(\d+)\s*\}\s*;/.exec(
-          script,
-        )?.[1];
-      if (mode !== undefined && /'dxpmode'\s*:\s*18/.test(script))
-        entry[1] = `12|#|mode|18|${mode.length}|${mode}#`;
-      else if (!/dxo\.properties\s*=/.test(script)) entry[1] = "12|#|#";
-      else
-        throw new PdksError(
-          ui.sourceErrors.formStateUnreadable,
-          "SOURCE_CHANGED",
-        );
-    }
   }
-  return entries;
-}
-
-function extractForm($, url) {
-  const form = $("form").first();
-  if (!form.length)
-    throw new PdksError(ui.sourceErrors.formUnreadable, "SOURCE_CHANGED");
-  const fields = new URLSearchParams();
-  for (const [name, value] of collectFormFields($, form)) {
-    fields.append(name, value);
-  }
-  const formAction = form.attr("action") || "";
-  return {
-    $,
-    view$: $,
-    scripts: null,
-    fields,
-    url: readSourceUrl(formAction || url, url).href,
-    formAction,
-    knownTargets: new Map(),
-  };
 }
 
 export function readForm(html, url) {
-  return extractForm(load(html), url);
+  const parsed = parseHtmlFormAndGrid(html, {
+    requireForm: true,
+    collectFields: true,
+    trackCallbackTargets: true,
+    gridTableMatch: (id) => id.endsWith(PASSAGES_TABLE_SUFFIX),
+    pagerMode: "pdks",
+  });
+  if (!parsed.foundForm)
+    throw new PdksError(ui.sourceErrors.formUnreadable, "SOURCE_CHANGED");
+  resolveDevExpressHiddenFields(parsed.entries, parsed.inlineScripts, []);
+  const fields = new URLSearchParams();
+  for (const [name, value] of parsed.entries) {
+    fields.append(name, value);
+  }
+  const targetInfo = {
+    idCounts: parsed.idCounts,
+    fieldsById: parsed.fieldsById,
+    gridCellFieldsById: parsed.gridCellFieldsById,
+    hasGridFirstCell: parsed.hasGridFirstCell,
+  };
+  return {
+    parsed,
+    initialTarget: targetInfo,
+    viewTarget: targetInfo,
+    scripts: parsed.inlineScripts,
+    fragmentScripts: parsed.inlineScripts,
+    inputNames: parsed.inputNames,
+    fields,
+    url: readSourceUrl(parsed.formAction || url, url).href,
+    formAction: parsed.formAction,
+    knownTargets: new Map(),
+  };
 }
 
 // Decode only a DevExpress string literal; never execute source scripts.
@@ -314,13 +273,22 @@ async function callback(
   fields.set("__CALLBACKPARAM", `c0:${argument}`);
   const response = await client.request(form.url, fields, { signal });
   const result = readCallback(response.html);
-  const fragment$ = load(result.html);
+  const fragmentParsed = parseHtmlFormAndGrid(result.html, {
+    requireForm: false,
+    collectFields: !skipFormUpdate,
+    trackCallbackTargets: !skipFormUpdate,
+    gridTableMatch: (tableId) => tableId.endsWith(PASSAGES_TABLE_SUFFIX),
+    pagerMode: "pdks",
+  });
 
   if (skipFormUpdate) {
     return {
-      $: form.$,
-      view$: fragment$,
+      parsed: fragmentParsed,
+      initialTarget: form.initialTarget,
+      viewTarget: form.viewTarget,
       scripts: form.scripts,
+      fragmentScripts: fragmentParsed.inlineScripts,
+      inputNames: form.inputNames,
       fields: form.fields,
       url: response.url,
       formAction: form.formAction,
@@ -331,28 +299,26 @@ async function callback(
   const knownTargets = form.knownTargets ?? new Map();
   let previousNames = knownTargets.get(id);
   if (!previousNames) {
-    let target$ = form.view$ ?? form.$;
-    let target = target$(`[id="${id}"]`);
-    if (target.length === 0 && form.$ && target$ !== form.$) {
-      target$ = form.$;
-      target = target$(`[id="${id}"]`);
+    let sourceTarget = form.viewTarget ?? form.initialTarget;
+    let targetCount = sourceTarget?.idCounts.get(id) ?? 0;
+    if (targetCount === 0 && form.initialTarget && sourceTarget !== form.initialTarget) {
+      sourceTarget = form.initialTarget;
+      targetCount = sourceTarget.idCounts.get(id) ?? 0;
     }
-    if (target.length !== 1)
+    if (targetCount !== 1)
       throw new PdksError(ui.sourceErrors.callbackAreaMissing, "SOURCE_CHANGED");
-    let scope = target;
-    if (grid) {
-      const cell = target
-        .children("tbody")
-        .children("tr")
-        .first()
-        .children("td")
-        .first();
-      if (cell.length) scope = cell;
-    }
-    previousNames = collectFieldNames(target$, scope);
+    previousNames =
+      (grid && sourceTarget.hasGridFirstCell.has(id)
+        ? sourceTarget.gridCellFieldsById.get(id)
+        : sourceTarget.fieldsById.get(id)) ?? new Set();
   }
 
-  const fragmentEntries = collectFormFields(fragment$, fragment$.root(), form);
+  const fragmentEntries = fragmentParsed.entries;
+  resolveDevExpressHiddenFields(
+    fragmentEntries,
+    fragmentParsed.inlineScripts,
+    form.scripts ?? [],
+  );
   const nextNames = new Set();
   for (const [name] of fragmentEntries) nextNames.add(name);
   const nextFields = new URLSearchParams();
@@ -370,12 +336,19 @@ async function callback(
 
   const nextKnownTargets = new Map(knownTargets);
   nextKnownTargets.set(id, nextNames);
-  const formAction =
-    form.formAction ?? (form.$("form").first().attr("action") || "");
+  const formAction = form.formAction ?? "";
   return {
-    $: form.$,
-    view$: fragment$,
+    parsed: fragmentParsed,
+    initialTarget: form.initialTarget,
+    viewTarget: {
+      idCounts: fragmentParsed.idCounts,
+      fieldsById: fragmentParsed.fieldsById,
+      gridCellFieldsById: fragmentParsed.gridCellFieldsById,
+      hasGridFirstCell: fragmentParsed.hasGridFirstCell,
+    },
     scripts: form.scripts,
+    fragmentScripts: fragmentParsed.inlineScripts,
+    inputNames: form.inputNames,
     fields: nextFields,
     url: readSourceUrl(formAction || response.url, response.url).href,
     formAction,
@@ -395,24 +368,7 @@ async function callbackPage(client, form, id, index, options = {}) {
   return callback(client, form, id, argument, true, options);
 }
 
-function tableFor($, suffix) {
-  const table = $(`table[id$="${suffix}_DXMainTable"]`).first();
-  if (!table.length)
-    throw new PdksError(
-      ui.sourceErrors.reportStructureChanged,
-      "SOURCE_CHANGED",
-    );
-  return table;
-}
 
-function headersFor($, table) {
-  return table
-    .find('tr[id*="DXHeadersRow"]')
-    .first()
-    .children("td, th")
-    .map((_, cell) => $(cell).text().trim())
-    .get();
-}
 
 const normalize = (value) =>
   value
@@ -431,33 +387,22 @@ function column(headers, names) {
   return index;
 }
 
-function nodeText(node) {
-  if (!node) return "";
-  if (node.type === "text") return node.data || "";
-  const children = node.children;
-  if (!children?.length) return "";
-  let text = "";
-  for (let i = 0; i < children.length; i++) text += nodeText(children[i]);
-  return text;
-}
-
 function parsePassagesFromForm(form) {
-  const $ = form.view$ ?? form.$;
-  const table = tableFor($, PASSAGES_GRID);
-  const headers = headersFor($, table);
+  const parsed = form.parsed;
+  const grid = parsed?.grid;
+  if (!grid)
+    throw new PdksError(
+      ui.sourceErrors.reportStructureChanged,
+      "SOURCE_CHANGED",
+    );
+  const headers = grid.headers.map((cell) => cell.trim());
   const dateIndex = column(headers, ["tarih"]);
   const directionIndex = column(headers, ["islemturu"]);
-  const dataRows = table.find('tr[id*="DXDataRow"]');
   const rows = [];
-  for (let i = 0; i < dataRows.length; i++) {
-    const children = dataRows[i].children || [];
-    const cells = [];
-    for (let j = 0; j < children.length; j++) {
-      const child = children[j];
-      if (child.type === "tag" && child.name === "td") cells.push(child);
-    }
+  for (let i = 0; i < grid.rows.length; i++) {
+    const cells = grid.rows[i];
     const match = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})$/.exec(
-      nodeText(cells[dateIndex]).trim(),
+      (cells[dateIndex] ?? "").trim(),
     );
     if (!match)
       throw new PdksError(
@@ -471,7 +416,7 @@ function parsePassagesFromForm(form) {
         ui.sourceErrors.reportDateUnreadable,
         "SOURCE_CHANGED",
       );
-    const rawDirection = nodeText(cells[directionIndex]).trim();
+    const rawDirection = (cells[directionIndex] ?? "").trim();
     let direction;
     if (rawDirection === "Giriş") direction = "in";
     else if (rawDirection === "Çıkış") direction = "out";
@@ -488,12 +433,14 @@ function parsePassagesFromForm(form) {
     rows.push({ date, time, direction });
   }
 
-  const id = table.attr("id").replace(/_DXMainTable$/, "");
-  const pager = $(
-    `[id="${id}_DXPagerBottom"], [id="${id}_DXPagerTop"]`,
-  ).first();
-  if (pager.length) {
-    const pagerText = pager.text();
+  const id = grid.tableId.replace(/_DXMainTable$/, "");
+  const bottomId = `${id}_DXPagerBottom`;
+  const topId = `${id}_DXPagerTop`;
+  const pager = parsed.pagers.find(
+    (entry) => entry.id === bottomId || entry.id === topId,
+  );
+  if (pager) {
+    const pagerText = pager.text;
     const match =
       /Page\s+(\d+)\s+of\s+(\d+)\s*\((\d+)\s+items\)/i.exec(pagerText) ||
       /Sayfa\s+(\d+)\s*\/\s*(\d+)\s*\((\d+)\s+öğe\)/i.exec(pagerText);
@@ -513,21 +460,13 @@ function parsePassagesFromForm(form) {
     return { rows, page: { id, current, pages, total }, form };
   }
   const needle = `new ASPxClientGridView('${id}')`;
-  let script = $("script:not([src])")
-    .map((_, node) => $(node).text())
-    .get()
-    .find((text) => text.includes(needle));
-  if (!script && form.$ && form.$ !== $) {
-    script = form
-      .$("script:not([src])")
-      .map((_, node) => form.$(node).text())
-      .get()
-      .find((text) => text.includes(needle));
+  const fragmentScripts = form.fragmentScripts ?? parsed.inlineScripts ?? [];
+  let script = fragmentScripts.find((text) => text.includes(needle));
+  if (!script && form.scripts && form.scripts !== fragmentScripts) {
+    script = form.scripts.find((text) => text.includes(needle));
   }
-  const readNumber = (name) => {
-    const match = new RegExp(`dxo\\.${name}\\s*=\\s*(\\d+)\\s*;`).exec(
-      script || "",
-    );
+  const readNumber = (pattern) => {
+    const match = pattern.exec(script || "");
     if (!match)
       throw new PdksError(
         ui.sourceErrors.reportPagesIncomplete,
@@ -535,9 +474,9 @@ function parsePassagesFromForm(form) {
       );
     return Number(match[1]);
   };
-  const pageIndex = readNumber("pageIndex");
-  const pages = Math.max(1, readNumber("pageCount"));
-  if (readNumber("pageRowCount") !== rows.length || pageIndex >= pages)
+  const pageIndex = readNumber(DX_PAGE_INDEX_RE);
+  const pages = Math.max(1, readNumber(DX_PAGE_COUNT_RE));
+  if (readNumber(DX_PAGE_ROW_COUNT_RE) !== rows.length || pageIndex >= pages)
     throw new PdksError(
       ui.sourceErrors.reportPagesIncomplete,
       "SOURCE_CHANGED",
@@ -590,6 +529,48 @@ export class PdksClient {
     this.lastRequestAt = this.clock();
     this._dirtyVersion = 0;
     this._savedDirtyVersion = 0;
+    this.closedDaysCache = new Map();
+  }
+
+  clearCaches() {
+    this.reportCacheMap?.clear();
+    this.reportCache = undefined;
+    this.closedDaysCache.clear();
+  }
+
+  _setClosedDay(date, passages, fetchedAt, fetchedAtMs) {
+    this.closedDaysCache.delete(date);
+    while (this.closedDaysCache.size >= MAX_CLOSED_DAY_CACHE_ENTRIES) {
+      const oldest = this.closedDaysCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.closedDaysCache.delete(oldest);
+    }
+    this.closedDaysCache.set(date, { passages, fetchedAt, fetchedAtMs });
+  }
+
+  _touchClosedDay(date) {
+    const entry = this.closedDaysCache.get(date);
+    if (!entry) return undefined;
+    this.closedDaysCache.delete(date);
+    this.closedDaysCache.set(date, entry);
+    return entry;
+  }
+
+  _collectDateRange(from, to) {
+    if (!isDateKey(from) || !isDateKey(to) || from > to) return null;
+    const span =
+      Math.round(
+        (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+          86_400_000,
+      ) + 1;
+    if (span <= 0 || span > MAX_CLOSED_DAY_CACHE_ENTRIES) return null;
+    const dates = new Array(span);
+    let cursor = from;
+    for (let i = 0; i < span; i++) {
+      dates[i] = cursor;
+      cursor = addDays(cursor, 1);
+    }
+    return dates;
   }
 
   run(action, signal) {
@@ -885,6 +866,7 @@ export class PdksClient {
 
   async login(username, password) {
     this.self = null;
+    this.clearCaches();
     const page = await this.request(LOGIN_PATH);
     const form = readForm(page.html, page.url);
     form.fields.set("tbUserName", username);
@@ -894,9 +876,7 @@ export class PdksClient {
     try {
       await this.request(form.url, form.fields);
       await this.verify();
-      this.self.accountKey = createHash("sha256")
-        .update(JSON.stringify(["pofis:pofi-account:v1", this.origin, accountUsername(username)]))
-        .digest("hex");
+      this.self.accountKey = deriveAccountKey(this.origin, username);
     } finally {
       form.fields.delete("tbUserName");
       form.fields.delete("tbPassword");
@@ -932,34 +912,134 @@ export class PdksClient {
     return "postback";
   }
 
-  report(id, from, to, { signal } = {}) {
+  report(id, from, to, { signal, bypassCache = false, clone = true } = {}) {
     if (!isOwnReport(id))
       return Promise.reject(
         new PdksError(ui.apiErrors.invalidPerson, "INVALID_INPUT", 400),
       );
     if (signal?.aborted) return Promise.reject(signal.reason);
+    const maybeClone = (value) => (clone ? structuredClone(value) : value);
     const now = this.clock();
-    const key = JSON.stringify([id, from, to, dateKey(now)]);
-    const cached = this.reportCacheMap?.get(key);
-    if (cached) {
-      if (cached.expiresAt > now) {
+    const today = dateKey(now);
+    const closedCutoff = addDays(today, -CLOSED_DAY_SAFETY_LAG_DAYS);
+    const dates = this._collectDateRange(from, to);
+    const key = JSON.stringify([id, from, to, today]);
+
+    if (!bypassCache) {
+      const cached = this.reportCacheMap?.get(key);
+      if (cached) {
+        if (cached.expiresAt > now) {
+          this.reportCacheMap.delete(key);
+          this.reportCacheMap.set(key, cached);
+          this.reportCache = cached;
+          return Promise.resolve(maybeClone(cached.value));
+        }
         this.reportCacheMap.delete(key);
-        this.reportCacheMap.set(key, cached);
-        this.reportCache = cached;
-        return Promise.resolve(structuredClone(cached.value));
+      } else if (this.reportCache?.key === key && this.reportCache.expiresAt > now) {
+        return Promise.resolve(maybeClone(this.reportCache.value));
       }
-      this.reportCacheMap.delete(key);
-    } else if (this.reportCache?.key === key && this.reportCache.expiresAt > now) {
-      return Promise.resolve(structuredClone(this.reportCache.value));
+
+      if (
+        this.self?.name &&
+        dates &&
+        to <= closedCutoff &&
+        dates.every((d) => this.closedDaysCache.has(d))
+      ) {
+        const passages = [];
+        let maxFetchedAtMs = -1;
+        let maxFetchedAt = new Date(now).toISOString();
+        for (let i = 0; i < dates.length; i++) {
+          const entry = this._touchClosedDay(dates[i]);
+          if (entry.passages.length > 0) passages.push(...entry.passages);
+          if (entry.fetchedAtMs > maxFetchedAtMs) {
+            maxFetchedAtMs = entry.fetchedAtMs;
+            maxFetchedAt = entry.fetchedAt;
+          }
+        }
+        return Promise.resolve(
+          maybeClone({
+            person: {
+              id,
+              name: this.self.name,
+              unit: this.self.unit,
+              title: this.self.title,
+            },
+            from,
+            to,
+            passages,
+            fetchedAt: maxFetchedAt,
+          }),
+        );
+      }
     }
+
+    const pendingKey = bypassCache ? `bypass:${key}` : key;
     const pending = (this.pendingReports ||= new Map());
-    let entry = pending.get(key);
+    let entry = pending.get(pendingKey);
     if (!entry) {
       const controller = new AbortController();
       const promise = this.run(async () => {
+        const runToday = dateKey(this.clock());
+        const runClosedCutoff = addDays(runToday, -CLOSED_DAY_SAFETY_LAG_DAYS);
         const person = await this.personalProfile(controller.signal);
-        const passages = await this.personalPassages(from, to, controller.signal);
-        return {
+        let fetchFrom = from;
+        let fetchTo = to;
+        if (!bypassCache && dates) {
+          let firstMissing = null;
+          let lastMissing = null;
+          for (let i = 0; i < dates.length; i++) {
+            const d = dates[i];
+            if (d > runClosedCutoff || !this.closedDaysCache.has(d)) {
+              if (firstMissing === null) firstMissing = d;
+              lastMissing = d;
+            }
+          }
+          fetchFrom = firstMissing;
+          fetchTo = lastMissing;
+        }
+
+        let passages;
+        let fresh = [];
+        let assembledFromCacheOnly = false;
+        let cacheOnlyFetchedAt = "";
+        if (fetchFrom === null || fetchTo === null) {
+          assembledFromCacheOnly = true;
+          passages = [];
+          let maxFetchedAtMs = -1;
+          for (let i = 0; i < dates.length; i++) {
+            const cachedDay = this._touchClosedDay(dates[i]);
+            if (cachedDay?.passages.length) passages.push(...cachedDay.passages);
+            if (cachedDay && cachedDay.fetchedAtMs > maxFetchedAtMs) {
+              maxFetchedAtMs = cachedDay.fetchedAtMs;
+              cacheOnlyFetchedAt = cachedDay.fetchedAt;
+            }
+          }
+        } else {
+          fresh = await this.personalPassages(fetchFrom, fetchTo, controller.signal);
+          if (!dates || (fetchFrom === from && fetchTo === to)) {
+            passages = fresh;
+          } else {
+            passages = [];
+            let insertedFresh = false;
+            for (let i = 0; i < dates.length; i++) {
+              const d = dates[i];
+              if (d < fetchFrom || d > fetchTo) {
+                const cachedDay = this._touchClosedDay(d);
+                if (cachedDay?.passages.length) passages.push(...cachedDay.passages);
+              } else if (!insertedFresh) {
+                insertedFresh = true;
+                if (fresh.length) passages.push(...fresh);
+              }
+            }
+          }
+        }
+
+        const completedAtMs = this.clock();
+        const fetchedAt =
+          assembledFromCacheOnly && cacheOnlyFetchedAt
+            ? cacheOnlyFetchedAt
+            : new Date(completedAtMs).toISOString();
+        const value = {
           person: {
             id,
             name: person.name,
@@ -969,40 +1049,95 @@ export class PdksClient {
           from,
           to,
           passages,
-          fetchedAt: new Date(this.clock()).toISOString(),
+          fetchedAt,
+        };
+        return {
+          value,
+          fetchFrom,
+          fetchTo,
+          fresh,
+          closedCutoff: runClosedCutoff,
+          completedAtMs,
+          assembledFromCacheOnly,
         };
       }, controller.signal)
-        .then((value) => {
+        .then((outcome) => {
           if (!this.signal?.aborted && !controller.signal.aborted) {
-            const cacheEntry = {
-              key,
-              expiresAt: this.clock() + SOURCE_POLICY.reportCacheMs,
-              value,
-            };
-            const map = (this.reportCacheMap ||= new Map());
-            for (const [k, item] of map) {
-              if (item.expiresAt <= this.clock()) map.delete(k);
+            const nowAfter = this.clock();
+            if (!outcome.assembledFromCacheOnly) {
+              const cacheEntry = {
+                key,
+                expiresAt: nowAfter + SOURCE_POLICY.reportCacheMs,
+                value: outcome.value,
+              };
+              const map = (this.reportCacheMap ||= new Map());
+              if (bypassCache) {
+                map.clear();
+                this.reportCache = undefined;
+                this.closedDaysCache.clear();
+              } else {
+                for (const [k, item] of map) {
+                  if (item.expiresAt <= nowAfter) map.delete(k);
+                }
+              }
+              map.delete(key);
+              if (map.size >= MAX_REPORT_CACHE_ENTRIES) {
+                const oldest = map.keys().next().value;
+                if (oldest !== undefined) map.delete(oldest);
+              }
+              map.set(key, cacheEntry);
+              this.reportCache = cacheEntry;
             }
-            map.delete(key);
-            if (map.size >= 16) {
-              const oldest = map.keys().next().value;
-              if (oldest !== undefined) map.delete(oldest);
+
+            if (
+              outcome.fetchFrom !== null &&
+              outcome.fetchTo !== null &&
+              outcome.fetchFrom <= outcome.closedCutoff
+            ) {
+              const storeEnd =
+                outcome.fetchTo < outcome.closedCutoff
+                  ? outcome.fetchTo
+                  : outcome.closedCutoff;
+              const storeDates = this._collectDateRange(
+                outcome.fetchFrom,
+                storeEnd,
+              );
+              if (storeDates) {
+                const grouped = new Map();
+                for (let i = 0; i < outcome.fresh.length; i++) {
+                  const row = outcome.fresh[i];
+                  if (row.date < outcome.fetchFrom || row.date > storeEnd) continue;
+                  let list = grouped.get(row.date);
+                  if (!list) {
+                    list = [];
+                    grouped.set(row.date, list);
+                  }
+                  list.push(row);
+                }
+                for (let i = 0; i < storeDates.length; i++) {
+                  const d = storeDates[i];
+                  this._setClosedDay(
+                    d,
+                    grouped.get(d) ?? [],
+                    outcome.value.fetchedAt,
+                    outcome.completedAtMs,
+                  );
+                }
+              }
             }
-            map.set(key, cacheEntry);
-            this.reportCache = cacheEntry;
           }
-          return value;
+          return outcome.value;
         })
         .finally(() => {
-          if (pending.get(key) === entry) pending.delete(key);
+          if (pending.get(pendingKey) === entry) pending.delete(pendingKey);
         });
       promise.catch(() => {});
       entry = { promise, controller, subscribers: 0 };
-      pending.set(key, entry);
+      pending.set(pendingKey, entry);
     }
     entry.subscribers++;
     if (!signal) {
-      return entry.promise.then((value) => structuredClone(value));
+      return entry.promise.then((value) => maybeClone(value));
     }
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -1011,7 +1146,7 @@ export class PdksClient {
         settled = true;
         entry.subscribers--;
         if (entry.subscribers <= 0) {
-          if (pending.get(key) === entry) pending.delete(key);
+          if (pending.get(pendingKey) === entry) pending.delete(pendingKey);
           entry.controller.abort(signal.reason);
         }
         reject(signal.reason);
@@ -1022,7 +1157,7 @@ export class PdksClient {
           if (settled) return;
           settled = true;
           signal.removeEventListener("abort", onAbort);
-          resolve(structuredClone(value));
+          resolve(maybeClone(value));
         },
         (error) => {
           if (settled) return;
@@ -1048,8 +1183,7 @@ export class PdksClient {
     const fields = dateFields(form, from, to);
     const prefix =
       "ctl00$ContentPlaceHolder1$RpFiltrelemeKurallari$FLSonGecisler";
-    const button = form.$(`input[name="${prefix}$btnGoruntule"]`).attr("name");
-    if (!button || !fields.has(`${prefix}$cbTumIslemNoktalari`))
+    if (!form.inputNames.has(`${prefix}$btnGoruntule`) || !fields.has(`${prefix}$cbTumIslemNoktalari`))
       throw new PdksError(
         ui.sourceErrors.reportButtonUnreadable,
         "SOURCE_CHANGED",

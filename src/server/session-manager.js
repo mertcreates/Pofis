@@ -2,7 +2,8 @@ import { SESSION_POLICY } from "../domain/rules/session-policy";
 import { isAccountKey, loginUsername } from "../domain/rules/account-identity";
 import { randomBytes } from "node:crypto";
 import { CookieJar } from "tough-cookie";
-import { PdksClient, PdksError } from "./pdks.js";
+import { PdksClient, PdksError, PDKS_ORIGIN, deriveAccountKey } from "./pdks.js";
+import { KkysClient, KkysError } from "./kkys";
 import { createSessionStorage, validSessionId } from "./session-storage.js";
 import { ui } from "../lib/ui-text.js";
 import { isSessionExpired } from "../lib/pdks-failure";
@@ -15,6 +16,7 @@ const LEASE_MS = SESSION_POLICY.leaseMs;
 // Dependencies are explicit so authentication can be proved without a real PDKS session.
 export function createSessionManager({
   createClient = () => new PdksClient(),
+  createKkysClient = () => new KkysClient(),
   storage = createSessionStorage(null),
   clock = Date.now,
   sessions = new Map(),
@@ -22,6 +24,7 @@ export function createSessionManager({
 } = {}) {
   const loading = new Map();
   const commits = new WeakMap();
+  const kkysLoginNames = new WeakMap();
   let nextDiskCleanup = clock() + SESSION_POLICY.diskCleanupMs;
   let maintenance;
   function saveSession(id, session) {
@@ -125,7 +128,10 @@ export function createSessionManager({
     const session = sessions.get(id);
     session?.controller?.abort();
     session?.keepAlive?.controller?.abort();
+    session?.kkys?.controller?.abort();
     if (session) {
+      session.kkys = null;
+      kkysLoginNames.delete(session);
       session.client.onRequest = undefined;
       session.client.onStateChange = undefined;
     }
@@ -317,6 +323,7 @@ export function createSessionManager({
     delete body.username;
     delete body.password;
     let client;
+    let verifiedLoginName;
     try {
       if (
         !username ||
@@ -334,6 +341,7 @@ export function createSessionManager({
       await client.login(username, password);
       if (!isAccountKey(client.self?.accountKey))
         throw new Error(ui.internalErrors.invalidSessionRecord);
+      verifiedLoginName = username;
     } finally {
       username = undefined;
       password = undefined;
@@ -342,6 +350,8 @@ export function createSessionManager({
     const session = { id, client, expiresAt: clock() + SESSION_SECONDS * 1000 };
     await saveSession(id, session);
     sessions.set(id, session);
+    if (verifiedLoginName) kkysLoginNames.set(session, verifiedLoginName);
+    verifiedLoginName = undefined;
     attachStorage(id, session);
     startTimer();
     return id;
@@ -387,6 +397,89 @@ export function createSessionManager({
     });
   }
 
+  async function getAnnualLeave(session, { signal, bypassCache = false } = {}) {
+    assertActive(session);
+    const loginName = kkysLoginNames.get(session);
+    const requiresUsername = !(typeof loginName === "string" && loginName);
+    if (!session.kkys) {
+      return { connected: false, reason: "not-connected", requiresUsername };
+    }
+    try {
+      const data = await session.kkys.client.fetchAnnualLeave({ signal, bypassCache, clone: false });
+      assertActive(session);
+      return { connected: true, data };
+    } catch (error) {
+      assertActive(session);
+      if (error instanceof KkysError && error.code === "KKYS_SESSION_EXPIRED") {
+        session.kkys?.controller?.abort();
+        session.kkys = null;
+        return { connected: false, reason: "kkys-session-expired", requiresUsername };
+      }
+      throw error;
+    }
+  }
+
+  async function connectAnnualLeave(session, body, { signal } = {}) {
+    assertActive(session);
+    const rawUsername = body && typeof body === "object" ? body.username : undefined;
+    let password = body && typeof body === "object" ? body.password : undefined;
+    if (body && typeof body === "object") {
+      delete body.username;
+      delete body.password;
+    }
+
+    let username;
+    let controller;
+    try {
+      if (typeof password !== "string" || !password || password.length > SESSION_POLICY.maxPasswordLength) {
+        throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+      }
+
+      if (typeof rawUsername === "string" && rawUsername.trim()) {
+        if (rawUsername.length > SESSION_POLICY.maxUsernameLength) {
+          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+        }
+        const normalized = loginUsername(rawUsername);
+        if (!normalized) {
+          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+        }
+        const origin = session.client.origin || PDKS_ORIGIN;
+        if (deriveAccountKey(origin, normalized) !== session.client.self?.accountKey) {
+          throw new KkysError(ui.annualLeaveErrors.accountMismatch, "KKYS_ACCOUNT_MISMATCH", 403);
+        }
+        username = normalized;
+      } else {
+        const storedLoginName = kkysLoginNames.get(session);
+        if (typeof storedLoginName === "string" && storedLoginName) {
+          username = storedLoginName;
+        } else {
+          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+        }
+      }
+
+      const client = createKkysClient();
+      controller = new AbortController();
+      client.signal = session.controller
+        ? AbortSignal.any([controller.signal, session.controller.signal])
+        : controller.signal;
+
+      await client.login(username, password, { signal });
+      assertActive(session);
+      const data = await client.fetchAnnualLeave({ signal, bypassCache: true, clone: false });
+      assertActive(session);
+
+      session.kkys?.controller?.abort();
+      session.kkys = { client, controller };
+      return { connected: true, data };
+    } catch (error) {
+      controller?.abort();
+      throw error;
+    } finally {
+      username = undefined;
+      password = undefined;
+    }
+  }
+
   return {
     sessionFor,
     requireSession,
@@ -397,5 +490,7 @@ export function createSessionManager({
     checkKeepAlive,
     assertActive,
     commitWhileActive,
+    getAnnualLeave,
+    connectAnnualLeave,
   };
 }

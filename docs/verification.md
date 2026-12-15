@@ -78,6 +78,8 @@ Yetkili PDKS hesaplarıyla paketli Electron'da A hesabının planını ve bildir
 | [Electron plan istemcisi](../src/data/desktop-work-plans.test.ts) | Hesap değişimi, geciken okuma, yazma hatası ve revizyon çakışması. Sıradaki Yeni hafta düzenlemesinin güncel revizyonla kaydedilmesi ve yeniden açıldığında okunması |
 | [Electron React kabulü](../src/data/desktop-work-plans-react.test.ts) ve [rapor bağlayıcısı](../src/data/pdks-plan-session.test.ts) | A → B → A, iki plan tüketicisi, demo ayrımı, geciken rapor ve Dashboard ile Mini’de plan okumayı yeniden deneme. Electron kabulü geçici profil ve sahte HTTP kullanır |
 | [Rapor](../src/domain/report.test.ts) | Ortak gereken süre, kayıt durumu, Pofi, hedef çıkış ve önceki günlerin açığı. Haftalık hedef/plan farkıyla dengeleme, cuma kapatma saati, plan sınırı, rapor tazeliği, ilk giriş, canlı eşik ve kayıtla kapanış |
+| [Yıllık izin (KKYS)](../src/domain/rules/annual-leave.test.ts) | KKYS biçim ayrıştırma, devir ayrımı, birleşik kalan izin toplamı, 180 günlük planlayıcı simülasyonu, uzun tatil fırsatları sıralaması, yıllık/aylık dağılım ve **Mesai planı** önerileri (`bun test src/domain/rules/annual-leave.test.ts src/server/kkys.test.ts src/server/annual-leave-route.test.ts src/components/annual-leave/annual-leave-page.test.tsx`) |
+| [Resmî tatil kataloğu](../src/domain/rules/public-holidays.test.ts) | JSON şema doğrulama, revizyon/tarih önceliği, GitHub ham JSON adaptörü/API'si ve istemci eşitlemesi (`bun test src/domain/rules/public-holidays.test.ts src/app/api/public-holidays/route.test.ts src/data/use-public-holidays.test.ts`) |
 | [Kural mimarisi](../src/domain/rules/rules.test.ts) | Belge/kod sahipliği ve bağımlılık sınırları |
 
 ### Açığı bugün kapatma kabulü
@@ -88,6 +90,11 @@ Yetkili PDKS hesaplarıyla paketli Electron'da A hesabının planını ve bildir
 2. 28 Eylül–4 Ekim haftasında 30 Eylül Çarşamba → Günün akışı 14:45:10 hedef çıkışını gösterir. Haftalık toplamda **Haftalık hedefe kalan**, **Önceki günlerin açığı** (1 sa 48 dk 20 sn) ve **Bugün açığı kapatmak için** (16:33:30) bu sırayla görünür. Masaüstünde ve 375 px genişlikte etiketleri soldan, değerleri sağdan hizalı kontrol edin.
 3. 30 Eylül’de **Anlık ek süre** kontrolünü 2 sa 45 dk'ya çıkarın → saat yerine **Açığı kapattıktan sonra tahmini fazla mesai** görünür ve 9 dk 37 sn'den itibaren artar. Ek süreyi sıfırlayın → saat yeniden görünür.
 4. 7 Ekim Çarşamba → çıkış kaydı açığı 4 dk 46 sn geçtiği için **Açığı kapattıktan sonra fazla mesai** görünür. 9 Ekim Cuma → bilinen önceki günlerin süresiyle haftalık hedef farkı ve açık grubu tutarlı görünür.
+
+### Pofi Mini ve Yıllık izin tarayıcı kabulü
+
+- **Yıllık izin ve tatil planlayıcı:** Menüden **Yıllık izin** açılmadan `/api/annual-leave` isteği gitmemelidir. Açılan **İzin planla** panelinde 3 satırlı gün şeridi renk yanında metin ve kesik çerçeveyle (`İzin`, `½ İzin`, `Tatil`) açık/koyu temada ayırt edilebilmelidir. Windows yüksek DPI ekranda `LeaveDatePicker` açılır penceresi viewport’a sığarken dikey kaydırma çubuğu çıkarmamalıdır.
+- **KKYS hata yalıtımı ve tatil eşitlemesi:** KKYS giriş/bağlantı hatasında etkin PDKS oturumu ve masaüstü hatırlama kaydı korunmalıdır. `/api/public-holidays` cevabı veya yerel önbellek daha yeni revizyon içerdiğinde **Mesai planı** ve **Yıllık izin** ekranları yeniden yükleme gerekmeden güncellenmelidir.
 
 ### Haftalık cetvelden güne geçiş
 
@@ -117,7 +124,7 @@ Beklenen sonuçlar [Planlama kurallarındaki](rules/week-schedule.md) örneklerd
 3. Bir günü iki saatle 7 saate sabitleyin, kalan günlerden birinde yalnız giriş belirleyin. Dağıtımdan önce diğer günlerin süreleri değişmemeli. Eşit dağıtım iki saati belirlenmiş günü korumalı ve uygun tek saatli günün karşı saatini güncellemeli. Aynı girdide son güne dağıtımı ve kapasite yetersizliğini de kontrol edin.
 4. Yeni hafta taslağına saat, izin ve dağıtım ekleyin. Sekme, modal ve sayfa yeniden açıldığında taslak geri gelmeli. Masaüstünde aynı hesabı yeniden açın ve başka hesabın taslağı görmediğini doğrulayın. **Hesabı sıfırla** sonrasında boş taslak yeniden yüklemede korunmalı. **Bu hafta** denemesinde **Bu haftaya uygula** seçili haftanın planını güncellemeden çıkmaz ve uygulandı mesajını gösterir; uygulanmayan Bu hafta denemesi modal kapanınca sona ermeli.
 5. Dar ekranda karttaki saatlerin, saat/dakika alanlarının ve temizleme düğmelerinin yatay taşma yapmadığını kontrol edin. Klavyeyle temizleme düğmelerine erişin ve alanların açık/kapalı durumunu doğrulayın.
-6. Hafta seçici WeekPicker geçmiş haftada **Bu haftaya dön**, Mesai planında **Mesai | Yarım izin | İzinli**, giriş–çıkış raporunda satır içi **İzinli işaretle / İzni kaldır**, [Yemek menüsünde](../src/components/meals/menu-modal.tsx) **Günlük | Haftalık** görünümü ve [Mini kartta](../src/components/mini/mini-dashboard.tsx) açık kapatma + Yenile düğmesi tarayıcıda ve birim testlerde ([hafta seçici](../src/components/dashboard/week-picker.test.tsx), [Mini kart](../src/components/mini/mini-dashboard.test.tsx), [yemek yanıtı](../src/lib/meals/response.test.ts), [yemek rotası](../src/server/meals-route.test.ts), [Planlama](../src/components/week-schedule-preview.test.tsx), [Rapor](../src/components/attendance/report-table.test.tsx)) doğrulanır.
+6. Hafta seçici WeekPicker geçmiş haftada **Bu haftaya dön**, Mesai planında **Mesai | Yarım izin | İzinli**, giriş–çıkış raporunda satır içi **İzinli işaretle / İzni kaldır**, [Yemek menüsünde](../src/components/meals/menu-modal.tsx) bugünün menüsü ve [Mini kartta](../src/components/mini/mini-dashboard.tsx) açık kapatma + Yenile düğmesi tarayıcıda ve birim testlerde ([hafta seçici](../src/components/dashboard/week-picker.test.tsx), [Mini kart](../src/components/mini/mini-dashboard.test.tsx), [yemek yanıtı](../src/lib/meals/response.test.ts), [yemek rotası](../src/server/meals-route.test.ts), [Planlama](../src/components/week-schedule-preview.test.tsx), [Rapor](../src/components/attendance/report-table.test.tsx)) doğrulanır.
 
 ## Tarayıcı ve gerçek kaynak
 
@@ -193,7 +200,7 @@ Davranışın sahibi [masaüstü rehberi](desktop.md#pofi-mini-ve-macos-menü-ç
 | [Senaryo kabulü](../scripts/electron/scenario-acceptance.cjs) | Yerelde gerçek Electron'da sürüm, uygulama kökü ve simge; gizli hazırlık ve aynı pencerenin gösterilmesi, macOS'ta gizli uygulamadan Mini açılışı, tema/plan senkronizasyonu, sekiz mesai senaryosu, bağlantı/oturum toparlanması, native menü, sandbox ve kapanış |
 | [Smoke](../scripts/electron/smoke.cjs) | Mini açılışı, sabitleme, IPC köprüsü ve ana pencereye dönüş |
 
-macOS pencere yarışını yerelde `bun test ./tests/local/mini-window-macos.test.cjs` ile çalıştırın; bu kontrol sürüm akışına ve pakete dahil değildir.
+macOS pencere yarışını yerelde `bun test ./tests/local/mini-window-macos.test.cjs` ile çalıştırın; bu kontrol sürüm akışına ve pakete dâhil değildir.
 
 Güncel paketle senaryo kabulünü çalıştırın:
 

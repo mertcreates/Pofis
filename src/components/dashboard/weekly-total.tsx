@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import type { DayReport } from "@/domain/attendance";
 import { dateKey, weekday } from "@/domain/rules/calendar";
 import { publicHolidayForDate } from "@/domain/rules/public-holidays";
@@ -12,6 +12,60 @@ import { Tooltip } from "../tooltip";
 import { stateLabel } from "../attendance/labels";
 import { weeklyRuler } from "./weekly-ruler";
 import "./weekly-total.css";
+
+const WeeklyRulerSegment = memo(function WeeklyRulerSegment({
+  day,
+  recorded,
+  filled,
+  onLeave,
+  halfLeave,
+  today,
+  onSelectDay,
+}: {
+  day: DayReport;
+  recorded: number;
+  filled: number;
+  onLeave: boolean;
+  halfLeave: boolean;
+  today: string;
+  onSelectDay: (date: string) => void;
+}) {
+  const name = ui.weekdays[weekday(day.date)];
+  const holiday = publicHolidayForDate(day.date);
+  const fullHoliday = onLeave && holiday?.kind === "full";
+  const halfHoliday = halfLeave && holiday?.kind === "half";
+  const known = day.recordedSeconds !== null || day.liveSeconds !== null;
+  const isToday = day.date === today;
+  const future = day.date > today && !known;
+  const status = day.state === "missing" || day.state === "uncertain" ? stateLabel(day, false) : null;
+  const actual = known ? durationText(day.source.total) : ui.noRecordedDuration;
+  const heading = isToday ? `${name.long} · ${ui.today}` : name.long;
+  const worked = `${ui.workedDurationLabel}: ${actual}`;
+  const leaveLabel = fullHoliday ? `${holiday!.name} · ${ui.planner.publicHoliday}` : ui.planner.onLeave;
+  const baseDetail = onLeave ? `${leaveLabel}${known ? `, ${worked}` : ""}` : future
+    ? ui.plannedDuration(durationText(day.source.dailyGoalSeconds))
+    : `${worked}, ${ui.targetLabel}: ${durationText(day.source.dailyGoalSeconds)}`;
+  const detail = halfLeave ? `${halfHoliday ? `${holiday!.name} · ${ui.planner.halfPublicHoliday}` : ui.planner.halfLeave}, ${baseDetail}` : baseDetail;
+  const action = day.date < today ? ui.openDayRecords(name.long) : ui.openDayPlan(name.long);
+  return <Tooltip className={`weekly-ruler-day${isToday ? " is-today" : ""}${future ? " is-future" : ""}${halfLeave ? " is-half-leave" : ""}`}
+    onActivate={() => onSelectDay(day.date)}
+    label={`${heading}, ${status ? `${status}, ` : ""}${detail}. ${action}`} content={<>
+    <span className="pofis-tooltip-heading">{heading}</span>
+    {holiday && (fullHoliday || halfHoliday) && <span>{holiday.name}</span>}
+    {onLeave && <span>{fullHoliday ? ui.planner.publicHoliday : ui.planner.onLeave}</span>}
+    {halfLeave && <span>{halfHoliday ? ui.planner.halfPublicHoliday : ui.planner.halfLeave}</span>}
+    {status && <span>{status}</span>}
+    {future && !onLeave ? <span>{detail}</span> : <>
+      {(!onLeave || known) && <span>{ui.workedDurationLabel}<b>{actual}</b></span>}
+      {!onLeave && <span>{ui.targetLabel}<b>{durationText(day.source.dailyGoalSeconds)}</b></span>}
+    </>}
+  </>}>
+    {onLeave ? <span className="weekly-ruler-tick weekly-ruler-leave" aria-hidden="true">{fullHoliday ? ui.planner.publicHolidayShort : ui.planner.onLeave}</span>
+      : <span className={`weekly-ruler-tick${halfLeave ? " is-half-leave" : ""}`} aria-hidden="true" style={{ "--ruler-recorded": `${recorded * 100}%`, "--ruler-filled": `${filled * 100}%` } as CSSProperties} />}
+    <span className="weekly-ruler-day-label" aria-hidden="true">{name.short}</span>
+    {onLeave && known && day.source.total > 0 && <span className="weekly-ruler-leave-duration" aria-hidden="true">{day.source.total < 60 ? ui.lessThanMinute : durationText(day.source.total, false)}</span>}
+  </Tooltip>;
+});
 
 export function WeeklyTotal({ days, target, summary, isCurrent, leaveDays, halfLeaveDays = [], today, onSelectDay }: {
   days: DayReport[];
@@ -54,44 +108,18 @@ export function WeeklyTotal({ days, target, summary, isCurrent, leaveDays, halfL
     </div>
     {segments.length > 0 && <>
       <div className="weekly-ruler" style={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}>
-        {segments.map(segment => {
-          const { day, onLeave, halfLeave } = segment;
-          const name = ui.weekdays[weekday(day.date)];
-          const holiday = publicHolidayForDate(day.date);
-          const fullHoliday = onLeave && holiday?.kind === "full";
-          const halfHoliday = halfLeave && holiday?.kind === "half";
-          const known = day.recordedSeconds !== null || day.liveSeconds !== null;
-          const isToday = day.date === today;
-          const future = day.date > today && !known;
-          const status = day.state === "missing" || day.state === "uncertain" ? stateLabel(day, false) : null;
-          const actual = known ? durationText(day.source.total) : ui.noRecordedDuration;
-          const heading = isToday ? `${name.long} · ${ui.today}` : name.long;
-          const worked = `${ui.workedDurationLabel}: ${actual}`;
-          const leaveLabel = fullHoliday ? `${holiday!.name} · ${ui.planner.publicHoliday}` : ui.planner.onLeave;
-          const baseDetail = onLeave ? `${leaveLabel}${known ? `, ${worked}` : ""}` : future
-            ? ui.plannedDuration(durationText(day.source.dailyGoalSeconds))
-            : `${worked}, ${ui.targetLabel}: ${durationText(day.source.dailyGoalSeconds)}`;
-          const detail = halfLeave ? `${halfHoliday ? `${holiday!.name} · ${ui.planner.halfPublicHoliday}` : ui.planner.halfLeave}, ${baseDetail}` : baseDetail;
-          const action = day.date < today ? ui.openDayRecords(name.long) : ui.openDayPlan(name.long);
-          return <Tooltip key={day.date} className={`weekly-ruler-day${isToday ? " is-today" : ""}${future ? " is-future" : ""}${halfLeave ? " is-half-leave" : ""}`}
-            onActivate={() => onSelectDay(day.date)}
-            label={`${heading}, ${status ? `${status}, ` : ""}${detail}. ${action}`} content={<>
-            <span className="pofis-tooltip-heading">{heading}</span>
-            {holiday && (fullHoliday || halfHoliday) && <span>{holiday.name}</span>}
-            {onLeave && <span>{fullHoliday ? ui.planner.publicHoliday : ui.planner.onLeave}</span>}
-            {halfLeave && <span>{halfHoliday ? ui.planner.halfPublicHoliday : ui.planner.halfLeave}</span>}
-            {status && <span>{status}</span>}
-            {future && !onLeave ? <span>{detail}</span> : <>
-              {(!onLeave || known) && <span>{ui.workedDurationLabel}<b>{actual}</b></span>}
-              {!onLeave && <span>{ui.targetLabel}<b>{durationText(day.source.dailyGoalSeconds)}</b></span>}
-            </>}
-          </>}>
-            {onLeave ? <span className="weekly-ruler-tick weekly-ruler-leave" aria-hidden="true">{fullHoliday ? ui.planner.publicHolidayShort : ui.planner.onLeave}</span>
-              : <span className={`weekly-ruler-tick${halfLeave ? " is-half-leave" : ""}`} aria-hidden="true" style={{ "--ruler-recorded": `${segment.recorded * 100}%`, "--ruler-filled": `${segment.filled * 100}%` } as CSSProperties} />}
-            <span className="weekly-ruler-day-label" aria-hidden="true">{name.short}</span>
-            {onLeave && known && day.source.total > 0 && <span className="weekly-ruler-leave-duration" aria-hidden="true">{day.source.total < 60 ? ui.lessThanMinute : durationText(day.source.total, false)}</span>}
-          </Tooltip>;
-        })}
+        {segments.map(segment => (
+          <WeeklyRulerSegment
+            key={segment.day.date}
+            day={segment.day}
+            recorded={segment.recorded}
+            filled={segment.filled}
+            onLeave={segment.onLeave}
+            halfLeave={segment.halfLeave}
+            today={today}
+            onSelectDay={onSelectDay}
+          />
+        ))}
       </div>
     </>}
     <div className="weekly-total-footer">

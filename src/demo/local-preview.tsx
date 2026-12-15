@@ -1,14 +1,42 @@
-import { useState } from "react";
-import { emptyWorkPlans, hasSpecialWeek, changeWeekPlan, changeDefaultPlan, changeWeekLockedDays, changeWeekTime, resolveWeekTimes, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays } from "@/domain/rules/work-plan";
+import { useMemo, useState } from "react";
+import {
+  emptyWorkPlans,
+  hasSpecialWeek,
+  changeWeekPlan,
+  changeDefaultPlan,
+  changeWeekLockedDays,
+  changeWeekTime,
+  clearConflictingLeaveDays,
+  resolveWeekTimes,
+  resolveStoredPlan,
+  resolveStoredTarget,
+  resolveLeaveDays,
+  resolveHalfLeaveDays,
+  resolveZeroOpenDays,
+  resolveUserLockedDays,
+  type WorkPlans,
+} from "@/domain/rules/work-plan";
+import {
+  applyLeaveDatesToPlans,
+  buildLeavePlanSuggestions,
+  findStalePlanLeaves,
+  removeLeaveDatesFromPlans,
+} from "@/domain/rules/annual-leave";
 import { defaultNotebookDate, pofiNotebookDates } from "@/domain/rules/notebook-calendar";
 import type { OfficeRhythmSummary } from "@/domain/rules/office-rhythm";
 import { releaseHighlights } from "@/domain/changelog";
-import { weekStart } from "@/domain/rules/calendar";
-import type { Report } from "@/domain/report";
+import { addDays, weekStart } from "@/domain/rules/calendar";
+import { presentReport, type Report } from "@/domain/report";
 import { changelog as bundledChangelog } from "@/data/changelog";
+import type { AnnualLeaveState } from "@/data/use-annual-leave";
 import type { CampaignsState } from "@/data/use-campaigns";
+import type { MealDemoLoader } from "@/data/use-meal-menu";
 import type { OfficeRhythmState } from "@/data/use-office-rhythm";
+import { AnnualLeaveView } from "@/components/annual-leave/annual-leave-page";
+import { formatCompactDateList } from "@/components/annual-leave/format";
 import { CampaignsView } from "@/components/campaigns/campaigns-page";
+import { WeekLeaveBanner } from "@/components/dashboard/week-leave-banner";
+import { MealMenuModal } from "@/components/meals/menu-modal";
 import { PlanEditor } from "@/components/plan-editor";
 import { PofiMoments } from "@/components/pofi/moments";
 import { PofiRhythmView } from "@/components/pofi/rhythm";
@@ -20,23 +48,65 @@ import {
   WhatsNewBanner,
   type DesktopUpdate,
 } from "@/components/shell/desktop-update";
+import { createDemoAnnualLeaveData } from "./annual-leave";
 import { demoCampaigns } from "./campaigns";
+import { createDemoMealLoader, findDemoMealMenu } from "./meals";
 import { ui } from "@/lib/ui-text.js";
 import "@/components/pofi/room.css";
 import "@/components/campaigns/campaigns.css";
+import "@/components/annual-leave/annual-leave.css";
 
 type DemoLocalScenario =
   | "plan-holidays"
   | "plan-holiday-uncovered"
   | "plan-storage"
+  | "week-leave-banner"
   | "notebook"
   | "moments-empty"
   | "rhythm-states"
   | "campaigns-states"
-  | "desktop-update";
+  | "annual-leave-states"
+  | "desktop-update"
+  | "meal-states";
 
 type RhythmPreviewMode = "loading" | "insufficient" | "error";
 type CampaignPreviewMode = "loading" | "error" | "refreshError" | "empty";
+type WeekLeavePreviewMode = "conflict" | "reminder" | "today";
+type AnnualLeavePreviewMode = "stalePlan" | "loading" | "connect" | "error" | "refreshError";
+type MealPreviewMode = "loaded" | "empty" | "error";
+
+const WEEK_LEAVE_PREVIEW_WEEK = "2026-10-12";
+const WEEK_LEAVE_PREVIEW_TODAY = "2026-10-15";
+const WEEK_LEAVE_PREVIEW_NOW = Date.parse("2026-10-15T14:00:00+03:00");
+
+function seedWeekLeavePlans(mode: WeekLeavePreviewMode): WorkPlans {
+  const date = mode === "conflict" ? "2026-10-13" : mode === "today" ? "2026-10-15" : "2026-10-16";
+  return applyLeaveDatesToPlans(emptyWorkPlans(), [date]);
+}
+
+function seedAnnualLeavePlans(today: string): WorkPlans {
+  const data = createDemoAnnualLeaveData(today);
+  const cancelled = data.records.find((record) => record.id === "demo-leave-cancelled");
+  if (!cancelled) return emptyWorkPlans();
+  return applyLeaveDatesToPlans(emptyWorkPlans(), [cancelled.startDate, addDays(cancelled.startDate, 1)]);
+}
+
+function createRichDemoAnnualLeaveData(today: string) {
+  const base = createDemoAnnualLeaveData(today);
+  return {
+    ...base,
+    summary: {
+      ...base.summary,
+      unionLeaveRemainingDays: 2,
+      compTime: {
+        earnedDays: 1,
+        usedDays: 0,
+        status: "Aktif",
+        lastUseDate: `${today.slice(0, 4)}-12-31`,
+      },
+    },
+  };
+}
 
 const SAMPLE_DESKTOP_UPDATE: DesktopUpdate = {
   currentVersion: "1.3.0",
@@ -98,8 +168,321 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   const [plans, setPlans] = useState(emptyWorkPlans);
   const [rhythmMode, setRhythmMode] = useState<RhythmPreviewMode>("loading");
   const [campaignMode, setCampaignMode] = useState<CampaignPreviewMode>("loading");
+  const [weekLeaveMode, setWeekLeaveMode] = useState<WeekLeavePreviewMode>("conflict");
+  const [weekLeavePlans, setWeekLeavePlans] = useState<WorkPlans>(() => seedWeekLeavePlans("conflict"));
+  const [weekLeaveDismissed, setWeekLeaveDismissed] = useState<readonly number[] | null>(null);
+  const [weekLeaveStatus, setWeekLeaveStatus] = useState("");
+  const [weekLeavePlanDate, setWeekLeavePlanDate] = useState<string | null>(null);
+  const [leaveMode, setLeaveMode] = useState<AnnualLeavePreviewMode>("stalePlan");
+  const [leavePlans, setLeavePlans] = useState<WorkPlans>(() => seedAnnualLeavePlans(today));
+  const [dismissedLeaveIds, setDismissedLeaveIds] = useState<readonly string[]>([]);
+  const [leaveShowCancelled, setLeaveShowCancelled] = useState(false);
+  const [leaveAppliedMessage, setLeaveAppliedMessage] = useState("");
+  const [leaveUndoState, setLeaveUndoState] = useState<{ recordId: string; dates: string[] } | null>(null);
+  const [leaveConnectNote, setLeaveConnectNote] = useState("");
+  const [mealMode, setMealMode] = useState<MealPreviewMode>("loaded");
+  const [mealModalOpen, setMealModalOpen] = useState(false);
   const [changelogVersion, setChangelogVersion] = useState<string | null>(null);
   const text = ui.demo.notices;
+
+  const weekLeavePresentation = useMemo(() => {
+    const previewReport: Report = {
+      person: { id: "demo", name: ui.demoMessages.person, title: "", unit: "" },
+      from: WEEK_LEAVE_PREVIEW_WEEK,
+      to: addDays(WEEK_LEAVE_PREVIEW_WEEK, 6),
+      fetchedAt: new Date(WEEK_LEAVE_PREVIEW_NOW).toISOString(),
+      passages: [
+        { date: "2026-10-12", time: "08:50:00", direction: "in" },
+        { date: "2026-10-12", time: "16:50:00", direction: "out" },
+        { date: "2026-10-13", time: "08:50:00", direction: "in" },
+        { date: "2026-10-13", time: "16:50:00", direction: "out" },
+        { date: "2026-10-14", time: "08:50:00", direction: "in" },
+        { date: "2026-10-14", time: "16:50:00", direction: "out" },
+      ],
+    };
+    return presentReport(
+      previewReport,
+      resolveStoredPlan(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK),
+      WEEK_LEAVE_PREVIEW_NOW,
+      false,
+    );
+  }, [weekLeavePlans]);
+
+  const richLeaveData = useMemo(() => createRichDemoAnnualLeaveData(today), [today]);
+
+  if (scenario === "week-leave-banner") {
+    const currentLeaveDays = resolveLeaveDays(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK);
+    const currentTargetSeconds = resolveStoredTarget(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK);
+    const resetWeekLeavePreview = (mode: WeekLeavePreviewMode) => {
+      setWeekLeaveMode(mode);
+      setWeekLeavePlans(seedWeekLeavePlans(mode));
+      setWeekLeaveDismissed(null);
+      setWeekLeaveStatus("");
+      setWeekLeavePlanDate(null);
+    };
+
+    return (
+      <>
+        <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["week-leave-banner"]}>
+          {(["conflict", "reminder", "today"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={weekLeaveMode === mode}
+              onClick={() => resetWeekLeavePreview(mode)}
+            >
+              {text.weekLeaveModes[mode]}
+            </button>
+          ))}
+        </div>
+        <div className="demo-local-surface">
+          <WeekLeaveBanner
+            days={weekLeavePresentation.days}
+            week={WEEK_LEAVE_PREVIEW_WEEK}
+            today={WEEK_LEAVE_PREVIEW_TODAY}
+            isCurrent
+            targetSeconds={currentTargetSeconds}
+            defaultPlan={weekLeavePlans.defaultPlan}
+            leaveDays={currentLeaveDays}
+            dismissedDays={weekLeaveDismissed}
+            onClearConflicts={(conflictDays) => {
+              setWeekLeavePlans((current) =>
+                clearConflictingLeaveDays(current, WEEK_LEAVE_PREVIEW_WEEK, conflictDays),
+              );
+              setWeekLeaveStatus(text.weekLeaveConflictCleared);
+            }}
+            onOpenPlan={(date) => setWeekLeavePlanDate(date)}
+            onDismiss={(days) => {
+              setWeekLeaveDismissed([...days]);
+              setWeekLeaveStatus(text.weekLeaveDismissed);
+            }}
+          />
+        </div>
+        <p className="demo-notice-help">{text.localHelp}</p>
+        <p className="demo-notice-help">{text.weekLeaveBannerHelp}</p>
+        {weekLeaveStatus && (
+          <p className="demo-notice-help" role="status">{weekLeaveStatus}</p>
+        )}
+        {(weekLeaveStatus || currentLeaveDays.length === 0) && (
+          <button
+            className="demo-preview-open"
+            type="button"
+            onClick={() => resetWeekLeavePreview(weekLeaveMode)}
+          >
+            {text.weekLeaveReset}
+          </button>
+        )}
+        {weekLeavePlanDate && (
+          <PlanEditor
+            week={WEEK_LEAVE_PREVIEW_WEEK}
+            today={WEEK_LEAVE_PREVIEW_TODAY}
+            initialDate={weekLeavePlanDate}
+            plan={resolveStoredPlan(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            defaultPlan={weekLeavePlans.defaultPlan}
+            days={weekLeavePresentation.days}
+            targetSeconds={currentTargetSeconds}
+            leaveDays={currentLeaveDays}
+            halfLeaveDays={resolveHalfLeaveDays(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            zeroOpenDays={resolveZeroOpenDays(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            userLockedDays={resolveUserLockedDays(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            times={resolveWeekTimes(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            onSetTime={(day, time) => {
+              setWeekLeavePlans((current) => changeWeekTime(current, WEEK_LEAVE_PREVIEW_WEEK, day, time));
+              return true;
+            }}
+            onSetLockedDays={(days, nextPlan) => {
+              setWeekLeavePlans((current) =>
+                changeWeekLockedDays(current, WEEK_LEAVE_PREVIEW_WEEK, days, nextPlan),
+              );
+              return true;
+            }}
+            special={hasSpecialWeek(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK)}
+            ready
+            error=""
+            onClose={() => setWeekLeavePlanDate(null)}
+            onSave={(next, nextTarget, nextLeaves, nextHalfLeaves) => {
+              setWeekLeavePlans((current) =>
+                changeWeekPlan(current, WEEK_LEAVE_PREVIEW_WEEK, next, [], nextTarget, nextLeaves, nextHalfLeaves),
+              );
+              setWeekLeaveDismissed(null);
+              setWeekLeaveStatus("");
+              return true;
+            }}
+            onSaveDefault={(next) => {
+              setWeekLeavePlans((current) => changeDefaultPlan(current, next, WEEK_LEAVE_PREVIEW_WEEK));
+              return true;
+            }}
+            onReset={() => {
+              setWeekLeavePlans((current) => changeWeekPlan(current, WEEK_LEAVE_PREVIEW_WEEK, null));
+              setWeekLeaveDismissed(null);
+              setWeekLeaveStatus("");
+              return true;
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
+  if (scenario === "annual-leave-states") {
+    const leaveState: AnnualLeaveState = leaveMode === "loading"
+      ? { kind: "loading" }
+      : leaveMode === "connect"
+        ? {
+            kind: "connect",
+            reason: "not-connected",
+            requiresUsername: false,
+            ...(leaveConnectNote ? { errorMessage: leaveConnectNote } : {}),
+          }
+        : leaveMode === "error"
+          ? { kind: "error", message: ui.annualLeave.unavailable }
+          : { kind: "loaded", data: richLeaveData };
+
+    const suggestions = buildLeavePlanSuggestions({
+      records: richLeaveData.records,
+      plans: leavePlans,
+      today,
+      dismissedIds: new Set(dismissedLeaveIds),
+    });
+    const stalePlanLeaves = findStalePlanLeaves({
+      records: richLeaveData.records,
+      plans: leavePlans,
+      today,
+    });
+
+    const applyLeaveDates = (recordId: string, dates: readonly string[]) => {
+      if (dates.length === 0) return;
+      setLeavePlans((current) => applyLeaveDatesToPlans(current, dates));
+      setLeaveUndoState({ recordId, dates: [...dates] });
+      setLeaveAppliedMessage(ui.annualLeave.suggestionApplied(formatCompactDateList(dates)));
+    };
+
+    const removeLeaveDates = (
+      recordId: string,
+      dates: readonly string[],
+      options?: { suppressSuggestion?: boolean },
+    ) => {
+      if (dates.length === 0) return;
+      const suppressSuggestion = options?.suppressSuggestion ?? true;
+      setLeavePlans((current) => removeLeaveDatesFromPlans(current, dates));
+      setDismissedLeaveIds((current) =>
+        suppressSuggestion
+          ? (current.includes(recordId) ? current : [...current, recordId])
+          : current.filter((item) => item !== recordId),
+      );
+      setLeaveUndoState(null);
+      setLeaveAppliedMessage(ui.annualLeave.suggestionRemoved(formatCompactDateList(dates)));
+    };
+
+    return (
+      <>
+        <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["annual-leave-states"]}>
+          {(["stalePlan", "loading", "connect", "error", "refreshError"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={leaveMode === mode}
+              onClick={() => {
+                setLeaveMode(mode);
+                setLeaveConnectNote("");
+                setLeaveAppliedMessage("");
+                setLeaveUndoState(null);
+              }}
+            >
+              {text.annualLeaveStates[mode]}
+            </button>
+          ))}
+        </div>
+        <div className="demo-local-surface">
+          <AnnualLeaveView
+            visible
+            today={today}
+            state={leaveState}
+            refreshing={false}
+            refreshError={leaveMode === "refreshError" ? ui.annualLeave.refreshFailed : ""}
+            connecting={false}
+            plans={leavePlans}
+            suggestions={suggestions}
+            stalePlanLeaves={stalePlanLeaves}
+            appliedMessage={leaveAppliedMessage}
+            appliedUndoLabel={leaveUndoState ? ui.annualLeave.undoAction : undefined}
+            showCancelled={leaveShowCancelled}
+            onToggleCancelled={() => setLeaveShowCancelled((prev) => !prev)}
+            onConnect={async () => {
+              setLeaveConnectNote(text.annualLeaveConnectDemoNote);
+            }}
+            onRetry={() => setLeaveMode("stalePlan")}
+            onRefresh={() => setLeaveMode("stalePlan")}
+            onApplySuggestion={(suggestion) => applyLeaveDates(suggestion.recordId, suggestion.dates)}
+            onApplyRecordDates={(recordId, dates) => applyLeaveDates(recordId, dates)}
+            onRemoveRecordDates={(recordId, dates, options) => removeLeaveDates(recordId, dates, options)}
+            onDismissSuggestion={(recordId) =>
+              setDismissedLeaveIds((current) => (current.includes(recordId) ? current : [...current, recordId]))
+            }
+            onUndoApplied={
+              leaveUndoState
+                ? () =>
+                    removeLeaveDates(leaveUndoState.recordId, leaveUndoState.dates, {
+                      suppressSuggestion: false,
+                    })
+                : undefined
+            }
+            onDismissAppliedMessage={() => {
+              setLeaveAppliedMessage("");
+              setLeaveUndoState(null);
+            }}
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (scenario === "meal-states") {
+    const mealDate = findDemoMealMenu(today) ? today : "2026-10-16";
+    const demoMealLoader = createDemoMealLoader();
+    const mealPreviewLoader: MealDemoLoader = mealMode === "loaded"
+      ? demoMealLoader
+      : mealMode === "empty"
+        ? async () => ({ menu: null, commentary: null })
+        : async () => {
+            throw new Error(ui.mealErrors.sourceFailed);
+          };
+
+    return (
+      <>
+        <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["meal-states"]}>
+          {(["loaded", "empty", "error"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={mealMode === mode}
+              onClick={() => setMealMode(mode)}
+            >
+              {text.mealStates[mode]}
+            </button>
+          ))}
+        </div>
+        <p className="demo-notice-help">{text.localHelp}</p>
+        <p className="demo-notice-help">{text.mealStatesHelp}</p>
+        <button
+          className="demo-preview-open"
+          type="button"
+          onClick={() => setMealModalOpen(true)}
+        >
+          {text.openMeal}
+        </button>
+        {mealModalOpen && (
+          <MealMenuModal
+            key={mealMode}
+            today={mealDate}
+            loader={mealPreviewLoader}
+            onClose={() => setMealModalOpen(false)}
+            onSessionExpired={async () => {}}
+          />
+        )}
+      </>
+    );
+  }
 
   if (scenario === "moments-empty") {
     return (

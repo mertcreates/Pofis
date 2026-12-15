@@ -75,12 +75,13 @@ export async function fetchOfficeRhythm({
     ? [OFFICE_RHYTHM_POLICY.preferredDays]
     : [OFFICE_RHYTHM_POLICY.preferredDays, ...OFFICE_RHYTHM_POLICY.fallbackDays];
 
-  const fetchLive = requestReport ?? (async (from: string, to: string, requestSignal: AbortSignal) =>
+  const fetchLive = requestReport ?? (async (from: string, to: string, requestSignal: AbortSignal, forceRefresh: boolean) =>
     api(
       `/api/report?${new URLSearchParams({
         person: REPORT_ACCESS.person,
         from,
         to,
+        ...(forceRefresh ? { refresh: "1" } : {}),
       })}`,
       { signal: requestSignal },
     )
@@ -92,7 +93,9 @@ export async function fetchOfficeRhythm({
     try {
       const raw = loader
         ? await loader(range.from, range.to, signal)
-        : await fetchLive(range.from, range.to, signal);
+        : requestReport
+          ? await requestReport(range.from, range.to, signal)
+          : await fetchLive(range.from, range.to, signal, bypassCache);
       const report = readReportResponse(raw, range.from, range.to);
       const summary = summarizeOfficeRhythm(report.passages, range.from, range.to, today);
       const data: OfficeRhythmData = {

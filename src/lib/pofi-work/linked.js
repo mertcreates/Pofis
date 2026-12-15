@@ -16,7 +16,7 @@ export const LINKED_WORK_DAYS = [
     id: "plant-leaf",
     window: "Bitkinin en uzun yaprağı cama yaslanıp bükülmüştü, saksıyı azıcık içeri aldım.",
     break: "Kendime su doldurup gelmişken bardağımın dibindekini de bitkinin toprağına paylaştım.",
-    company: "Saksının yerini neden değiştirdiğimi soranlara gayet ciddi biçimde, “Yaprağa yer açtım,” dedim.",
+    company: "Saksının yerini neden değiştirdiğimi soranlara gayet ciddi biçimde “Yaprağa yer açtım” dedim.",
   },
   {
     id: "tea-round",

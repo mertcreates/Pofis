@@ -165,7 +165,8 @@ export function usePdks(
         setAnalyticsUserId(readAnalyticsUserId(result));
         dispatch({ type: "report-loaded", report: nextReport });
         if (!observeDesktopSession && week === (activeCurrentWeek ?? currentWeek ?? weekStart(dateKey(Date.now())))) {
-          void window.pofisNotifications?.refresh().catch(() => console.warn(ui.serverDiagnostics.backgroundRefreshFailed));
+          void window.pofisNotifications?.refresh({ fetchedAt: nextReport.fetchedAt })
+            .catch(() => console.warn(ui.serverDiagnostics.backgroundRefreshFailed));
         }
         if (cachePastWeeks && !observeDesktopSession && activeCurrentWeek) {
           void lifecycle.prefetchClosedWeek(addDays(week, -7), state.workPlanSession, activeCurrentWeek, (prefetchError) => {

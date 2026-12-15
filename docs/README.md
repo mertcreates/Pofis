@@ -12,6 +12,7 @@ Her konu aşağıdaki sahibinde güncellenir; diğer belgeler ayrıntıyı bağl
 | Hesaplar, politikalar ve kod sahipleri | [Kural haritası](rules/README.md) |
 | Planlama taslakları, saat düzenleme ve dağıtım | [Haftalık saat denemesi](rules/week-schedule.md) |
 | Oturum yaşam döngüsü ve tek süreç sınırları | [Çok kullanıcılı yapı](architecture/multi-user-sessions.md) |
+| KKYS tembel ve yalıtılmış oturum kararı | [ADR 0001](adr/0001-lazy-isolated-kkys-session.md) |
 | Çalışma ortamı, proxy ve Docker | [Dağıtım](deployment.md) |
 | Ortak Windows/macOS/Linux Electron altyapısı, paketleme, kurulum ve kabul durumu | [Masaüstü](desktop.md) |
 | Pofi Mini, macOS menü çubuğu ve gerçek cihaz kabulü | [Masaüstü entegrasyonu](desktop.md#pofi-mini-ve-macos-menü-çubuğu), [Pofi Mini kabulü](verification.md#pofi-mini-kabulü) |
@@ -23,6 +24,7 @@ Her konu aşağıdaki sahibinde güncellenir; diğer belgeler ayrıntıyı bağl
 | Pofi not defteri ve odadaki günlük faaliyetler | [Pofi içeriği](pofi-notes.md) |
 | Yemek kaynağı, menü ayrıştırma ve Pofi yemek yorumları | [Yemek menüsü](rules/meal-menu.md) |
 | Bize Özel avantajlar, kaynak temizliği ve dinamik yükleme | [Bize Özel](rules/campaigns.md) |
+| Yıllık izin durumu ve KKYS erişimi | [Yıllık izin](rules/annual-leave.md) |
 | Pofi dili ve görselleri | [Ton rehberi](brand/pofi-tone-guide.md), [görsel kaynaklar](brand/assets.md) |
 | Arayüz bileşenleri ve sorumlulukları | [Arayüz sahipleri](architecture/ui-components.md) |
 | Açık geliştirme işleri | [Görev listesi](../tasks/todo.md) |

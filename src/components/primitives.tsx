@@ -1,7 +1,7 @@
 "use client";
 
 import { durationClock, durationParts, durationText } from "@/domain/time";
-import { durationSegments, percentage } from "@/domain/rules/progress.js";
+import { durationSegments } from "@/domain/rules/progress.js";
 import { ui } from "@/lib/ui-text.js";
 
 export function Duration({ seconds }: { seconds: number | null }) {
@@ -58,37 +58,5 @@ export function DurationTrack({
         />
       )}
     </span>
-  );
-}
-
-export function Progress({
-  recorded,
-  estimated = 0,
-  target,
-  label,
-}: {
-  recorded: number | null;
-  estimated?: number;
-  target: number;
-  label: string;
-}) {
-  const seconds = (recorded ?? 0) + estimated;
-  const value = percentage(seconds, target);
-  return (
-    <div
-      className="progress-track"
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.min(100, value ?? 0)}
-      aria-valuetext={`${recorded === null ? ui.noRecordedDuration : `${ui.recordedTime} ${durationText(recorded)}`}; ${ui.liveEstimateLabel} ${durationText(estimated)}; ${ui.targetLabel} ${durationText(target)}${value === null ? "" : `; %${value}`}`}
-    >
-      <DurationTrack
-        recorded={recorded ?? 0}
-        estimated={estimated}
-        target={target}
-      />
-    </div>
   );
 }

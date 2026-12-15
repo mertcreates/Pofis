@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { ArrowUpCircle, ArrowUpRight, CircleCheck, Coffee, Pin, PinOff, RefreshCw, Utensils } from "lucide-react";
 import { useDesktopUpdate } from "../shell/desktop-update";
 import { shortRecordIssueLabel } from "../attendance/labels";
@@ -62,10 +62,8 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const [live, setLive] = useState(false);
-  const [cadence, setCadence] = useState<ClockCadence>("day");
-  const now = useClock(initialNow, cadence);
-  const today = dateKey(now);
+  const dayNow = useClock(initialNow, "day");
+  const today = dateKey(dayNow);
   const [week, setWeek] = useState(() => weekStart(today));
   const pdks = usePdks(week, { observeDesktopSession: true });
   const plans = useWorkPlans(week, "live", {
@@ -77,9 +75,6 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
   const [mealAttempt, setMealAttempt] = useState(0);
   const [mealLine, setMealLine] = useState<MiniMealLine | null>(null);
   const { update } = useDesktopUpdate();
-  useEffect(() => {
-    setCadence(pdks.connected !== true ? "day" : live ? "second" : "minute");
-  }, [pdks.connected, live]);
   useEffect(() => { setWeek(weekStart(today)); }, [today]);
   useEffect(() => {
     void window.pofisMini?.get().then(value => setPinned(value.pinned))
@@ -133,10 +128,24 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     });
   }, []);
 
+  const openUpdateModal = useCallback(() => {
+    void window.pofisUpdates?.open?.().catch(() => console.warn(ui.diagnostics.updateLoadFailed));
+  }, []);
+  const pdksRefresh = pdks.refresh;
+  const handleRefresh = useCallback(() => {
+    void pdksRefresh();
+    if (showMeal) setMealAttempt((current) => current + 1);
+  }, [pdksRefresh, showMeal]);
+  const retryPlan = plans.retryRead;
+  const handleRetryPlan = useMemo(
+    () => (retryPlan ? () => { void retryPlan(); } : undefined),
+    [retryPlan],
+  );
+
   return (
-    <MiniDashboardCard
+    <LiveMiniDashboardCard
       panelRef={panel}
-      now={now}
+      dayNow={dayNow}
       today={today}
       week={week}
       report={pdks.report}
@@ -154,21 +163,111 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
       showMeal={showMeal}
       mealLine={mealLine}
       updateVersion={update?.version ?? null}
-      onOpenUpdate={update ? () => {
-        void window.pofisUpdates?.open?.().catch(() => console.warn(ui.diagnostics.updateLoadFailed));
-      } : undefined}
+      onOpenUpdate={update ? openUpdateModal : undefined}
       onToggleMeal={toggleMeal}
       onTogglePin={togglePin}
-      onRefresh={() => {
-        void pdks.refresh();
-        if (showMeal) setMealAttempt((current) => current + 1);
-      }}
-      onRetryPlan={plans.retryRead ? () => { void plans.retryRead?.(); } : undefined}
+      onRefresh={handleRefresh}
+      onRetryPlan={handleRetryPlan}
       onOpenMain={openMain}
-      onLiveChange={setLive}
     />
   );
 }
+
+type LiveMiniDashboardCardProps = Omit<ComponentProps<typeof MiniDashboardCard>, "now" | "onLiveChange"> & {
+  dayNow: number;
+};
+
+function LiveMiniDashboardCard({ dayNow, today, ...cardProps }: LiveMiniDashboardCardProps) {
+  const [live, setLive] = useState(false);
+  const cadence: ClockCadence | false = cardProps.connected !== true ? false : live ? "second" : "minute";
+  const clock = useClock(dayNow, cadence);
+  const now = dateKey(clock) === today ? clock : dayNow;
+  return <MiniDashboardCard {...cardProps} now={now} today={today} onLiveChange={setLive} />;
+}
+
+const MiniHeader = memo(function MiniHeader({
+  updateVersion,
+  onOpenUpdate,
+  refreshing,
+  canRefresh,
+  onRefresh,
+  showMeal,
+  onToggleMeal,
+  pinned,
+  onTogglePin,
+}: {
+  updateVersion: string | null;
+  onOpenUpdate?: () => void;
+  refreshing: boolean;
+  canRefresh: boolean;
+  onRefresh?: () => void;
+  showMeal: boolean;
+  onToggleMeal?: () => void;
+  pinned: boolean;
+  onTogglePin: () => void;
+}) {
+  const pinLabel = pinned ? ui.desktop.miniUnpin : ui.desktop.miniPin;
+  const mealToggleLabel = showMeal ? ui.desktop.miniMealToggleHide : ui.desktop.miniMealToggleShow;
+  return (
+    <header className="pofi-mini-header">
+      <div className="pofi-mini-brand">
+        <img src="/pofi/pofi-mark-256.png" alt="" width="34" height="34" />
+        <span><strong>{product.name}</strong><small>{product.tagline}</small></span>
+      </div>
+      <div className="pofi-mini-actions">
+        {updateVersion && onOpenUpdate && (
+          <button
+            className="pofi-mini-action pofi-mini-update"
+            type="button"
+            onClick={onOpenUpdate}
+            title={ui.desktopUpdate.miniAction(updateVersion)}
+            aria-label={ui.desktopUpdate.miniAction(updateVersion)}
+          >
+            <ArrowUpCircle size={16} aria-hidden="true" />
+          </button>
+        )}
+        {onRefresh && (
+          <button
+            className="pofi-mini-action"
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing || !canRefresh}
+            aria-busy={refreshing || undefined}
+            title={ui.refreshReport}
+            aria-label={ui.refreshReport}
+          >
+            <RefreshCw size={16} className={refreshing ? "is-spinning" : undefined} aria-hidden="true" />
+          </button>
+        )}
+        {onToggleMeal && (
+          <button
+            className={`pofi-mini-action pofi-mini-meal-toggle${showMeal ? " is-active" : ""}`}
+            type="button"
+            onClick={onToggleMeal}
+            title={mealToggleLabel}
+            aria-label={mealToggleLabel}
+            aria-pressed={showMeal}
+          >
+            <Utensils size={16} aria-hidden="true" />
+          </button>
+        )}
+        <button className={`pofi-mini-action pofi-mini-pin${pinned ? " is-pinned" : ""}`} type="button"
+          onClick={onTogglePin} title={pinLabel} aria-label={pinLabel} aria-pressed={pinned}>
+          {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
+        </button>
+      </div>
+    </header>
+  );
+});
+
+const MiniMealBar = memo(function MiniMealBar({ kind, text }: MiniMealLine) {
+  return (
+    <section className={`pofi-mini-meal is-${kind}`} aria-label={ui.desktop.miniMealLabel}>
+      <Utensils size={14} aria-hidden="true" />
+      <span className="pofi-mini-meal-text" title={text}>{text}</span>
+    </section>
+  );
+});
 
 export function MiniDashboardCard({
   panelRef,
@@ -253,59 +352,20 @@ export function MiniDashboardCard({
     ? targetExitAt(day.firstEntry, catchUp.goalSeconds)
     : null;
   const catchUpDate = catchUpAt === null ? today : dateKey(catchUpAt);
-  const pinLabel = pinned ? ui.desktop.miniUnpin : ui.desktop.miniPin;
-  const mealToggleLabel = showMeal ? ui.desktop.miniMealToggleHide : ui.desktop.miniMealToggleShow;
 
   return (
     <main className="pofi-mini" ref={panelRef}>
-      <header className="pofi-mini-header">
-        <div className="pofi-mini-brand">
-          <img src="/pofi/pofi-mark-256.png" alt="" width="34" height="34" />
-          <span><strong>{product.name}</strong><small>{product.tagline}</small></span>
-        </div>
-        <div className="pofi-mini-actions">
-          {updateVersion && onOpenUpdate && (
-            <button
-              className="pofi-mini-action pofi-mini-update"
-              type="button"
-              onClick={onOpenUpdate}
-              title={ui.desktopUpdate.miniAction(updateVersion)}
-              aria-label={ui.desktopUpdate.miniAction(updateVersion)}
-            >
-              <ArrowUpCircle size={16} aria-hidden="true" />
-            </button>
-          )}
-          {onRefresh && (
-            <button
-              className="pofi-mini-action"
-              type="button"
-              onClick={onRefresh}
-              disabled={refreshing || connected !== true}
-              aria-busy={refreshing || undefined}
-              title={ui.refreshReport}
-              aria-label={ui.refreshReport}
-            >
-              <RefreshCw size={16} className={refreshing ? "is-spinning" : undefined} aria-hidden="true" />
-            </button>
-          )}
-          {onToggleMeal && (
-            <button
-              className={`pofi-mini-action pofi-mini-meal-toggle${showMeal ? " is-active" : ""}`}
-              type="button"
-              onClick={onToggleMeal}
-              title={mealToggleLabel}
-              aria-label={mealToggleLabel}
-              aria-pressed={showMeal}
-            >
-              <Utensils size={16} aria-hidden="true" />
-            </button>
-          )}
-          <button className={`pofi-mini-action pofi-mini-pin${pinned ? " is-pinned" : ""}`} type="button"
-            onClick={onTogglePin} title={pinLabel} aria-label={pinLabel} aria-pressed={pinned}>
-            {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
-          </button>
-        </div>
-      </header>
+      <MiniHeader
+        updateVersion={updateVersion}
+        onOpenUpdate={onOpenUpdate}
+        refreshing={refreshing}
+        canRefresh={connected === true}
+        onRefresh={onRefresh}
+        showMeal={showMeal}
+        onToggleMeal={onToggleMeal}
+        pinned={pinned}
+        onTogglePin={onTogglePin}
+      />
 
       {planError || failure ? (
         <div className="pofi-mini-empty" role="alert">
@@ -376,12 +436,7 @@ export function MiniDashboardCard({
             </div>
             {weekComplete ? <small className="pofi-mini-complete">{ui.desktop.miniWeekComplete}</small> : null}
           </section>
-          {showMeal && mealLine && (
-            <section className={`pofi-mini-meal is-${mealLine.kind}`} aria-label={ui.desktop.miniMealLabel}>
-              <Utensils size={14} aria-hidden="true" />
-              <span className="pofi-mini-meal-text" title={mealLine.text}>{mealLine.text}</span>
-            </section>
-          )}
+          {showMeal && mealLine && <MiniMealBar kind={mealLine.kind} text={mealLine.text} />}
         </>
       )}
       <button type="button" className="pofi-mini-open primary" onClick={onOpenMain}>

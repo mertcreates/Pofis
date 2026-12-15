@@ -1,4 +1,4 @@
-import { addDays, dateKey, weekday, weekDates, weekStart } from "@/domain/rules/calendar";
+import { addDays, dateKey, weekday } from "@/domain/rules/calendar";
 
 export function getIstanbulDate(now = new Date()) {
   return dateKey(now);
@@ -12,26 +12,6 @@ export function shiftMealDate(date: string, { days = 0, months = 0 }: { days?: n
     shifted.setUTCFullYear(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth(), Math.min(shifted.getUTCDate(), lastDay));
   }
   return addDays(shifted.toISOString().slice(0, 10), days);
-}
-
-export function getMealDateRange(today = getIstanbulDate()) {
-  return { minDate: shiftMealDate(today, { months: -1 }), maxDate: shiftMealDate(today, { days: 15 }) };
-}
-
-export function getMealWeekDates(date: string) {
-  return weekDates(weekStart(date));
-}
-
-export function shiftMealWeek(date: string, direction: -1 | 1, minDate: string, maxDate: string) {
-  const nextWeek = getMealWeekDates(shiftMealDate(date, { days: direction * 7 }));
-  const currentWeekDay = getMealWeekDates(date).indexOf(date);
-  const availableDates = nextWeek.filter((day) => day >= minDate && day <= maxDate);
-  if (availableDates.length === 0) return null;
-  return availableDates.reduce((closest, day) => {
-    const closestOffset = Math.abs(nextWeek.indexOf(closest) - currentWeekDay);
-    const dayOffset = Math.abs(nextWeek.indexOf(day) - currentWeekDay);
-    return dayOffset < closestOffset ? day : closest;
-  });
 }
 
 export function shiftMealCalendarMonth(month: string, amount: number) {

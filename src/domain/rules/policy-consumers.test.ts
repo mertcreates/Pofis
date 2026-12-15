@@ -27,7 +27,8 @@ async function consumers(altered: boolean) {
     const { parsePlanDuration } = await import("./src/domain/rules/plan-duration.ts");
     const { DEFAULT_WORK_PLAN, setDayMinutes } = await import("./src/domain/rules/work-plan.ts");
     const { validDates } = await import("./src/server/session.js");
-    const { getIstanbulDate, getMealWeekDates } = await import("./src/lib/meals/dates.ts");
+    const { getIstanbulDate } = await import("./src/lib/meals/dates.ts");
+    const { monthWeeks } = await import("./src/components/dashboard/week-calendar.ts");
     const error = fn => { try { fn(); return null; } catch (e) { return e.message; } };
     const preferences = defaultNotificationPreferences();
     const html = load(renderToStaticMarkup(createElement(NotificationSettings, {
@@ -46,7 +47,7 @@ async function consumers(altered: boolean) {
       acceptedRange: error(() => validDates("2026-01-01", "${altered ? "2026-01-31" : "2026-04-03"}")),
       rangeError: error(() => validDates("2026-01-01", "${altered ? "2026-02-01" : "2026-04-04"}")),
       mealDate: getIstanbulDate(new Date("2026-10-19T22:30:00Z")),
-      mealWeek: getMealWeekDates("2026-01-01")
+      firstWeek: monthWeeks("2026-01-01")[0]
     }));
   `;
   const { stdout } = await execFile(process.execPath, ["--eval", script], {
@@ -71,7 +72,7 @@ test("mevcut ve değiştirilmiş kural sınırları form, doğrulama, hata mesaj
     acceptedRange: null,
     rangeError: "Bir sorguda en fazla 93 günlük aralık seç.",
     mealDate: "2026-10-20",
-    mealWeek: ["2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"],
+    firstWeek: "2025-12-29",
   });
   expect(altered).toEqual({
     field: { min: "6", max: "20", value: "12" },
@@ -85,6 +86,6 @@ test("mevcut ve değiştirilmiş kural sınırları form, doğrulama, hata mesaj
     acceptedRange: null,
     rangeError: "Bir sorguda en fazla 31 günlük aralık seç.",
     mealDate: "2026-10-19",
-    mealWeek: ["2025-12-28", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03"],
+    firstWeek: "2025-12-28",
   });
 });
