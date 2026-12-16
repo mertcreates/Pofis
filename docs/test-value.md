@@ -27,11 +27,11 @@ Bu kurallar [totoloji denetleyicisi](../scripts/electron/tautology-guard.cjs) ve
 
 | Alan | Davranış ve test sahibi |
 | --- | --- |
-| Mesai ve plan | [Plan](../src/domain/rules/work-plan.test.ts), [saniyeli hesaplar](../src/domain/rules/work-plan-audit.test.ts), [kilitler](../src/domain/rules/work-plan-locks.test.ts), [izin](../src/domain/rules/work-plan-leave.test.ts), [açık günler](../src/domain/rules/work-plan-open-days.test.ts), [fazla süre](../src/domain/rules/work-plan-surplus.test.ts) |
+| Mesai ve plan | [Plan ve kilitler](../src/domain/rules/work-plan.test.ts), [saniyeli hesaplar](../src/domain/rules/work-plan-audit.test.ts), [izin](../src/domain/rules/work-plan-leave.test.ts), [açık günler](../src/domain/rules/work-plan-open-days.test.ts), [fazla süre](../src/domain/rules/work-plan-surplus.test.ts) |
 | Kayıt ve rapor | [Turnike özeti](../src/domain/rules/recorded-time.test.ts), [kayıt durumu](../src/domain/rules/record-status.test.ts), [rapor tüketimi](../src/domain/report.test.ts) |
-| Ortak kural sahipliği | [Mimari sınırlar](../src/domain/rules/rules.test.ts), [politika tüketicileri](../src/domain/rules/policy-consumers.test.ts), [adaptörler](../src/domain/rules/policy-adapters.test.ts) |
+| Ortak kural sahipliği | [Mimari sınırlar](../src/domain/rules/rules.test.ts), [politika ve adaptör tüketicileri](../src/domain/rules/policy-consumers.test.ts) |
 | Oturum ve kaynak | [Hesap izolasyonu](../src/server/session-manager.test.js), [disk kaydı](../src/server/session-storage.test.js), [eşzamanlı istekler](../src/server/pdks-concurrency.test.js), [HTTP akışı](../src/server/routes.test.js) |
-| İstemci yaşam döngüsü | [Yanıt yarışları ve temizleme](../src/data/pdks-lifecycle.test.ts), [durum geçişleri](../src/data/pdks-state.test.ts), [plan depolama](../src/data/work-plans.test.ts) |
+| İstemci yaşam döngüsü | [Yanıt yarışları, React yaşam döngüsü ve temizleme](../src/data/pdks-lifecycle.test.ts), [durum geçişleri](../src/data/pdks-state.test.ts), [plan depolama](../src/data/work-plans.test.ts) |
 | Yemek menüsü ve görselleri | [API](../src/server/meals-route.test.ts), [kaynak adaptörü](../src/server/meals.test.ts), [istemci doğrulama](../src/lib/meals/response.test.ts), [sunum](../src/lib/meals/presentation.test.ts), [normalizasyon](../src/lib/meals/normalize.test.ts), [yerel katalog](../src/lib/meals/images.test.ts), [şehir tercihi](../src/data/meal-city.test.ts), [modal](../src/components/meals/menu-modal.test.tsx) |
 | Ölçüm | [GA4 veri alanları](../src/lib/analytics.test.ts) |
 | Tema ve görünüm | [Tema motoru ve WCAG denetimi](../src/lib/theme/theme.test.ts), [Görünüm seçici](../src/components/shell/theme-switch.test.tsx) |

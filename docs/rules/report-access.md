@@ -34,4 +34,4 @@ Web ve masaüstü rapor istekleri, kaynak profilinin kimliği ve demo raporları
 - [routes.test.js](../../src/server/routes.test.js)
 - [pdks.test.js](../../src/server/pdks.test.js)
 - [report-response.test.ts](../../src/data/report-response.test.ts)
-- [policy-adapters.test.ts](../../src/domain/rules/policy-adapters.test.ts): yalnız kişi sahibi değiştiğinde gerçek istekler ve demo/profil kimlikleri birlikte güncellenir.
+- [policy-consumers.test.ts](../../src/domain/rules/policy-consumers.test.ts): yalnız kişi sahibi değiştiğinde gerçek istekler ve demo/profil kimlikleri birlikte güncellenir.

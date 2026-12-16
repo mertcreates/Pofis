@@ -25,17 +25,38 @@ test("normal çıkış installer ile aynı native isteği tam paket yoluna gönd
   expect(polls).toBe(2);
 });
 
-test("native kabul normal kapanış için on saniye tanır ve bitmiş süreçleri beklemez", async () => {
+test("native kabul normal kapanış için on beş saniye tanır ve bitmiş süreçleri beklemez", async () => {
   const processes = fixtureProcesses({ appPath, profile: "/tmp/profile",
     execute: async (command, args, options) => {
       expect(command).toBe("/bin/ps");
       expect(args).toEqual(["-ww", "-axo", "pid=,stat=,comm="]);
-      expect(options.timeout).toBe(10000);
+      expect(options.timeout).toBe(15000);
       return { stdout: `10 Z+ ${main}\n11 Z ${helper}\n` };
     },
   });
   await processes.close();
   expect(await processes.list()).toEqual([]);
+});
+
+test("ilk osascript çıkışı sessiz kalsa veya geçici hata verse de ana süreç kapanana kadar yeniler", async () => {
+  for (const firstOutcome of ["silent", "error"]) {
+    let quitCalls = 0;
+    let exited = false;
+    const processes = fixtureProcesses({ appPath, profile: "/tmp/profile", timeoutMs: 800, retryMs: 20,
+      execute: async command => {
+        if (command === "/bin/ps") return { stdout: exited ? "" : `10 S ${main}\n11 S ${helper}\n` };
+        expect(command).toBe("/usr/bin/osascript");
+        quitCalls++;
+        if (quitCalls === 1 && firstOutcome === "error") throw new Error("transient osascript timeout");
+        if (quitCalls >= 2) exited = true;
+        return {};
+      },
+      kill() { throw new Error("Yeniden deneme ile kapanış zorla sonlandırmamalı."); },
+    });
+    await processes.close();
+    expect(quitCalls).toBe(2);
+    expect(exited).toBe(true);
+  }
 });
 
 test("takılan fixture temizlenir; diğer kurulumlar ve benzer yollar korunur", async () => {

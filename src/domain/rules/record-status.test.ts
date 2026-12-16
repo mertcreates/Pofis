@@ -15,12 +15,13 @@ const closed = [
 ] as const;
 const open = [...closed, ["13:00:00", "in"]] as const;
 test("kayıt sorunu neden ve saatle rapora taşınır; bugünkü açık giriş ve tutarlı geçmiş çift sorun üretmez", () => {
-  for (const { events, kind, time } of [
-    { events: [["12:00:00", "out"]] as const, kind: "unmatched-exit" as const, time: "12:00:00" },
-    { events: [["08:00:00", "in"]] as const, kind: "missing-exit" as const, time: "08:00:00" },
+  for (const { events, kind, time, label } of [
+    { events: [["12:00:00", "out"]] as const, kind: "unmatched-exit" as const, time: "12:00:00", label: "Giriş kaydı yok" },
+    { events: [["08:00:00", "in"]] as const, kind: "missing-exit" as const, time: "08:00:00", label: "Çıkış kaydı yok" },
   ]) {
     const day = presentReport(fixture("2026-10-15", events), DEFAULT_WORK_PLAN, now, false).days[3];
     expect(day.state).toBe("uncertain");
+    expect(stateLabel(day, false)).toBe(label);
     expect(day.recordIssues).toEqual([{ kind, time }]);
     expect(day.liveSeconds).toBeNull();
     expect(summarizeWeek([day], today).incomplete).toBe(true);
@@ -372,59 +373,11 @@ test("kayıt durumu tüm gün, saat, bayat rapor ve plan dışı senaryolarda do
     if (day.state !== state || (day.liveSeconds !== null) !== (state === "ongoing")) {
       issues.push(`${name}: state=${day.state} (expected ${state}), live=${day.liveSeconds}`);
     }
+    if (state === "missing" || state === "non-working") {
+      if (summarizeWeek([day], date).incomplete) issues.push(`${name}: ${state} should not mark week incomplete`);
+    }
   }
   expect(issues).toEqual([]);
-});
-
-test("hedefin altı/eşiti/üstü çıkışlar kayıt bütünlüğünü değiştirmez", () => {
-  expect(["12:00:00", "16:00:00", "17:00:00"].map(exit =>
-    presentReport(fixture("2026-10-15", [["08:00:00", "in"], [exit, "out"]]), DEFAULT_WORK_PLAN, now, false).days[3].state,
-  )).toEqual(["recorded", "recorded", "recorded"]);
-});
-
-test("süresi hesaplanamayan geçmiş kayıt haftalık bütünlüğü ve etiketi korur, ilk giriş-son çıkışı bilinen günü bloklamaz", () => {
-  const knownPast = presentReport({
-    ...fixture("2026-10-15", open),
-  }, DEFAULT_WORK_PLAN, now, false);
-  expect(knownPast.days[3].state).toBe("recorded");
-  expect(knownPast.days[3].recordedSeconds).toBe(14400);
-  expect(knownPast.days[3].source.pofi.state).not.toBe("error");
-  expect(knownPast.blocked).toBe(false);
-
-  const missingExit = fixture("2026-10-15", [["08:00:00", "in"]]);
-  missingExit.passages.push(
-    ...["2026-10-12", "2026-10-13", "2026-10-14", today].flatMap((date) =>
-      (
-        [
-          ["08:00:00", "in"],
-          ["16:00:00", "out"],
-        ] as const
-      ).map(([time, direction]) => ({ date, time, direction })),
-    ),
-  );
-  const view = presentReport(missingExit, DEFAULT_WORK_PLAN, now, false);
-  expect(view.days[3].state).toBe("uncertain");
-  expect(view.days[3].recordedSeconds).toBeNull();
-  expect(view.days[3].source.pofi.state).toBe("error");
-  expect(stateLabel(view.days[3], false)).toBe("Çıkış kaydı yok");
-  expect(view.blocked).toBe(false);
-  expect(view.days[4].source.exitGoalSeconds).toBe(28800);
-  expect(summarizeWeek(view.days, today).incomplete).toBe(true);
-});
-
-test("kayıtsız geçmiş iş günü missing kalır ve haftayı bozuk saymaz", () => {
-  const view = presentReport(fixture(today, []), DEFAULT_WORK_PLAN, now, false);
-  expect(view.days[3].recordedSeconds).toBeNull();
-  expect(view.days[3].state).toBe("missing");
-  expect(summarizeWeek([view.days[3]], today).incomplete).toBe(false);
-  const off = presentReport(
-    fixture(today, []),
-    offPlan,
-    Date.parse("2026-10-17T00:00:00+03:00"),
-    false,
-  );
-  expect(off.days[4].state).toBe("non-working");
-  expect(summarizeWeek([off.days[4]], "2026-10-17").incomplete).toBe(false);
 });
 
 test("ara tekrarlar, ilk giriş öncesi çıkış ve geçmiş son açık giriş varken turnike kayıtları ve kilit bütünlüğü korunur", () => {

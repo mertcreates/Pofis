@@ -3,7 +3,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { NextRequest } from "next/server";
+import { GET as sessionGet, POST as sessionPost } from "../app/api/session/route.js";
 import { GET, PUT } from "../app/api/work-plans/route.js";
+import { workPlanSessionId } from "./identities";
 import { createSessionManager, SESSION_COOKIE } from "./session-manager.js";
 import { PdksClient, PdksError } from "./pdks.js";
 
@@ -184,4 +186,67 @@ test("istek boyutu ve şeması doğrulanır; bozuk dosya korunur", async () => {
     expect(await write.json()).toMatchObject({ code: "PLAN_READ_FAILED" });
     expect(await readFile(destination, "utf8")).toBe("{broken");
   });
+});
+
+test("eski oturum web ve masaüstünde yeniden giriş ister; yeni oturum aynı hesap kimliğini kullanır", async () => {
+  const previousManager = globalThis[managerKey];
+  const previousDirectory = process.env.POFIS_PLAN_DIR;
+  const session = {
+    id: alice,
+    expiresAt: Date.now() + 60_000,
+    client: { self: { pofiKey: "fixture-account", planKey: aliceKey } },
+  };
+  globalThis[managerKey] = { sessionFor: async () => session };
+  const req = new NextRequest("http://localhost:3000/api/session");
+  try {
+    delete process.env.POFIS_PLAN_DIR;
+    expect(await (await sessionGet(req)).json()).toEqual({ connected: false });
+
+    process.env.POFIS_PLAN_DIR = "fixture-only";
+    expect(await (await sessionGet(req)).json()).toEqual({ connected: false });
+
+    session.client.self = { accountKey: "invalid" };
+    expect(await (await sessionGet(req)).json()).toEqual({ connected: false });
+
+    session.client.self = { accountKey: aliceKey };
+    const response = await sessionGet(req);
+    const body = await response.json();
+    expect(body.connected).toBe(true);
+    expect(body.workPlanSession).toBe(workPlanSessionId(session));
+    expect(body.workPlanSession).not.toBe(alice);
+    expect(JSON.stringify(body)).not.toContain(aliceKey);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    delete process.env.POFIS_PLAN_DIR;
+    expect(await (await sessionGet(req)).json()).toMatchObject({ connected: true });
+  } finally {
+    if (previousManager === undefined) delete globalThis[managerKey];
+    else globalThis[managerKey] = previousManager;
+    if (previousDirectory === undefined) delete process.env.POFIS_PLAN_DIR;
+    else process.env.POFIS_PLAN_DIR = previousDirectory;
+  }
+});
+
+test("masaüstü giriş yanıtındaki bağlayıcı yeni oturuma aittir", async () => {
+  const previousManager = globalThis[managerKey];
+  const previousDirectory = process.env.POFIS_PLAN_DIR;
+  globalThis[managerKey] = { replaceSession: async () => alice };
+  process.env.POFIS_PLAN_DIR = "fixture-only";
+  try {
+    const req = new NextRequest("http://localhost:3000/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "fixture", password: "fixture" }),
+    });
+    const response = await sessionPost(req);
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ connected: true, workPlanSession: workPlanSessionId({ id: alice }) });
+    expect(response.cookies.get(SESSION_COOKIE).value).toBe(alice);
+    expect(JSON.stringify(body)).not.toContain(alice);
+  } finally {
+    if (previousManager === undefined) delete globalThis[managerKey];
+    else globalThis[managerKey] = previousManager;
+    if (previousDirectory === undefined) delete process.env.POFIS_PLAN_DIR;
+    else process.env.POFIS_PLAN_DIR = previousDirectory;
+  }
 });

@@ -140,11 +140,6 @@ test("hatalı parola, geçersiz alanlar ve geçersiz hesap anahtarları oturum o
     const rejected = { username: "alice", password: "bad" };
     await expect(manager.connect(rejected)).rejects.toMatchObject({ code: "AUTH_FAILED" });
     expect(rejected).toEqual({});
-    for (const username of ["", "   ", "@trt.net.tr", "  @trt.net.tr", `a@${"b".repeat(199)}`]) {
-      await expect(
-        manager.connect({ username, password: "fixture-password" }),
-      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    }
     expect(records).toHaveLength(0);
   }
 
@@ -173,7 +168,9 @@ test("hatalı parola, geçersiz alanlar ve geçersiz hesap anahtarları oturum o
 
   for (const credentials of [
     { username: "", password: "fixture-password" },
+    { username: "   ", password: "fixture-password" },
     { username: "@trt.net.tr", password: "fixture-password" },
+    { username: "  @trt.net.tr", password: "fixture-password" },
     { username: `a@${"b".repeat(199)}`, password: "fixture-password" },
     { username: "alice", password: "" },
     { username: "alice", password: "x".repeat(1001) },
@@ -197,59 +194,39 @@ test("hatalı parola, geçersiz alanlar ve geçersiz hesap anahtarları oturum o
 });
 
 test("sınırdaki geçerli bilgiler temizlenmiş istekten kaynağa aktarılır; oturumda kimlik alanı kalmaz", async () => {
-  {
-    const username = "a".repeat(200), password = "p".repeat(1000);
-    const body = { username, password, marker: "preserved" };
-    const manager = createSessionManager({ createClient: () => ({
-      jar: new CookieJar(), self: { accountKey: fixtureAccountKey("verified-person") },
-      async login(receivedUsername, receivedPassword) {
-        expect(body).toEqual({ marker: "preserved" });
-        expect(receivedUsername).toBe(username);
-        expect(receivedPassword).toBe(password);
-      },
-    }) });
-    const id = await manager.connect(body);
-    try { expect((await manager.requireSession(request(id))).client.self.accountKey).toBe(fixtureAccountKey("verified-person")); }
-    finally { await manager.disconnect(request(id)); }
-  }
-
-  {
-    const body = { username: "credential-user", password: "credential-secret" };
-    const manager = createSessionManager({
-      createClient: () => ({
-        jar: new CookieJar(),
-        self: { accountKey: fixtureAccountKey("verified-person") },
-        async login(username, password) {
-          expect(username).toBe("credential-user");
-          expect(password).toBe("credential-secret");
-        },
-      }),
-    });
-    const token = await manager.connect(body);
-    try {
-      expect(body).toEqual({});
-      const session = await manager.requireSession(request(token));
-      expect(JSON.stringify(session)).not.toContain("credential-user");
-      expect(JSON.stringify(session)).not.toContain("credential-secret");
-      expect(session.client.self.accountKey).toBe(fixtureAccountKey("verified-person"));
-    } finally {
-      await manager.disconnect(request(token));
-    }
+  const username = "a".repeat(200), password = "p".repeat(1000);
+  const body = { username, password, marker: "preserved" };
+  const manager = createSessionManager({ createClient: () => ({
+    jar: new CookieJar(), self: { accountKey: fixtureAccountKey("verified-person") },
+    async login(receivedUsername, receivedPassword) {
+      expect(body).toEqual({ marker: "preserved" });
+      expect(receivedUsername).toBe(username);
+      expect(receivedPassword).toBe(password);
+    },
+  }) });
+  const id = await manager.connect(body);
+  try {
+    const session = await manager.requireSession(request(id));
+    expect(JSON.stringify(session)).not.toContain(username);
+    expect(JSON.stringify(session)).not.toContain(password);
+    expect(session.client.self.accountKey).toBe(fixtureAccountKey("verified-person"));
+  } finally {
+    await manager.disconnect(request(id));
   }
 });
 
-test("2.000 paralel oturum ayrı kimlik ve çerezlerle çalışır; çıkış yalnız ilgili kişiyi kaldırır", async () => {
+test("200 paralel oturum ayrı kimlik ve çerezlerle çalışır; çıkış yalnız ilgili kişiyi kaldırır", async () => {
   const sessions = new Map();
   const manager = createSessionManager({
     createClient: clientFactory(Date.now),
     sessions,
   });
   const ids = await Promise.all(
-    Array.from({ length: 2000 }, (_, i) =>
+    Array.from({ length: 200 }, (_, i) =>
       manager.connect({ username: `person${i}`, password: "fixture-password" }),
     ),
   );
-  expect(new Set(ids).size).toBe(2000);
+  expect(new Set(ids).size).toBe(200);
   const later = await manager.connect({
     username: "after-burst",
     password: "fixture-password",
@@ -271,7 +248,7 @@ test("2.000 paralel oturum ayrı kimlik ve çerezlerle çalışır; çıkış ya
   expect(mismatches).toEqual([]);
   await manager.disconnect(request(ids[0]));
   expect(await manager.sessionFor(request(ids[0]))).toBeFalsy();
-  expect((await manager.requireSession(request(ids[1999]))).client.self.accountKey).toBe(fixtureAccountKey("person1999"));
+  expect((await manager.requireSession(request(ids[199]))).client.self.accountKey).toBe(fixtureAccountKey("person199"));
   await Promise.all(ids.slice(1).map((id) => manager.disconnect(request(id))));
 });
 

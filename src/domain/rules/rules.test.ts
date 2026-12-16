@@ -11,6 +11,7 @@ import {
 } from "./work-plan";
 import { pofiNote } from "./pofi.js";
 import { pofiNotebookDates, defaultNotebookDate } from "./notebook-calendar";
+import { accountUsername, isAccountKey, loginUsername } from "./account-identity";
 import { presentReport, type Report } from "../report";
 import { summarizeWeek } from "./week";
 
@@ -199,4 +200,19 @@ test("her kural sahibi belgelenir ve çalışma zamanı UI/sunucu orkestrasyonun
     }
   }
   expect(issues).toEqual([]);
+});
+
+test("giriş adı PDKS'ye gönderilecek biçimde ayrılır; hesap adı yalnız ASCII harflerini küçültür ve anahtar 64 hex karakterdir", () => {
+  expect(loginUsername("  ISMAIL.ERCAN@trt.net.tr  ")).toBe("ISMAIL.ERCAN");
+  expect(accountUsername("  ISMAIL.ERCAN@trt.net.tr  ")).toBe("ismail.ercan");
+  expect(accountUsername("  ismail.ercan  ")).toBe("ismail.ercan");
+  expect(accountUsername("İSMAİL.ŞAHİN")).toBe("İsmaİl.Şahİn");
+  expect(accountUsername("ısmaıl.şahin")).toBe("ısmaıl.şahin");
+  expect(loginUsername("@trt.net.tr")).toBe("");
+  expect(loginUsername(null)).toBe("");
+
+  expect(isAccountKey("a1".repeat(32))).toBe(true);
+  for (const value of [null, "", "a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64)]) {
+    expect(isAccountKey(value)).toBe(false);
+  }
 });

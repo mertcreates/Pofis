@@ -38,8 +38,7 @@ Tema değişikliklerinde `bun test src/lib/theme/theme.test.ts src/components/sh
 | Test | Kanıtladığı davranış |
 | --- | --- |
 | [Kural mimarisi](../src/domain/rules/rules.test.ts) | Kural belgeleri, kod bağlantıları ve çalışma zamanı bağımlılık sınırları; değer/yan etki importları, yeniden dışa aktarım, require ve sabit adresli dinamik importlar |
-| [Politika tüketicileri](../src/domain/rules/policy-consumers.test.ts) | Sahibin değeri değiştiğinde bildirim formu/varsayılanları, plan ve rapor sınırları, hata metinleri ve yemek takviminin yeni değeri kullanması |
-| [Adaptörler](../src/domain/rules/policy-adapters.test.ts) | Web/masaüstü rapor kimliği, demo/profil kimliği, heartbeat iptali, demo süre adımı, Telegram formu/keşfi/girdi sınırı ve masaüstü oturum bitiş koşulu |
+| [Politika ve adaptör tüketicileri](../src/domain/rules/policy-consumers.test.ts) | Sahip değeri değiştiğinde bildirim formu/varsayılanları, plan ve rapor sınırları, hata metinleri, yemek takvimi, web/masaüstü rapor ve demo/profil kimliği, heartbeat iptali, demo süre adımı, Telegram formu/keşfi ve masaüstü oturum bitiş koşulunun yeni değeri kullanması |
 
 Politika testleri gerçek modülleri ayrı Bun süreçlerinde, yalnız sahibin değerlerini bellekte değiştirerek çalıştırır. HTTP ve Electron yanıtları taklittir. Hook kurulmuş oturumla, Telegram formu manuel alan açıkken sunulur. Tarayıcıda bekleyen çıkış → hafta değişimi → geciken rapor yanıtı zincirini ve Telegram modal etkileşimini doğrulayın; React effect yaşam döngüsünün kabulü bu yoldadır.
 
@@ -66,8 +65,7 @@ Yetkili PDKS hesaplarıyla paketli Electron'da A hesabının planını ve bildir
 
 | Otomatik test | Kapsam |
 | --- | --- |
-| [Plan](../src/domain/rules/work-plan.test.ts) | Sayısal devir, şablon mirası, özel hedef, kilitler, tamamlama ve sınırlar |
-| [Manuel kilit](../src/domain/rules/work-plan-locks.test.ts) | Kaydetme/yeniden yükleme, otomatik devir ve iki Tamamla seçeneğinde süreyi koruma; Sıfırla ile kilidi kaldırıp şablona dönüş |
+| [Plan ve kilitler](../src/domain/rules/work-plan.test.ts) | Sayısal devir, şablon mirası, özel hedef, manuel kilit kaydetme/yeniden yükleme ve Sıfırla ile kilidi kaldırma, tamamlama seçenekleri ve sınırlar |
 | [Süre girişi](../src/domain/rules/plan-duration.test.ts) | Türkçe/İngilizce birimler, saat:dakika ve ondalık saat biçimleri, geçersiz girişler, +/- çizgileri; plan saatinde `H:mm` / `HH:mm` / dört rakam, `00:00`–`23:59` sınırı, karşı saati hesaplama ve gün sınırı |
 | [Plan hesap denetimi](../src/domain/rules/work-plan-audit.test.ts) | İki Tamamla dağıtımında saniyeli eksik/fazla süre, izin ve manuel kilit → kaydetme/yeniden yükleme → tam referans hedef; güvenli dakika gösterimi, tekrar Tamamla ve şablonu 5 × 8 saate sıfırlama |
 | [Fazla süre politikası](../src/domain/rules/work-plan-surplus.test.ts) | Güncel ayarda fazla süreyi ayrı tutma, eksik süre dağıtımı, izin, elle düzenleme ve Tamamla; önceki dağıtım testleri azaltma açıkken dönüş sözleşmesini doğrular |
@@ -75,10 +73,10 @@ Yetkili PDKS hesaplarıyla paketli Electron'da A hesabının planını ve bildir
 | [Kayıtsız gün izin önerisi](../src/domain/rules/work-plan-missing-leave.test.ts), [istem belleği](../src/data/missing-leave-prompt.test.ts), [izin modalı](../src/components/missing-leave-modal.test.tsx) | Güncel haftada kayıtsız önceki günlerin filtrelenmesi, hedef düşümü, devir/kapatma saatinin korunması, tarih başına tek seferlik depolama ve tek/çoklu gün modal sunumu |
 | [Sıfır süreli açık gün](../src/domain/rules/work-plan-open-days.test.ts) | Kaydetme → yeniden yükleme → sonraki gün yeni kayıt → yeniden dengeleme; izin, şablon ve sıfırlama |
 | [Depolama](../src/data/work-plans.test.ts) | v1 kayıtlarında plan, izin, açık gün ve kilit bütünlüğü; kalıcılık, yazı hatası ve canlı/demo ayrımı |
-| [Hesap kimliği](../src/domain/rules/account-identity.test.ts), [PDKS](../src/server/pdks.test.js), [plan route](../src/server/work-plan-route.test.js) ve [rapor route](../src/server/routes.test.js) | Giriş adı ve ASCII dönüşümü; sahte kaynakla ortak plan, not, bildirim ve analitik kimliği |
-| [Electron plan deposu](../src/server/work-plan-storage.test.js), [route](../src/server/work-plan-route.test.js), [oturum](../src/server/desktop-plan-session.test.js) ve [PDKS](../src/server/pdks.test.js) | Hesap ayrımı ve ASCII kullanıcı adı, varsayılan plan, yeniden açılış, geçersiz oturum, revizyon çatışması, bozuk dosya, başarısız yazı ve çıkışla süren kayıt; geçici dizin ve sahte oturum/kaynak |
+| [Kural ve hesap kimliği](../src/domain/rules/rules.test.ts), [PDKS](../src/server/pdks.test.js), [plan route](../src/server/work-plan-route.test.js) ve [rapor route](../src/server/routes.test.js) | Giriş adı ve ASCII dönüşümü; sahte kaynakla ortak plan, not, bildirim ve analitik kimliği |
+| [Electron plan deposu](../src/server/work-plan-storage.test.js), [route ve oturum](../src/server/work-plan-route.test.js) ve [PDKS](../src/server/pdks.test.js) | Hesap ayrımı ve ASCII kullanıcı adı, varsayılan plan, yeniden açılış, geçersiz oturum, revizyon çatışması, bozuk dosya, başarısız yazı ve çıkışla süren kayıt; geçici dizin ve sahte oturum/kaynak |
 | [Electron plan istemcisi](../src/data/desktop-work-plans.test.ts) | Hesap değişimi, geciken okuma, yazma hatası ve revizyon çakışması. Sıradaki Yeni hafta düzenlemesinin güncel revizyonla kaydedilmesi ve yeniden açıldığında okunması |
-| [Electron React kabulü](../src/data/desktop-work-plans-react.test.ts) ve [rapor bağlayıcısı](../src/data/pdks-plan-session.test.ts) | A → B → A, iki plan tüketicisi, demo ayrımı, geciken rapor ve Dashboard ile Mini’de plan okumayı yeniden deneme. Electron kabulü geçici profil ve sahte HTTP kullanır |
+| [Electron React ve rapor yaşam döngüsü](../src/data/pdks-lifecycle.test.ts) | A → B → A, iki plan tüketicisi, demo görünüm geçişi, geciken rapor ve Dashboard ile Mini’de plan okumayı yeniden deneme. Electron kabulü geçici profil ve sahte HTTP kullanır |
 | [Rapor](../src/domain/report.test.ts) | Ortak gereken süre, kayıt durumu, Pofi, hedef çıkış ve önceki günlerin açığı. Haftalık hedef/plan farkıyla dengeleme, cuma kapatma saati, plan sınırı, rapor tazeliği, ilk giriş, canlı eşik ve kayıtla kapanış |
 | [Yıllık izin (KKYS ve AA Portalı)](../src/domain/rules/annual-leave.test.ts) | KKYS ve AA Portalı biçim ayrıştırma, otomatik kaynak çözümü/kalıcılığı, ortak önbellek/iptal sözleşmesi, devir ayrımı, birleşik kalan izin ve eksi bakiye hesabı, 180 günlük planlayıcı simülasyonu, uzun tatil fırsatları sıralaması, yıllık/aylık dağılım ve **Mesai planı** önerileri (`bun test src/domain/rules/annual-leave.test.ts src/server/annual-leave/ src/server/annual-leave-route.test.ts src/components/annual-leave/annual-leave-page.test.tsx`) |
 | [Resmî tatil kataloğu](../src/domain/rules/public-holidays.test.ts) | JSON şema doğrulama, revizyon/tarih önceliği, GitHub ham JSON adaptörü/API'si ve istemci eşitlemesi (`bun test src/domain/rules/public-holidays.test.ts src/app/api/public-holidays/route.test.ts src/data/use-public-holidays.test.ts`) |
@@ -149,7 +147,7 @@ Paketleme, süreç ve installer kabulünün ayrıntılı kapsamı [masaüstü re
 | --- | --- |
 | Electron ve bildirim birimleri | `bun run test:desktop` |
 | Beni hatırla | `bun test src/desktop/remembered-session.test.ts src/data/remembered-electron.test.ts`; sahte kaynakla eşzamanlı oturum kontrolü, zorunlu yeniden giriş, bekleme süresi ve açık giriş/çıkış yarışı; geçici profille gerçek Electron şifrelemesi, çerez taşıması ve yemek menüsünde oturum bitişinden sonra yeniden giriş. Hedef macOS/Linux anahtarlığı ve gerçek kurum hesabı ayrıca doğrulanır. |
-| Hesaba göre Electron planı | `bun test src/server/work-plan-storage.test.js src/server/work-plan-route.test.js src/server/desktop-plan-session.test.js src/server/pdks.test.js src/data/desktop-work-plans.test.ts src/data/desktop-work-plans-react.test.ts src/data/pdks-plan-session.test.ts`; cihaz kabulü [plan doğrulamasındadır](#plan-doğrulaması). |
+| Hesaba göre Electron planı | `bun test src/server/work-plan-storage.test.js src/server/work-plan-route.test.js src/server/pdks.test.js src/data/desktop-work-plans.test.ts src/data/pdks-lifecycle.test.ts`; cihaz kabulü [plan doğrulamasındadır](#plan-doğrulaması). |
 | Kabuk ve dağıtım betiklerinin tüm birimleri | `bun test ./electron ./scripts/electron`; `.cjs` dosyaları için açık dizin seçimi gerekir |
 | Paket açılışı | `bun run test:desktop:smoke <paket-klasörü>` |
 | Windows installer | `bun run test:desktop:distribution`; landing komutu için `--site ../pofis-landing` |

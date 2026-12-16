@@ -20,4 +20,4 @@ Hesap anahtarı bulunmayan veya bozuk olan oturum yeniden giriş gerektirir.
 
 ## Doğrulama
 
-[Hesap adı testi](../../src/domain/rules/account-identity.test.ts), [PDKS testi](../../src/server/pdks.test.js) ve [plan route testi](../../src/server/work-plan-route.test.js) dönüşüm ve tüketiciler arasındaki eşleşmeyi sınar. Gerçek hesap ve paketli uygulama kabulü [doğrulama rehberindedir](../verification.md#plan-doğrulaması).
+[Kural ve kimlik testi](../../src/domain/rules/rules.test.ts), [PDKS testi](../../src/server/pdks.test.js) ve [plan route testi](../../src/server/work-plan-route.test.js) dönüşüm ve tüketiciler arasındaki eşleşmeyi sınar. Gerçek hesap ve paketli uygulama kabulü [doğrulama rehberindedir](../verification.md#plan-doğrulaması).

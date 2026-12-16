@@ -210,81 +210,95 @@ function collectModuleContext(ast, normalizedFilename) {
     }
   }
 
-  // Transitive reachability of real production symbols (NOT execFile unless testing exec-file.cjs)
-  const reachesRealProd = new Set(prodIdents);
-  const referencesRealProd = node => {
-    let found = false;
-    walkAst(node, inner => {
-      if (found) return;
+  // Walk each binding AST once, then resolve fixpoints over precomputed sets/flags.
+  const bindingFacts = topBindings.map(binding => {
+    const idents = new Set();
+    const callIdents = new Set();
+    let hasDirectProd = false;
+    let hasDirectSubprocess = false;
+    let hasDirectAssert = false;
+    walkAst(binding.expr, inner => {
       const name = identName(inner);
-      if (name && reachesRealProd.has(name)) found = true;
-      if (inner.type === "CallExpression" && identName(inner.callee) === "require") {
-        const spec = inner.arguments?.[0]?.value || "";
-        if (isRepoRelativeImport(spec) && (testingExecFile || !isExecFileSpecifier(spec))) found = true;
+      if (name) idents.add(name);
+      if (inner.type === "ImportExpression") hasDirectProd = true;
+      if (inner.type === "ThrowStatement") hasDirectAssert = true;
+      if (inner.type === "CallExpression") {
+        const calleeName = identName(inner.callee);
+        if (calleeName) {
+          callIdents.add(calleeName);
+          if (ctxExecHelpersHas(calleeName)) hasDirectSubprocess = true;
+          if (calleeName === "expect") hasDirectAssert = true;
+          if (calleeName === "require") {
+            const spec = inner.arguments?.[0]?.value || "";
+            if (isRepoRelativeImport(spec) && (testingExecFile || !isExecFileSpecifier(spec))) hasDirectProd = true;
+          }
+        }
+        if (inner.callee?.type === "MemberExpression" &&
+            identName(inner.callee.object) === "Bun" && ["spawn", "spawnSync", "build"].includes(memberProp(inner.callee))) {
+          hasDirectSubprocess = true;
+        }
       }
-      if (inner.type === "ImportExpression") found = true;
     });
-    return found;
-  };
+    return { names: binding.names, idents, callIdents, hasDirectProd, hasDirectSubprocess, hasDirectAssert };
+  });
+  function ctxExecHelpersHas(name) {
+    return execHelpers.has(name);
+  }
+
+  const reachesRealProd = new Set(prodIdents);
   let changed = true;
   while (changed) {
     changed = false;
-    for (const binding of topBindings) {
-      if (binding.names.some(name => !reachesRealProd.has(name)) && referencesRealProd(binding.expr)) {
-        for (const name of binding.names) {
+    for (const fact of bindingFacts) {
+      if (!fact.names.some(name => !reachesRealProd.has(name))) continue;
+      let reaches = fact.hasDirectProd;
+      if (!reaches) {
+        for (const id of fact.idents) {
+          if (reachesRealProd.has(id)) { reaches = true; break; }
+        }
+      }
+      if (reaches) {
+        for (const name of fact.names) {
           if (!reachesRealProd.has(name)) { reachesRealProd.add(name); changed = true; }
         }
       }
     }
   }
 
-  // Identify local top-level helpers that run subprocesses/builds
   const runsSubprocess = new Set();
-  const nodeRunsSubprocess = node => {
-    let found = false;
-    walkAst(node, inner => {
-      if (found) return;
-      if (inner.type === "CallExpression" && identName(inner.callee) && (execHelpers.has(identName(inner.callee)) || runsSubprocess.has(identName(inner.callee)))) {
-        found = true;
-      }
-      if (inner.type === "CallExpression" && inner.callee?.type === "MemberExpression" &&
-          identName(inner.callee.object) === "Bun" && ["spawn", "spawnSync", "build"].includes(memberProp(inner.callee))) {
-        found = true;
-      }
-    });
-    return found;
-  };
   changed = true;
   while (changed) {
     changed = false;
-    for (const binding of topBindings) {
-      if (binding.names.some(name => !runsSubprocess.has(name)) && nodeRunsSubprocess(binding.expr)) {
-        for (const name of binding.names) {
+    for (const fact of bindingFacts) {
+      if (!fact.names.some(name => !runsSubprocess.has(name))) continue;
+      let runs = fact.hasDirectSubprocess;
+      if (!runs) {
+        for (const id of fact.callIdents) {
+          if (runsSubprocess.has(id)) { runs = true; break; }
+        }
+      }
+      if (runs) {
+        for (const name of fact.names) {
           if (!runsSubprocess.has(name)) { runsSubprocess.add(name); changed = true; }
         }
       }
     }
   }
 
-  // Top-level helpers that contain assertions
   const helperAsserts = new Set();
-  const containsAssertion = node => {
-    let found = false;
-    walkAst(node, inner => {
-      if (found) return;
-      if (inner.type === "CallExpression" && (identName(inner.callee) === "expect" || helperAsserts.has(identName(inner.callee)))) {
-        found = true;
-      }
-      if (inner.type === "ThrowStatement") found = true;
-    });
-    return found;
-  };
   changed = true;
   while (changed) {
     changed = false;
-    for (const binding of topBindings) {
-      if (binding.names.some(name => !helperAsserts.has(name)) && containsAssertion(binding.expr)) {
-        for (const name of binding.names) {
+    for (const fact of bindingFacts) {
+      if (!fact.names.some(name => !helperAsserts.has(name))) continue;
+      let asserts = fact.hasDirectAssert;
+      if (!asserts) {
+        for (const id of fact.callIdents) {
+          if (helperAsserts.has(id)) { asserts = true; break; }
+        }
+      }
+      if (asserts) {
+        for (const name of fact.names) {
           if (!helperAsserts.has(name)) { helperAsserts.add(name); changed = true; }
         }
       }

@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { NextRequest } from "next/server";
+import { GET as healthGet } from "../app/api/health/route";
+import { version } from "../../package.json";
 import { failure, readBody, sessionCookieOptions } from "./http.js";
 import { PdksError } from "./pdks.js";
 import { validDates } from "./session.js";
@@ -118,5 +120,21 @@ test("API hata yanıtı izinli tanıyı korur, yeniden yüklenen PdksError kimli
       expect(response.status).toBe(500);
       expect(await response.json()).toMatchObject({ code: "INTERNAL_ERROR", details: { type: "UnexpectedError" } });
     } finally { logger.mockRestore(); }
+  }
+});
+
+test("sağlık yanıtı masaüstü kimliğini yalnız ilgili süreçte taşır", async () => {
+  const original = process.env.POFIS_DESKTOP_TOKEN;
+  try {
+    delete process.env.POFIS_DESKTOP_TOKEN;
+    expect(healthGet().headers.has("X-Pofis-Desktop")).toBe(false);
+    process.env.POFIS_DESKTOP_TOKEN = "isolated-fixture-token";
+    const response = healthGet();
+    expect(response.headers.get("X-Pofis-Desktop")).toBe("isolated-fixture-token");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ status: "ok", version, dataSource: "pdks" });
+  } finally {
+    if (original === undefined) delete process.env.POFIS_DESKTOP_TOKEN;
+    else process.env.POFIS_DESKTOP_TOKEN = original;
   }
 });

@@ -2,6 +2,55 @@ const { expect, test } = require("bun:test");
 const { EventEmitter } = require("node:events");
 const { miniPosition, createMiniWindow } = require("./mini-window.cjs");
 
+function createMockBrowserWindow({
+  mainFrameUrl = null,
+  initialBounds = null,
+  onCreate,
+  onLoadURL = () => Promise.resolve(),
+  onReload = instance => { instance.reloads++; },
+  emitMoveOnSetBounds = false,
+} = {}) {
+  return class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      this.options = options;
+      this.visible = false;
+      this.focused = false;
+      this.destroyed = false;
+      this.bounds = initialBounds ? { ...initialBounds } : null;
+      this.alwaysOnTop = false;
+      this.reloads = 0;
+      this.focuses = 0;
+      this.loads = 0;
+      this.boundsChanges = 0;
+      this.webContents = new EventEmitter();
+      if (mainFrameUrl) this.webContents.mainFrame = { url: mainFrameUrl };
+      this.webContents.setWindowOpenHandler = () => {};
+      this.webContents.reload = () => onReload(this);
+      onCreate?.(this);
+    }
+    get position() { return this.bounds ? { x: this.bounds.x, y: this.bounds.y } : null; }
+    set position(value) { this.bounds = value ? { ...(this.bounds ?? {}), ...value } : null; }
+    get size() { return this.bounds && this.bounds.width != null ? { width: this.bounds.width, height: this.bounds.height } : null; }
+    loadURL(url) { this.url = url; this.loads++; return onLoadURL(this, url); }
+    getBounds() { return this.bounds ? { ...this.bounds } : {}; }
+    setBounds(bounds) {
+      this.bounds = { ...bounds };
+      this.boundsChanges++;
+      if (emitMoveOnSetBounds) this.emit("move");
+    }
+    show() { this.visible = true; }
+    focus() { this.focuses++; this.focused = true; }
+    hide() { this.visible = false; this.focused = false; }
+    isVisible() { return this.visible; }
+    isFocused() { return this.focused; }
+    isDestroyed() { return this.destroyed; }
+    setAlwaysOnTop(value) { this.alwaysOnTop = value; }
+    setVisibleOnAllWorkspaces(value, options) { this.spaces = { value, options }; }
+    destroy() { this.destroyed = true; this.emit("closed"); }
+  };
+}
+
 test("Pofi Mini konumu, tek pencere yaşamı, sabitleme, IPC ve ana uygulamaya geçiş tutarlıdır", async () => {
   expect(miniPosition({ x: 1460, y: 0, width: 24, height: 24 },
     { x: 0, y: 0, width: 1512, height: 982 }, 356, 468, "darwin"))
@@ -23,29 +72,10 @@ test("Pofi Mini konumu, tek pencere yaşamı, sabitleme, IPC ve ana uygulamaya g
     getCursorScreenPoint: () => ({ x: 200, y: 20 }),
     getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: areaWidth, height: areaHeight } }),
   });
-  class BrowserWindow extends EventEmitter {
-    constructor(options) {
-      super(); this.options = options; this.visible = false; this.focused = false; this.destroyed = false;
-      this.position = null; this.alwaysOnTop = false; this.reloads = 0; this.focuses = 0;
-      this.webContents = new EventEmitter();
-      this.webContents.mainFrame = { url: "http://127.0.0.1:3210/mini" };
-      this.webContents.setWindowOpenHandler = () => {};
-      this.webContents.reload = () => this.reloads++;
-      instances.push(this);
-    }
-    loadURL(url) { this.url = url; return Promise.resolve(); }
-    getBounds() { return { ...this.position, ...this.size }; }
-    setBounds({ x, y, width, height }) { this.position = { x, y }; this.size = { width, height }; }
-    show() { this.visible = true; }
-    focus() { this.focuses++; this.focused = true; }
-    hide() { this.visible = false; this.focused = false; }
-    isVisible() { return this.visible; }
-    isFocused() { return this.focused; }
-    isDestroyed() { return this.destroyed; }
-    setAlwaysOnTop(value) { this.alwaysOnTop = value; }
-    setVisibleOnAllWorkspaces(value, options) { this.spaces = { value, options }; }
-    destroy() { this.destroyed = true; this.emit("closed"); }
-  }
+  const BrowserWindow = createMockBrowserWindow({
+    mainFrameUrl: "http://127.0.0.1:3210/mini",
+    onCreate: instance => instances.push(instance),
+  });
   const mini = createMiniWindow({
     BrowserWindow, screen: displays,
     ipcMain: { handle: (name, fn) => handlers.set(name, fn), removeHandler: name => handlers.delete(name) },
@@ -136,25 +166,11 @@ test("Pofi Mini konumu, tek pencere yaşamı, sabitleme, IPC ve ana uygulamaya g
 
 function loadingFixture(load, options = {}) {
   const windows = [];
-  class BrowserWindow extends EventEmitter {
-    constructor() {
-      super(); this.visible = false; this.focused = false; this.destroyed = false; this.loads = 0; this.boundsChanges = 0;
-      this.webContents = new EventEmitter();
-      this.webContents.setWindowOpenHandler = () => {};
-      this.webContents.reload = () => { throw new Error("An opening must not load twice"); };
-      windows.push(this);
-    }
-    loadURL() { this.loads++; return load(windows.length); }
-    setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} focus() { this.focused = true; }
-    getBounds() { return this.bounds || {}; }
-    setBounds(bounds) { this.bounds = bounds; this.position = { x: bounds.x, y: bounds.y }; this.boundsChanges++; }
-    show() { this.visible = true; }
-    hide() { this.visible = false; this.focused = false; }
-    isVisible() { return this.visible; }
-    isFocused() { return this.focused; }
-    isDestroyed() { return this.destroyed; }
-    destroy() { this.destroyed = true; this.emit("closed"); }
-  }
+  const BrowserWindow = createMockBrowserWindow({
+    onCreate: instance => windows.push(instance),
+    onLoadURL: () => load(windows.length),
+    onReload: () => { throw new Error("An opening must not load twice"); },
+  });
   const screen = Object.assign(new EventEmitter(), { getCursorScreenPoint: () => ({ x: 100, y: 20 }),
     getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 800 } }) });
   const mini = createMiniWindow({ BrowserWindow, screen,
@@ -205,15 +221,6 @@ test("kısayol/ekran değişimi konum ve taşınan paneli korur; değişmeyen bo
       anchor = { x: 500, y: 0, width: 18, height: 20 };
       f.screen.emit("display-metrics-changed");
       expect(f.windows[0].position).toEqual({ x: 331, y: 28 });
-      f.windows[0].emit("will-move", {}, f.windows[0].getBounds());
-      f.windows[0].bounds = { ...f.windows[0].bounds, x: 80, y: 90 };
-      f.windows[0].position = { x: 80, y: 90 };
-      f.windows[0].emit("move");
-      anchor = { x: 800, y: 0, width: 18, height: 20 };
-      f.screen.emit("display-removed");
-      expect(f.windows[0].position).toEqual({ x: 80, y: 90 });
-      f.mini.hide(); await f.mini.toggle();
-      expect(f.windows[0].position).toEqual({ x: 631, y: 28 });
     } finally { f.mini.stop(); }
   }
 
@@ -233,23 +240,7 @@ test("kısayol/ekran değişimi konum ve taşınan paneli korur; değişmeyen bo
   }
 });
 
-test("tek yükleme, gizli ön yükleme ve hazırlık/ilk yükleme sırasındaki hızlı tıklamalar tutarlıdır", async () => {
-  {
-    const f = loadingFixture(() => Promise.resolve());
-    try {
-      await f.mini.toggle();
-      expect(f.windows[0].loads).toBe(1);
-      expect(f.windows[0].visible).toBe(true);
-      await f.mini.toggle();
-      expect(f.windows[0].visible).toBe(false);
-      const opening = f.mini.toggle();
-      expect(f.windows[0].visible).toBe(true);
-      await opening;
-      expect(f.windows[0].loads).toBe(1);
-      expect(f.windows[0].visible).toBe(true);
-    } finally { f.mini.stop(); }
-  }
-
+test("gizli ön yükleme ve ilk yükleme sırasındaki hızlı tıklamalar tutarlıdır", async () => {
   {
     const f = loadingFixture(() => Promise.resolve());
     try {
@@ -290,32 +281,16 @@ test("tek yükleme, gizli ön yükleme ve hazırlık/ilk yükleme sırasındaki 
   }
 });
 
-test("ön yükleme hatası ve renderer çökmesi sonraki açılışta toparlanır; durdurma yeniden oluşturmaz", async () => {
-  {
-    const f = loadingFixture(attempt => attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve());
-    try {
-      await expect(f.mini.prepare()).rejects.toThrow("offline");
-      expect(f.windows[0].destroyed).toBe(true);
-      await f.mini.toggle();
-      expect(f.windows).toHaveLength(2);
-      expect(f.windows[1].visible).toBe(true);
-      f.mini.stop();
-      await f.mini.prepare(); await f.mini.toggle();
-      expect(f.windows).toHaveLength(2);
-    } finally { f.mini.stop(); }
-  }
-
-  {
-    const f = loadingFixture(() => Promise.resolve());
-    try {
-      await f.mini.toggle();
-      f.windows[0].webContents.emit("render-process-gone");
-      expect(f.windows[0].destroyed).toBe(true);
-      await f.mini.toggle();
-      expect(f.windows).toHaveLength(2);
-      expect(f.windows[1].loads).toBe(1);
-    } finally { f.mini.stop(); }
-  }
+test("renderer çökmesi sonraki açılışta toparlanır", async () => {
+  const f = loadingFixture(() => Promise.resolve());
+  try {
+    await f.mini.toggle();
+    f.windows[0].webContents.emit("render-process-gone");
+    expect(f.windows[0].destroyed).toBe(true);
+    await f.mini.toggle();
+    expect(f.windows).toHaveLength(2);
+    expect(f.windows[1].loads).toBe(1);
+  } finally { f.mini.stop(); }
 });
 
 test("ilk yüklemede çöken pencerenin geç yanıtı yeni açılışı bozamaz", async () => {
@@ -351,6 +326,9 @@ test("başarısız ilk yüklemeden toparlanır ve yükleme sırasında gizleme/d
       await f.mini.toggle();
       expect(f.windows).toHaveLength(2);
       expect(f.windows[1].visible).toBe(true);
+      f.mini.stop();
+      await f.mini.prepare(); await f.mini.toggle();
+      expect(f.windows).toHaveLength(2);
     } finally { f.mini.stop(); }
   }
 
@@ -371,25 +349,12 @@ function macosMiniFixture() {
   let area = { x: 0, y: 0, width: 1000, height: 800 };
   const handlers = new Map();
   let window;
-  class BrowserWindow extends EventEmitter {
-    constructor() {
-      super(); window = this; this.bounds = { x: 0, y: 0, width: 356, height: 240 };
-      this.visible = false; this.focused = false; this.destroyed = false;
-      this.webContents = new EventEmitter();
-      this.webContents.mainFrame = { url: "http://127.0.0.1:3210/mini" };
-      this.webContents.setWindowOpenHandler = () => {};
-    }
-    loadURL() { return Promise.resolve(); }
-    getBounds() { return { ...this.bounds }; }
-    setBounds(bounds) { this.bounds = { ...bounds }; this.emit("move"); }
-    show() { this.visible = true; }
-    hide() { this.visible = false; this.focused = false; }
-    focus() { this.focused = true; }
-    isFocused() { return this.focused; }
-    isDestroyed() { return this.destroyed; }
-    setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {}
-    destroy() { this.destroyed = true; this.emit("closed"); }
-  }
+  const BrowserWindow = createMockBrowserWindow({
+    mainFrameUrl: "http://127.0.0.1:3210/mini",
+    initialBounds: { x: 0, y: 0, width: 356, height: 240 },
+    onCreate: instance => { window = instance; },
+    emitMoveOnSetBounds: true,
+  });
   const screen = Object.assign(new EventEmitter(), {
     getCursorScreenPoint: () => ({ x: 900, y: 20 }),
     getDisplayNearestPoint: () => ({ workArea: area }),

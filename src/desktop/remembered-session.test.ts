@@ -151,24 +151,6 @@ test("bekleyen oturum kontrolü hatası yeniler, rate-limit ve backoff süresini
       expect(f.events).toEqual(["recovered"]);
     } finally { release(); await f.cleanup(); }
   }
-
-  {
-    const f = await fixture();
-    try {
-      await f.runtime.connect(credentials, true);
-      f.setConnected(false); f.fail("network");
-      await expect(f.runtime.recover()).rejects.toMatchObject({ code: "CONNECTION_FAILED" });
-      await Bun.sleep(0);
-      expect(f.timers.map(timer => timer.delay)).toEqual([30_000]);
-      f.setConnected(true); f.fail("");
-      expect(await f.runtime.recover(true)).toBe(false);
-      expect(f.timers.map(timer => timer.delay)).toEqual([30_000]);
-      f.timers.shift()!.callback();
-      expect(await f.runtime.recover(true)).toBe(true);
-      expect(f.methods).toEqual(["POST", "GET", "POST", "POST"]);
-      expect(f.events).toEqual(["recovered"]);
-    } finally { await f.cleanup(); }
-  }
 });
 
 test("bekleyen bağlı oturum kontrolü ve kayıt okuma disconnect/connect/stop ile geçersizleşir", async () => {

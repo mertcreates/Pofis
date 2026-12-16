@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
+import { createNoteCatalogue } from "./catalogue";
 import { pofiNoteCatalogue, pofiNotebook } from "./index";
 import { createPofiNotebook } from "./notebook";
 import { DYNAMIC_SPECIAL_DAYS, SPECIAL_DAYS, resolveHolidaySpecialDay } from "./special-days";
+import { POFI_SPECIAL_NOTES } from "./specials.js";
+import { POFI_NOTE_THEMES } from "./themes/index.js";
 
 test("Pofi not defteri sabit ve hareketli resmî bayram günlerini çözer, geleceği açmaz ve son 3 günü taşır", () => {
   const ramazanWeek = pofiNotebook.notesForWeek("2026-03-20", "audit-user");
@@ -42,4 +45,14 @@ test("Pofi not defteri sabit ve hareketli resmî bayram günlerini çözer, gele
       [{ note: "missing-dynamic-note" }],
     ),
   ).toThrow();
+
+  const catalogue = createNoteCatalogue({ themes: POFI_NOTE_THEMES, specials: POFI_SPECIAL_NOTES });
+  const pool = catalogue.createPool();
+  expect(pool.length).toBeGreaterThan(100);
+  const id = pool[0]!;
+  expect(catalogue.has(id)).toBe(true);
+  expect(catalogue.has("missing:theme:a:b")).toBe(false);
+  const first = catalogue.resolve(id);
+  first.parts.push("mutated");
+  expect(catalogue.resolve(id).parts).toHaveLength(3);
 });

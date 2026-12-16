@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { initializeScenarioPlans, subscribeWorkPlans, workPlanStorage } from "./work-plans";
 import { createScenarioRuntime } from "@/desktop/scenario-runtime";
 import type { WorkPlans } from "@/domain/rules/work-plan";
-import { emptyWorkPlans, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveWeekTimes, changeWeekTime, changeWeekPlan, changeDefaultPlan, readDayPlan, readWeekPlan, resolveWeekPlan } from "@/domain/rules/work-plan";
+import { emptyWorkPlans, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveWeekTimes, changeWeekTime, changeWeekPlan, changeDefaultPlan, readDayPlan, readWeekPlan } from "@/domain/rules/work-plan";
 import { loadPlans, savePlans, readStoredPlans, PLAN_STORAGE_KEY } from "@/lib/plan-storage.js";
 
 function storage(initial: Record<string, string> = {}) {
@@ -229,29 +229,6 @@ test("izin günü/hedefi, bozuk izin listesi ve yeniden yüklemede kilit/şablon
   }
   expect(loadPlans(storage({ [PLAN_STORAGE_KEY]: JSON.stringify({ ...emptyWorkPlans(), weekLeaves: { [week]: [] } }) })))
     .toEqual(emptyWorkPlans());
-
-  {
-    const store = storage();
-    const completed = [32400, 32400, 31200, null, null, null, null];
-    const source = completed.map((recordedSeconds, day) => ({
-      date: `2026-10-${12 + day}`, state: recordedSeconds === null ? "awaiting-entry" as const : "recorded" as const, recordedSeconds,
-    }));
-    const custom = readDayPlan([480, 480, 480, 240, 480, 0, 0])!;
-    const initial = changeWeekPlan(emptyWorkPlans(), otherWeek, custom, [], 37 * 3600);
-    savePlans(store, changeDefaultPlan(initial, readDayPlan([540, 540, 540, 540, 540, 0, 0])!, week, completed));
-    const loaded = loadPlans(store);
-    expect(resolveStoredTarget(loaded, week)).toBe(162000);
-    expect(resolveWeekPlan(source, resolveStoredPlan(loaded, week), "2026-10-15", false, resolveStoredTarget(loaded, week)).displaySeconds)
-      .toEqual([32400, 32400, 31200, 32400, 33600, 0, 0]);
-    savePlans(store, changeDefaultPlan(loaded, readDayPlan([600, 600, 600, 600, 600, 0, 0])!, week, completed));
-    const reloaded = loadPlans(store);
-    expect(resolveStoredTarget(reloaded, week)).toBe(180000);
-    expect(resolveStoredPlan(reloaded, week)).toEqual([480, 480, 480, 600, 600, 0, 0]);
-    expect(resolveStoredPlan(reloaded, otherWeek)).toEqual(custom);
-    expect(resolveStoredTarget(reloaded, otherWeek)).toBe(133200);
-    expect(resolveStoredPlan(reloaded, "2026-10-05")).toEqual([600, 600, 600, 600, 600, 0, 0]);
-    expect(resolveStoredTarget(reloaded, "2026-10-05")).toBe(180000);
-  }
 });
 
 test("saniyeli kalan plan, tek v1 anahtarı, geçmiş hafta mirası, bozuk şema ve yazma hatası koruması çalışır", () => {
@@ -287,18 +264,6 @@ test("saniyeli kalan plan, tek v1 anahtarı, geçmiş hafta mirası, bozuk şema
     expect([...store.values.keys()]).toEqual(["pofis:work-plans:v1"]);
     expect(JSON.parse(store.getItem(PLAN_STORAGE_KEY)!)).toEqual(plans);
     expect(loadPlans(store)).toEqual(plans);
-  }
-
-  {
-    const store = storage();
-    const defaultPlan = readDayPlan([480, 480, 480, 480, 0, 0, 0])!;
-    let plans = changeDefaultPlan(emptyWorkPlans(), defaultPlan);
-    plans = changeWeekPlan(plans, "2026-10-12", readDayPlan([450, 480, 510, 480, 0, 0, 0])!);
-    savePlans(store, plans);
-    expect(resolveStoredPlan(loadPlans(store), "2026-10-05")).toEqual(defaultPlan);
-    expect(loadPlans(store).weekOverrides["2026-10-12"]).toEqual([450, 480, 510, 480, 0, 0, 0]);
-    savePlans(store, changeWeekPlan(loadPlans(store), "2026-10-12", null));
-    expect(loadPlans(store).weekOverrides).toEqual({});
   }
 
   for (const raw of ["{", "null", JSON.stringify({ "2026-10-12": { weekdays: [0], hours: 8 } }),

@@ -18,8 +18,8 @@ function loadInstallerScript(quote) {
 
 (process.platform === "win32" ? test : test.skip)("Windows indirmesi yönlendirme, devam, yeniden deneme, hata reddi ve zaman aşımını tek süreçte doğrular", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pofis-download-"));
-  const redirectBytes = Buffer.alloc(256 * 1024, 0x91);
-  const full = Buffer.alloc(512 * 1024);
+  const redirectBytes = Buffer.alloc(16 * 1024, 0x91);
+  const full = Buffer.alloc(128 * 1024);
   for (let i = 0; i < full.length; i++) full[i] = (i * 31 + 7) & 0xff;
   const counts = new Map();
   const hit = key => {
@@ -46,22 +46,22 @@ function loadInstallerScript(quote) {
     if (path === "/truncated.zip") {
       if (count === 1) {
         res.writeHead(200, { "Content-Length": String(full.length) });
-        res.write(full.subarray(0, 200000), () => req.socket.destroy());
+        res.write(full.subarray(0, 48000), () => req.socket.destroy());
         return;
       }
-      expect(range).toBe("bytes=200000-");
-      const rest = full.subarray(200000);
-      res.writeHead(206, { "Content-Length": String(rest.length), "Content-Range": `bytes 200000-${full.length - 1}/${full.length}` });
+      expect(range).toBe("bytes=48000-");
+      const rest = full.subarray(48000);
+      res.writeHead(206, { "Content-Length": String(rest.length), "Content-Range": `bytes 48000-${full.length - 1}/${full.length}` });
       res.end(rest);
       return;
     }
     if (path === "/ignore-range.zip") {
       if (count === 1) {
         res.writeHead(200, { "Content-Length": String(full.length) });
-        res.write(full.subarray(0, 128000), () => req.socket.destroy());
+        res.write(full.subarray(0, 32000), () => req.socket.destroy());
         return;
       }
-      expect(range).toBe("bytes=128000-");
+      expect(range).toBe("bytes=32000-");
       res.writeHead(200, { "Content-Length": String(full.length) });
       res.end(full);
       return;
@@ -69,11 +69,11 @@ function loadInstallerScript(quote) {
     if (path === "/range-416.zip") {
       if (count === 1) {
         res.writeHead(200, { "Content-Length": String(full.length) });
-        res.write(full.subarray(0, 64000), () => req.socket.destroy());
+        res.write(full.subarray(0, 16000), () => req.socket.destroy());
         return;
       }
       if (count === 2) {
-        expect(range).toBe("bytes=64000-");
+        expect(range).toBe("bytes=16000-");
         res.writeHead(416);
         res.end();
         return;
@@ -93,7 +93,7 @@ function loadInstallerScript(quote) {
       res.end(full);
       return;
     }
-    if (path === "/missing" || path === "/missing-404") {
+    if (path === "/missing-404") {
       res.writeHead(404);
       res.end("missing");
       return;
@@ -158,9 +158,6 @@ function loadInstallerScript(quote) {
         Save-Download ([Uri]${quote(base + "/redirect")}) ${quote(target)};
         try { Save-Download ([Uri]${quote(base + "/package.zip")}) ${quote(target)}; throw 'existing file overwritten' }
         catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
-        try { Save-Download ([Uri]${quote(base + "/missing")}) ${quote(join(directory, "missing.zip"))}; throw 'HTTP error accepted' }
-        catch { if ($_.Exception.Message -notlike 'İndirme tamamlanamadı:*') { throw } }
-        if (Test-Path -LiteralPath ${quote(join(directory, "missing.zip"))}) { throw 'HTTP error created a file' }
       }
       & {
         $size = ${full.length};

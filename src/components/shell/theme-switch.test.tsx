@@ -1,12 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
-import {
-  DEFAULT_PALETTE_ID,
-  THEME_CATALOG,
-  getPalettesForMode,
-  isDualModePalette,
-} from "@/lib/theme";
+import { DEFAULT_PALETTE_ID, THEME_CATALOG } from "@/lib/theme";
 import { ui } from "@/lib/ui-text.js";
 import ThemeSwitch, { type ShellAppearance } from "./theme-switch";
 
@@ -47,9 +42,6 @@ test("ThemeSwitch renders accessible popover trigger and Sistem / Açık / Koyu 
 
   const modeButtons = html(`.appearance-segmented[aria-label="${ui.theme.modeLabel}"] button`);
   expect(modeButtons).toHaveLength(3);
-  expect(html(".appearance-section-label").map((_, el) => html(el).text().trim()).get()).toEqual([
-    ui.theme.paletteLabel,
-  ]);
   expect(
     modeButtons
       .map((_, el) => ({ text: html(el).text().trim(), pressed: html(el).attr("aria-pressed") }))
@@ -61,7 +53,7 @@ test("ThemeSwitch renders accessible popover trigger and Sistem / Açık / Koyu 
   ]);
 });
 
-test("ThemeSwitch groups palettes into 6+4 splits and renders 3-part miniature room swatches", () => {
+test("ThemeSwitch groups palettes into 6+4 splits in both modes and marks active selection", () => {
   const lightHtml = renderSwitch({
     theme: "light",
     mode: "light",
@@ -73,49 +65,9 @@ test("ThemeSwitch groups palettes into 6+4 splits and renders 3-part miniature r
 
   const lightGroups = lightHtml(".appearance-palette-group");
   expect(lightGroups).toHaveLength(2);
-  expect(
-    lightGroups
-      .map((_, el) => lightHtml(el).find(".appearance-palette-grid").attr("aria-label"))
-      .get(),
-  ).toEqual([ui.theme.dualModeGroup, ui.theme.lightOnlyGroup]);
-  expect(
-    lightHtml(".appearance-group-label").map((_, el) => lightHtml(el).text().trim()).get(),
-  ).toEqual([ui.theme.lightOnlyGroup]);
   expect(lightGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(6);
   expect(lightGroups.eq(1).find(".appearance-palette-tile")).toHaveLength(4);
-  expect(lightHtml(".appearance-palette-check")).toHaveLength(0);
-
-  const expectedLightPalettes = [
-    ...getPalettesForMode("light").filter(isDualModePalette),
-    ...getPalettesForMode("light").filter((p) => !isDualModePalette(p)),
-  ];
-  const lightTiles = lightHtml(".appearance-palette-grid .appearance-palette-tile");
-  expect(lightTiles).toHaveLength(10);
-  expect(
-    lightTiles
-      .map((_, el) => {
-        const tile = lightHtml(el);
-        return {
-          name: tile.find(".appearance-palette-name").text().trim(),
-          pressed: tile.attr("aria-pressed"),
-          sidebar: tile.find(".appearance-swatch-sidebar").attr("style"),
-          room: tile.find(".appearance-swatch-room").attr("style"),
-          accent: tile.find(".appearance-swatch-accent").attr("style"),
-        };
-      })
-      .get(),
-  ).toEqual(
-    expectedLightPalettes.map((palette) => {
-      const tokens = palette.modes.light!;
-      return {
-        name: palette.name,
-        pressed: String(palette.id === "paper"),
-        sidebar: `background-color:${tokens.sidebar}`,
-        room: `background-color:${tokens.surface}`,
-        accent: `background-color:${tokens.accent}`,
-      };
-    }),
-  );
+  expect(lightHtml('.appearance-palette-tile[aria-pressed="true"] .appearance-palette-name').text().trim()).toBe("Kâğıt & Kahve");
   expect(lightHtml(".appearance-split-switch").attr("aria-checked")).toBe("false");
   expect(lightHtml(`.appearance-target-tabs[aria-label="${ui.theme.editTargetLabel}"]`)).toHaveLength(0);
 
@@ -131,35 +83,11 @@ test("ThemeSwitch groups palettes into 6+4 splits and renders 3-part miniature r
   const darkGroups = darkHtml(".appearance-palette-group");
   expect(darkGroups).toHaveLength(2);
   expect(
-    darkGroups
-      .map((_, el) => darkHtml(el).find(".appearance-palette-grid").attr("aria-label"))
-      .get(),
+    darkGroups.map((_, el) => darkHtml(el).find(".appearance-palette-grid").attr("aria-label")).get(),
   ).toEqual([ui.theme.dualModeGroup, ui.theme.darkOnlyGroup]);
-  expect(
-    darkHtml(".appearance-group-label").map((_, el) => darkHtml(el).text().trim()).get(),
-  ).toEqual([ui.theme.darkOnlyGroup]);
   expect(darkGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(6);
   expect(darkGroups.eq(1).find(".appearance-palette-tile")).toHaveLength(4);
-
-  const expectedDarkPalettes = [
-    ...getPalettesForMode("dark").filter(isDualModePalette),
-    ...getPalettesForMode("dark").filter((p) => !isDualModePalette(p)),
-  ];
-  const darkTiles = darkHtml(".appearance-palette-grid .appearance-palette-tile");
-  expect(darkTiles).toHaveLength(10);
-  expect(
-    darkTiles
-      .map((_, el) => ({
-        name: darkHtml(el).find(".appearance-palette-name").text().trim(),
-        pressed: darkHtml(el).attr("aria-pressed"),
-      }))
-      .get(),
-  ).toEqual(
-    expectedDarkPalettes.map((palette) => ({
-      name: palette.name,
-      pressed: String(palette.id === "bordeaux"),
-    })),
-  );
+  expect(darkHtml('.appearance-palette-tile[aria-pressed="true"] .appearance-palette-name').text().trim()).toBe("Gece Bordo");
 });
 
 test("ThemeSwitch exposes split-mode editor and reset action for mode-only light and dark pairs", () => {

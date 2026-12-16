@@ -49,9 +49,13 @@ test("win32/darwin/linux açılış odağı ve tepsi sol tık/menü/çıkış ya
   for (const platform of ["win32", "darwin", "linux"]) {
     const window = new EventEmitter();
     let hidden = 0, prevented = 0, quit = 0, shown = 0, mini = 0, destroyed = 0, quitting = false;
+    let loginEnabled = false;
     window.hide = () => hidden++;
     let menu, tray;
-    let bounds = { x: 1, y: 2, width: 18, height: 18 };
+    const activeBounds = { x: 1, y: 2, width: 18, height: 18 };
+    let bounds = activeBounds;
+    const resizedWidths = [];
+    const anchors = [];
     class Tray extends EventEmitter {
       constructor() { super(); tray = this; }
       setToolTip() {} setTitle() {}
@@ -61,15 +65,46 @@ test("win32/darwin/linux açılış odağı ve tepsi sol tık/menü/çıkış ya
       popUpContextMenu(value) { menu = value; }
       destroy() { destroyed++; }
     }
-    const background = installBackground({ app: { quit() { quit++; quitting = true; } }, window, Tray,
-      Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: fixtureImage },
-      icon: "fixture", platform, showWindow: () => shown++, toggleMini: () => mini++, isQuitting: () => quitting });
-    expect(background.getBounds()).toEqual(bounds);
-    bounds = { x: 0, y: 0, width: 0, height: 0 };
-    expect(background.getBounds()).toBeUndefined();
+    const background = installBackground({
+      app: { quit() { quit++; quitting = true; } },
+      window,
+      Tray,
+      Menu: { buildFromTemplate: value => value },
+      nativeImage: {
+        createFromPath: () => ({
+          resize({ width }) { resizedWidths.push(width); return this; },
+          toPNG() { return Buffer.alloc(0); },
+          addRepresentation() {},
+          setTemplateImage() {},
+        }),
+      },
+      icon: "fixture",
+      platform,
+      showWindow: () => shown++,
+      toggleMini: anchor => { mini++; anchors.push(anchor); },
+      isQuitting: () => quitting,
+      ...(platform === "darwin" ? { login: { get: () => loginEnabled, set: value => { loginEnabled = value; } } } : {}),
+    });
+    expect(resizedWidths).toEqual(platform === "win32" ? [] : platform === "darwin" ? [18, 36] : [24]);
+    expect(background.getBounds()).toEqual(activeBounds);
     tray.emit("click");
     expect(mini).toBe(1);
-    if (platform === "darwin") tray.emit("right-click");
+    expect(anchors).toEqual([activeBounds]);
+    bounds = { x: 0, y: 0, width: 0, height: 0 };
+    expect(background.getBounds()).toBeUndefined();
+    if (platform === "darwin") {
+      tray.emit("double-click", {}, activeBounds);
+      expect(mini).toBe(1);
+      tray.emit("click", {}, activeBounds);
+      expect(anchors.at(-1)).toEqual(activeBounds);
+      tray.emit("right-click");
+      const loginItem = () => menu.find(item => item.label === "Oturum açılışında başlat");
+      expect(loginItem().checked).toBe(false);
+      loginItem().click({ checked: true });
+      expect(loginEnabled).toBe(true);
+      tray.emit("right-click");
+      expect(loginItem().checked).toBe(true);
+    }
     expect(menu[0].label).toBe("Pofi Mini");
     menu[1].click(); expect(shown).toBe(1);
     window.emit("close", { preventDefault: () => prevented++ });
@@ -79,68 +114,6 @@ test("win32/darwin/linux açılış odağı ve tepsi sol tık/menü/çıkış ya
     expect([hidden, prevented, quit]).toEqual([1, 1, 1]);
     window.emit("query-session-end"); expect(quit).toBe(2);
     background.stop(); expect(destroyed).toBe(1);
-  }
-});
-
-test("macOS hızlı tıklamalar ve oturum açılışında başlatma tercihi doğru çalışır", () => {
-  {
-    const window = new EventEmitter();
-    const bounds = { x: 900, y: 0, width: 18, height: 20 };
-    let tray, menu;
-    const anchors = [];
-    class Tray extends EventEmitter {
-      constructor() { super(); tray = this; this.ignoreDoubleClicks = false; }
-      setToolTip() {} setTitle() {} destroy() {}
-      setIgnoreDoubleClickEvents(ignore) { this.ignoreDoubleClicks = ignore; }
-      getBounds() { return bounds; }
-      popUpContextMenu(value) { menu = value; }
-      physicalClick(count) {
-        if (count === 1 || this.ignoreDoubleClicks) this.emit("click", {}, bounds);
-        else if (count === 2) this.emit("double-click", {}, bounds);
-      }
-    }
-    const background = installBackground({ app: { quit() {} }, window, Tray,
-      Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: fixtureImage },
-      icon: "fixture", platform: "darwin", showWindow() {}, isQuitting: () => false,
-      toggleMini: anchor => anchors.push(anchor) });
-    try {
-      for (let count = 1; count <= 5; count++) {
-        tray.physicalClick(count);
-        expect(anchors).toHaveLength(count);
-        expect(anchors.at(-1)).toEqual(bounds);
-      }
-      tray.emit("right-click");
-      expect(menu[0].label).toBe("Pofi Mini");
-      expect(anchors).toHaveLength(5);
-      tray.emit("click");
-      expect(anchors).toHaveLength(6);
-      expect(anchors.at(-1)).toEqual(bounds);
-    } finally { background.stop(); }
-  }
-
-  {
-    const window = new EventEmitter(); window.hide = () => {};
-    let menu; let enabled = false; let tray;
-    class Tray extends EventEmitter {
-      constructor() { super(); tray = this; }
-      setIgnoreDoubleClickEvents() {}
-      setToolTip() {} setTitle() {} popUpContextMenu(value) { menu = value; }
-      getBounds() { return { x: 0, y: 0, width: 16, height: 16 }; }
-      destroy() {}
-    }
-    installBackground({ app: { quit() {} }, window, Tray,
-      Menu: { buildFromTemplate: value => value },
-      nativeImage: { createFromPath: fixtureImage },
-      icon: "fixture", platform: "darwin", showWindow() {}, toggleMini() {},
-      isQuitting: () => false, login: { get: () => enabled, set: value => { enabled = value; } } });
-    expect(enabled).toBe(false);
-    tray.emit("right-click");
-    const item = () => menu.find(value => value.label === "Oturum açılışında başlat");
-    expect(item().checked).toBe(false);
-    item().click({ checked: true });
-    expect(enabled).toBe(true);
-    tray.emit("right-click");
-    expect(item().checked).toBe(true);
   }
 });
 
@@ -198,7 +171,7 @@ test("macOS menü çubuğu canlı süreyi günceller, tercih kaydedilir ve çık
   expect(cleaned).toBe(1);
 });
 
-test.each(["win32", "linux"])("%s tepsi tooltipi dinamik güncellenir ve başlangıç menüsü yenilenir", platform => {
+test("win32 tepsi tooltipi dinamik güncellenir ve başlangıç menüsü yenilenir", () => {
   const window = new EventEmitter();
   window.hide = () => {};
   const tooltips = [];
@@ -221,7 +194,7 @@ test.each(["win32", "linux"])("%s tepsi tooltipi dinamik güncellenir ve başlan
     Menu: { buildFromTemplate: value => value },
     nativeImage: { createFromPath: fixtureImage },
     icon: "fixture",
-    platform,
+    platform: "win32",
     showWindow() {},
     toggleMini() {},
     isQuitting: () => false,

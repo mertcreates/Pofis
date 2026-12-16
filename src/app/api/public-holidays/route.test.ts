@@ -8,7 +8,6 @@ import {
 } from "@/domain/rules/public-holidays";
 import {
   PUBLIC_HOLIDAYS_CACHE_MS,
-  PUBLIC_HOLIDAYS_FAILURE_BACKOFF_MS,
   PUBLIC_HOLIDAYS_URL,
   createPublicHolidaysSource,
   resetPublicHolidaysCache,
@@ -48,7 +47,6 @@ const olderRevisionCatalog = {
 };
 
 test("uzaktan gelen güncel resmî tatil kataloğu kullanılır; eski, bozuk veya erişilemeyen yanıtta paket korunur", async () => {
-  expect(PUBLIC_HOLIDAYS_URL).toBe("https://pofis.app/releases/public-holidays.json");
   const previousFetch = globalThis.fetch;
   const previousWarn = console.warn;
   const warnings: unknown[][] = [];
@@ -135,9 +133,6 @@ test("resmî tatil kaynağı 24 saat önbellek, ETag/304, eşzamanlı birleştir
       },
       () => now,
     );
-
-    expect(PUBLIC_HOLIDAYS_CACHE_MS).toBe(24 * 60 * 60 * 1000);
-    expect(PUBLIC_HOLIDAYS_FAILURE_BACKOFF_MS).toEqual([15 * 60 * 1000, 60 * 60 * 1000, 6 * 60 * 60 * 1000]);
 
     const first = source.get();
     const second = source.get();

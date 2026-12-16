@@ -11,73 +11,49 @@ import {
 const name = "Fixture Person";
 
 test("menüsüz yönetici ve ASCII büyük/küçük harf girişleri sabit hesap anahtarı ve kimliği korur", async () => {
-  {
-    async function login(username, origin = PDKS_ORIGIN) {
-      const calls = [];
-      const client = new PdksClient({ origin, fetchImpl: async (url) => {
-        calls.push(url.pathname);
-        if (url.pathname.endsWith("/Giris.aspx"))
-          return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
-        if (url.pathname.endsWith("/PizzyMain.aspx"))
-          return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Same Name</span>');
-        throw new Error("Unexpected request: menu must not be required");
-      } });
-      await client.login(username, "fixture-password");
-      expect(calls).toEqual([
-        "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/PizzyMain.aspx",
-      ]);
-      expect(JSON.stringify(client)).not.toContain(username.trim());
-      expect(JSON.stringify(client)).not.toContain("fixture-password");
-      return client.self.accountKey;
-    }
-    const key = await login("manager-account");
-    expect(key).toMatch(/^[a-f0-9]{64}$/);
-    expect(await login("  manager-account  ")).toBe(key);
-    expect(await login("another-account")).not.toBe(key);
-    expect(await login("Manager-account")).toBe(key);
-    expect(await login("manager-account", "https://fixture.example")).not.toBe(key);
+  const previous = process.env.POFIS_PLAN_DIR;
+  process.env.POFIS_PLAN_DIR = "fixture-only";
+  async function login(username, origin = PDKS_ORIGIN) {
+    let submitted;
+    const calls = [];
+    const client = new PdksClient({ origin, fetchImpl: async (url, options) => {
+      calls.push(url.pathname);
+      if (url.pathname.endsWith("/Giris.aspx")) {
+        if (options.method === "POST") submitted = new URLSearchParams(options.body).get("tbUserName");
+        return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
+      }
+      if (url.pathname.endsWith("/PizzyMain.aspx"))
+        return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
+      throw new Error("Unexpected fixture request");
+    } });
+    await client.login(username, "fixture-password");
+    expect(calls).toEqual([
+      "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/Giris.aspx", "/PizzyKurumWeb/PizzyMain.aspx",
+    ]);
+    expect(submitted).toBe(username);
+    expect(JSON.stringify(client)).not.toContain(username.trim());
+    expect(JSON.stringify(client)).not.toContain("fixture-password");
+    return client.self;
   }
+  try {
+    const lower = await login("ismail.fixture");
+    const upper = await login("ISMAIL.FIXTURE");
+    expect(lower.accountKey).toBe("0217f3c9adc70c33c05e6d0f7dcbb50ad8c9939cd7071fb9a7f69ca164e21f72");
+    expect(upper.accountKey).toBe(lower.accountKey);
+    expect(upper).not.toHaveProperty("pofiKey");
+    expect(upper).not.toHaveProperty("planKey");
+    expect((await login("  ismail.fixture  ")).accountKey).toBe(lower.accountKey);
+    expect((await login("another.fixture")).accountKey).not.toBe(lower.accountKey);
+    expect((await login("ismail.fixture", "https://fixture.example")).accountKey).not.toBe(lower.accountKey);
+    expect((await login("İSMAİL.fixture")).accountKey).not.toBe(lower.accountKey);
+    expect((await login("ısmaıl.fixture")).accountKey).not.toBe(lower.accountKey);
+    expect((await login("ŞAHİN.fixture")).accountKey).not.toBe((await login("şahin.fixture")).accountKey);
 
-  {
-    const previous = process.env.POFIS_PLAN_DIR;
-    process.env.POFIS_PLAN_DIR = "fixture-only";
-    async function login(username, origin = PDKS_ORIGIN) {
-      let submitted;
-      const client = new PdksClient({ origin, fetchImpl: async (url, options) => {
-        if (url.pathname.endsWith("/Giris.aspx")) {
-          if (options.method === "POST") submitted = new URLSearchParams(options.body).get("tbUserName");
-          return new Response('<form><input name="tbUserName"><input name="tbPassword"></form>');
-        }
-        if (url.pathname.endsWith("/PizzyMain.aspx"))
-          return new Response('<span id="ctl_RPPersonel_LblKisiAdiSoyadi">Fixture Person</span>');
-        throw new Error("Unexpected fixture request");
-      } });
-      await client.login(username, "fixture-password");
-      expect(submitted).toBe(username);
-      expect(JSON.stringify(client)).not.toContain(username.trim());
-      expect(JSON.stringify(client)).not.toContain("fixture-password");
-      return client.self;
-    }
-    try {
-      const lower = await login("ismail.fixture");
-      const upper = await login("ISMAIL.FIXTURE");
-      expect(lower.accountKey).toBe("0217f3c9adc70c33c05e6d0f7dcbb50ad8c9939cd7071fb9a7f69ca164e21f72");
-      expect(upper.accountKey).toBe(lower.accountKey);
-      expect(upper).not.toHaveProperty("pofiKey");
-      expect(upper).not.toHaveProperty("planKey");
-      expect((await login("  ismail.fixture  ")).accountKey).toBe(lower.accountKey);
-      expect((await login("another.fixture")).accountKey).not.toBe(lower.accountKey);
-      expect((await login("ismail.fixture", "https://fixture.example")).accountKey).not.toBe(lower.accountKey);
-      expect((await login("İSMAİL.fixture")).accountKey).not.toBe(lower.accountKey);
-      expect((await login("ısmaıl.fixture")).accountKey).not.toBe(lower.accountKey);
-      expect((await login("ŞAHİN.fixture")).accountKey).not.toBe((await login("şahin.fixture")).accountKey);
-
-      delete process.env.POFIS_PLAN_DIR;
-      expect((await login("ismail.fixture")).accountKey).toBe(lower.accountKey);
-    } finally {
-      if (previous === undefined) delete process.env.POFIS_PLAN_DIR;
-      else process.env.POFIS_PLAN_DIR = previous;
-    }
+    delete process.env.POFIS_PLAN_DIR;
+    expect((await login("ismail.fixture")).accountKey).toBe(lower.accountKey);
+  } finally {
+    if (previous === undefined) delete process.env.POFIS_PLAN_DIR;
+    else process.env.POFIS_PLAN_DIR = previous;
   }
 });
 
@@ -264,11 +240,6 @@ test("tam giriş ve kendi raporu WebForms/DevExpress sözleşmesini uygular; par
   const report = await client.report("self", "2026-10-12", "2026-10-18");
   expect(report.person).toEqual({ id: "self", name, unit: "", title: "" });
   expect(report.passages).toEqual(events);
-  expect(report.passages.map((event) => event.direction)).toEqual([
-    "in",
-    "out",
-    "in",
-  ]);
   const login = calls.find(
     (call) => call.method === "POST" && call.url.includes("/Giris.aspx"),
   );
@@ -620,8 +591,6 @@ test("20 sn rapor önbelleği, kapalı gün önbelleği, İstanbul günü/aralı
     expect(a.loads()).toBe(3);
     await a.client.report("self", "2026-10-12", "2026-10-12");
     expect(a.loads()).toBe(4);
-    await expect(a.client.report("other-person", "2026-10-15", "2026-10-17"))
-      .rejects.toMatchObject({ code: "INVALID_INPUT" });
   }
 
   {

@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import {
   DEFAULT_WORK_PLAN, readDayPlan, resolveWeekPlan as resolvePlan, weeklyTarget, completeWeekPlan, resolveStoredTarget,
-  emptyWorkPlans, hasSpecialWeek, changeDefaultPlan, changeWeekPlan, resolveStoredPlan, setDayMinutes,
-  completedDaySeconds, editRequiredMinutes, resolveHalfLeaveDays,
+  emptyWorkPlans, hasSpecialWeek, changeDefaultPlan, changeWeekLockedDays, changeWeekPlan, resolveStoredPlan,
+  resolveUserLockedDays, setDayMinutes, completedDaySeconds, editRequiredMinutes, resolveHalfLeaveDays,
 } from "./work-plan";
+import { readStoredPlans, serializePlans } from "@/lib/plan-storage.js";
 import type { DayState } from "./record-status";
 import type { WorkPlan, WorkPlans } from "./work-plan";
 
@@ -620,4 +621,45 @@ test("zeroOpenDays içinde açıkça çalışma gününe çevrilen arife günü 
   expect(resolveHalfLeaveDays(emptyWorkPlans(), arifeWeek)).toEqual([2]);
   const withZeroOpen = { ...emptyWorkPlans(), weekZeroOpenDays: { [arifeWeek]: [2] } };
   expect(resolveHalfLeaveDays(withZeroOpen, arifeWeek)).toEqual([]);
+});
+
+test("kullanıcı kilidi kaydedilir; otomatik devir korur, Sıfırla kilidi ve özel planı kaldırır", () => {
+  const week = "2026-10-12";
+  const plan = readDayPlan([480, 480, 480, 480, 420, 0, 0])!;
+  const weekDays = Array.from({ length: 7 }, (_, day) => ({
+    date: `2026-10-${12 + day}`,
+    state: "awaiting-entry" as const,
+    recordedSeconds: null,
+  }));
+  const initial = changeWeekPlan(emptyWorkPlans(), week, plan, [], 39 * 3600);
+  const locked = changeWeekLockedDays(initial, week, [4], plan);
+  const stored = readStoredPlans(serializePlans(locked));
+  expect(resolveUserLockedDays(stored, week)).toEqual([4]);
+  expect(resolveStoredTarget(stored, week)).toBe(39 * 3600);
+  const carried = resolvePlan(weekDays, resolveStoredPlan(stored, week), week, false, 40 * 3600, [], false, [4]);
+  expect(carried.displaySeconds[4]).toBe(420 * 60);
+  expect(carried.displaySeconds[3]).toBe(540 * 60);
+  const reset = changeWeekPlan(stored, week, null);
+  expect(resolveUserLockedDays(reset, week)).toEqual([]);
+  expect(resolveStoredPlan(reset, week)).toEqual(DEFAULT_WORK_PLAN);
+  expect(resolveStoredTarget(reset, week)).toBe(40 * 3600);
+  expect(reset).toEqual(emptyWorkPlans());
+  expect(changeWeekPlan(reset, week, null)).toEqual(reset);
+  const template = readDayPlan([540, 540, 540, 540, 540, 0, 0])!;
+  expect(resolveStoredPlan(changeDefaultPlan(stored, template, week), week)[4]).toBe(420);
+  expect(resolveStoredPlan(changeWeekPlan(stored, week, DEFAULT_WORK_PLAN), week)[4]).toBe(420);
+  const sameForNow = readDayPlan([480, 480, 480, 480, 420, 0, 0])!;
+  const afterSameTemplate = changeDefaultPlan(stored, sameForNow, week);
+  expect(resolveStoredPlan(changeDefaultPlan(afterSameTemplate, template, week), week)[4]).toBe(420);
+
+  const resolved = resolvePlan([], plan, week, false, 39 * 3600, [], false, [4]);
+  expect(completeWeekPlan(plan, DEFAULT_WORK_PLAN, resolved, "equal")).toEqual([510, 510, 480, 480, 420, 0, 0]);
+  expect(completeWeekPlan(plan, DEFAULT_WORK_PLAN, resolved, "last")).toEqual([480, 480, 480, 540, 420, 0, 0]);
+  const noCapacity = resolvePlan([], plan, week, false, 39 * 3600, [], false, [0, 1, 2, 3, 4]);
+  expect(completeWeekPlan(plan, DEFAULT_WORK_PLAN, noCapacity, "equal")).toBeNull();
+  expect(completeWeekPlan(plan, DEFAULT_WORK_PLAN, noCapacity, "last")).toBeNull();
+
+  const defaultLocked = readStoredPlans(serializePlans(changeWeekLockedDays(emptyWorkPlans(), week, [4], DEFAULT_WORK_PLAN)));
+  expect(resolveStoredPlan(changeDefaultPlan(defaultLocked, template, week), week)[4]).toBe(480);
+  expect(changeWeekLockedDays(defaultLocked, week, [], DEFAULT_WORK_PLAN)).toEqual(emptyWorkPlans());
 });

@@ -1,5 +1,6 @@
 const { test, expect } = require("bun:test");
 const { createDesktopTransport } = require("./transport.cjs");
+const { isolateAcceptanceAnalytics } = require("./acceptance-network.cjs");
 const { ORIGIN } = require("./server.cjs");
 const { execFile } = require("../scripts/electron/exec-file.cjs");
 const { mkdtemp, rm } = require("node:fs/promises");
@@ -25,7 +26,35 @@ test("taşıma yalnız Pofis adresini yönlendirir; özgün isteği ve yabancı 
   }
 });
 
-test("gerçek Electron farklı portta fontu yükler; sabit origin ve HttpOnly oturumu korur", async () => {
+test("kabul ağ yalıtımı yalnızca etkinleştirildiğinde Google ölçüm isteğini engeller", () => {
+  let calls = 0;
+  isolateAcceptanceAnalytics({}, false);
+  isolateAcceptanceAnalytics({ webRequest: { onBeforeRequest() { calls++; } } }, false);
+  expect(calls).toBe(0);
+
+  let registeredFilter = null;
+  let registeredListener = null;
+  isolateAcceptanceAnalytics({
+    webRequest: {
+      onBeforeRequest(filter, listener) {
+        registeredFilter = filter;
+        registeredListener = listener;
+      },
+    },
+  }, true);
+  expect(registeredFilter).toEqual({
+    urls: [
+      "https://*.google-analytics.com/*",
+      "https://*.googletagmanager.com/*",
+      "https://analytics.google.com/*",
+    ],
+  });
+  let decision = null;
+  registeredListener({}, result => { decision = result; });
+  expect(decision).toEqual({ cancel: true });
+});
+
+test("gerçek Electron farklı portta fontu yükler, sabit origin/HttpOnly oturumu korur ve kabul analitiğini engeller", async () => {
   const profile = await mkdtemp(join(tmpdir(), "pofis-transport-test-"));
   const origins = [];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
@@ -43,11 +72,12 @@ test("gerçek Electron farklı portta fontu yükler; sabit origin ve HttpOnly ot
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   try {
     const result = await execFile(require("electron"), [join(__dirname, "fixtures/transport.cjs"),
-      `--user-data-dir=${profile}`, `--fixture-origin=http://127.0.0.1:${server.port}`], { env, windowsHide: true, timeout: 20000 });
+      `--user-data-dir=${profile}`, `--fixture-origin=http://127.0.0.1:${server.port}`], { env, windowsHide: true, timeout: 25000 });
     expect(result.stdout).toContain("PASS: mapped font, fixed origin, HttpOnly cookie and POST body");
+    expect(result.stdout).toContain("PASS: analytics blocked; loopback available");
     expect(origins).toContain(`http://127.0.0.1:${server.port}`);
   } finally {
     server.stop(true);
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
-}, 25000);
+}, 30000);

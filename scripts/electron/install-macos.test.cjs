@@ -7,10 +7,10 @@ const { join, resolve } = require("node:path");
 const { tmpdir } = require("node:os");
 const { UNIX_INSTALL_COMMAND } = require("./install-command.cjs");
 const bash = process.platform === "darwin" ? "/bin/bash" : process.env.POFIS_TEST_BASH;
-const shellTest = bash ? test : test.skip;
+const shellTest = bash ? test.concurrent : test.skip;
 const windowsCurl = process.platform === "win32" && process.env.SystemRoot
   ? join(process.env.SystemRoot, "System32/curl.exe") : null;
-const curlTest = bash && (process.platform === "darwin" || (windowsCurl && existsSync(windowsCurl))) ? test : test.skip;
+const curlTest = bash && (process.platform === "darwin" || (windowsCurl && existsSync(windowsCurl))) ? test.concurrent : test.skip;
 const installer = resolve(__dirname, "install-macos.sh");
 // Windows has the bundled Git shell; native macOS tests use /bin/bash unchanged.
 const localCommand = script => process.platform === "win32"
@@ -25,81 +25,174 @@ request_close() { closes=$((closes + 1)); running=''; }
 force_close() { kills=$((kills + 1)); running=''; }
 `;
 
-shellTest("macOS yanıtsız kurulum açık uygulamayı kapatmaz", async () => {
-  const failure = await command(closeFixture + 'close_for_update').then(() => null, error => error);
-  expect(failure?.code).toBe(1);
-  expect(failure?.stderr).toContain("Onay alınamadı");
-});
-
-shellTest("macOS iptalde kapanış isteği veya kill göndermez", async () => {
-  await command(closeFixture + `
-confirm_close() { prompts=$((prompts + 1)); return 1; }
-! close_for_update
-[[ "$running" == 42 && "$prompts" == 1 && "$closes" == 0 && "$kills" == 0 ]]
-`);
-});
-
-shellTest("macOS normal kapanış bir onayla tamamlanır; kapalı uygulamada soru sorulmaz", async () => {
-  await command(closeFixture + `
-confirm_close() { prompts=$((prompts + 1)); return 0; }
-close_for_update
-[[ -z "$running" && "$prompts" == 1 && "$closes" == 1 && "$kills" == 0 ]]
-confirm_close() { return 1; }
-close_for_update
-`);
-});
-
-shellTest("macOS zorla kapatma reddi mevcut süreci korur", async () => {
-  await command(closeFixture + `
-request_close() { closes=$((closes + 1)); return 1; }
-confirm_close() { prompts=$((prompts + 1)); [[ "$prompts" == 1 ]]; }
-! close_for_update
-[[ "$running" == 42 && "$prompts" == 2 && "$closes" == 1 && "$kills" == 0 ]]
-`);
-});
-
-shellTest("macOS zorla kapatma ikinci onaydan sonra çalışır; bitmeyen süreç başarı sayılmaz", async () => {
-  await command(closeFixture + `
-request_close() { closes=$((closes + 1)); }
-confirm_close() { prompts=$((prompts + 1)); return 0; }
-close_for_update
-[[ -z "$running" && "$prompts" == 2 && "$kills" == 1 ]]
-running=42
-force_close() { kills=$((kills + 1)); }
-! close_for_update
-[[ "$running" == 42 && "$kills" == 2 ]]
-`);
-});
-
-shellTest("macOS süreç listesi okunamazsa güncelleme devam etmez", async () => {
-  await command('running_pids() { return 1; }; confirm_close() { exit 99; }; ! close_for_update');
-});
-
-shellTest("macOS installer gerçek Bash ile geçerli ve geçersiz sürümleri ayırır", async () => {
-  await command('valid_version 1.2.3; valid_version 1.10.0; older 1.9.9 1.10.0; ! older 1.10.0 1.9.9; ! older 1.0.0 1.0.0');
-  for (const version of ["01.2.3", "1.2", "1.2.3-beta", "-1.2.3", "9999999.0.0"]) {
-    await expect(command('valid_version "$2"', [version])).rejects.toThrow();
-  }
-  // Construct the newline inside Bash; MSYS strips trailing newlines in Windows argv.
-  await expect(command("v=$'1.2.3\\n'; valid_version \"$v\"")).rejects.toThrow();
-});
-
-shellTest("macOS installer dışarı çıkan veya başka köklü arşiv yollarını reddeder", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pofis-archive-paths-"));
+shellTest("macOS installer kapanış onayları, sürüm, arşiv yolu, HTTPS sınırı, başlangıç hatası ve aktivasyonu izole alt kabuklarda doğrular", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "pofis-mac-unit-"));
+  const posixDir = directory.replaceAll("\\", "/");
   try {
-    const list = join(directory, "entries.txt");
-    await writeFile(list, "Pofis.app/Contents/MacOS/Pofis\n__MACOSX/Pofis.app/._Contents\n");
-    await command('assert_archive_paths "$2"', [list]);
-    for (const path of ["../escape", "/Pofis.app/Contents/a", "Pofis.app/../escape", "Pofis.app/./a", "other.app/a", "Pofis.app/a\\b"]) {
-      await writeFile(list, path + "\n");
-      await expect(command('assert_archive_paths "$2"', [list])).rejects.toThrow();
-    }
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
+    const { stdout } = await command(`
+      set -euo pipefail
+      dir="$2"
+      assert_fail() {
+        local label="$1" pattern="$2" err
+        err="$dir/err-$label.txt"
+        if "$3" > /dev/null 2>"$err"; then
+          printf 'unexpected success: %s\\n' "$label" >&2
+          return 1
+        fi
+        if [[ -n "$pattern" ]] && ! grep -q "$pattern" "$err"; then
+          printf 'missing pattern %s in %s: %s\\n' "$pattern" "$label" "$(cat "$err")" >&2
+          return 1
+        fi
+      }
 
-shellTest("macOS installer ağ isteğinden önce güvensiz adresleri reddeder", async () => {
-  for (const url of ["http://example.com/package.zip", "file:///tmp/package.zip", "ftp://example.com/package.zip"]) {
-    await expect(command('download "$2" /dev/null', [url])).rejects.toThrow("HTTPS");
+      # Kapanış onayları ve süreç sınırı (her senaryo yalıtılmış alt kabukta)
+      (
+        ${closeFixture}
+        ! close_for_update 2>"$dir/unattended.err"
+        grep -q "Onay alınamadı" "$dir/unattended.err"
+      )
+      (
+        ${closeFixture}
+        confirm_close() { prompts=$((prompts + 1)); return 1; }
+        ! close_for_update 2>/dev/null
+        [[ "$running" == 42 && "$prompts" == 1 && "$closes" == 0 && "$kills" == 0 ]]
+      )
+      (
+        ${closeFixture}
+        confirm_close() { prompts=$((prompts + 1)); return 0; }
+        close_for_update
+        [[ -z "$running" && "$prompts" == 1 && "$closes" == 1 && "$kills" == 0 ]]
+        confirm_close() { return 1; }
+        close_for_update
+      )
+      (
+        ${closeFixture}
+        request_close() { closes=$((closes + 1)); return 1; }
+        confirm_close() { prompts=$((prompts + 1)); [[ "$prompts" == 1 ]]; }
+        ! close_for_update 2>/dev/null
+        [[ "$running" == 42 && "$prompts" == 2 && "$closes" == 1 && "$kills" == 0 ]]
+      )
+      (
+        ${closeFixture}
+        request_close() { closes=$((closes + 1)); }
+        confirm_close() { prompts=$((prompts + 1)); return 0; }
+        close_for_update
+        [[ -z "$running" && "$prompts" == 2 && "$kills" == 1 ]]
+        running=42
+        force_close() { kills=$((kills + 1)); }
+        ! close_for_update 2>/dev/null
+        [[ "$running" == 42 && "$kills" == 2 ]]
+      )
+      (
+        running_pids() { return 1; }
+        confirm_close() { exit 99; }
+        ! close_for_update 2>/dev/null
+      )
+
+      # Sürüm denetimi
+      (
+        valid_version 1.2.3
+        valid_version 1.10.0
+        older 1.9.9 1.10.0
+        ! older 1.10.0 1.9.9
+        ! older 1.0.0 1.0.0
+        for v in "01.2.3" "1.2" "1.2.3-beta" "-1.2.3" "9999999.0.0" $'1.2.3\\n'; do
+          ! valid_version "$v"
+        done
+      )
+
+      # Arşiv yolları
+      (
+        entries="$dir/entries.txt"
+        printf 'Pofis.app/Contents/MacOS/Pofis\n__MACOSX/Pofis.app/._Contents\n' > "$entries"
+        assert_archive_paths "$entries"
+        for bad in "../escape" "/Pofis.app/Contents/a" "Pofis.app/../escape" "Pofis.app/./a" "other.app/a" 'Pofis.app/a\\b'; do
+          printf '%s\n' "$bad" > "$entries"
+          ! assert_archive_paths "$entries" 2>/dev/null
+        done
+      )
+
+      # Güvensiz adresler
+      (
+        for url in "http://example.com/package.zip" "file:///tmp/package.zip" "ftp://example.com/package.zip"; do
+          ! download "$url" /dev/null 2>"$dir/url.err"
+          grep -q "HTTPS" "$dir/url.err"
+        done
+      )
+
+      # Başlangıç hatası ve requestId doğrulaması
+      (
+        json() {
+          case "$2" in
+            schemaVersion) echo 1 ;;
+            requestId) echo request ;;
+            version) echo 1.2.3 ;;
+            status) echo error ;;
+            message) echo "Pofis sunucusu kapandı (kod: 23)." ;;
+          esac
+        }
+        ! assert_startup_result ignored request 1.2.3 2>"$dir/startup1.err"
+        grep -q "Pofis sunucusu kapandı (kod: 23)" "$dir/startup1.err"
+        ! assert_startup_result ignored other 1.2.3 2>"$dir/startup2.err"
+        grep -q "açılış sonucu doğrulanamadı" "$dir/startup2.err"
+      )
+
+      # Geçici sürüm temizliği
+      (
+        install_root="$dir/cleanup-valid"
+        keep="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        old="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        mkdir -p "$install_root/versions/$keep" "$install_root/versions/$old"
+        clear_staging_versions
+        [[ ! -e "$install_root/versions/$keep" && ! -e "$install_root/versions/$old" ]]
+
+        install_root="$dir/cleanup-unknown"
+        mkdir -p "$install_root/versions/unknown"
+        ! clear_staging_versions 2>/dev/null
+        [[ -d "$install_root/versions/unknown" ]]
+      )
+
+      # Paket aktivasyonu ve geri alma
+      (
+        base="$dir/activate-ok"
+        install_root="$base"; work="$base/download"; stage="$base/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; app_path="$base/Applications/Pofis.app"
+        mkdir -p "$work" "$stage/Pofis.app" "$app_path" "$install_root/versions"
+        echo old > "$app_path/version"; echo new > "$stage/Pofis.app/version"; echo manifest > "$work/manifest.json"
+        activate
+        [[ "$(cat "$app_path/version")" == new && "$(cat "$stage/previous.app/version")" == old && "$switching" == false ]]
+        clear_staging_versions
+        [[ ! -e "$stage" && ! -L "$app_path" ]]
+      )
+      (
+        base="$dir/activate-fail"
+        install_root="$base/missing"; work="$base/download"; stage="$base/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; app_path="$base/Applications/Pofis.app"
+        mkdir -p "$work" "$stage/Pofis.app" "$app_path"
+        echo old > "$app_path/version"; echo new > "$stage/Pofis.app/version"; echo manifest > "$work/manifest.json"
+        ! activate 2>/dev/null
+        [[ "$(cat "$app_path/version")" == old && "$(cat "$stage/Pofis.app/version")" == new ]]
+      )
+      (
+        base="$dir/activate-trap"
+        install_root="$base"; work="$base/download"; stage="$base/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; app_path="$base/Applications/Pofis.app"
+        mkdir -p "$work" "$stage/Pofis.app" "$app_path"
+        echo old > "$app_path/version"; echo new > "$stage/Pofis.app/version"; echo manifest > "$work/manifest.json"
+        set +e
+        (
+          locked=false; switching=true
+          mv "$app_path" "$stage/previous.app"
+          mv "$stage/Pofis.app" "$app_path"
+          trap cleanup EXIT
+          exit 143
+        )
+        rc=$?
+        set -e
+        [[ "$rc" -eq 143 && "$(cat "$app_path/version")" == old ]]
+      )
+      printf 'PASS: all subshells\n'
+    `, [posixDir]);
+    expect(stdout).toContain("PASS: all subshells");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
@@ -113,37 +206,6 @@ shellTest("kısa kurulum komutu installer argümanlarını ve hata kodunu korur"
     expect(failure?.stdout).toBe("iki kelime");
     expect(failure?.stderr).not.toContain("indirilemedi");
   } finally { host.stop(true); }
-});
-
-shellTest("açılış hatası gerçek mesajı taşır; yabancı istek sonucunu kabul etmez", async () => {
-  const fields = 'json() { case "$2" in schemaVersion) echo 1;; requestId) echo request;; version) echo 1.2.3;; status) echo error;; message) echo "Pofis sunucusu kapandı (kod: 23).";; esac; }; ';
-  const failure = await command(fields + 'assert_startup_result ignored request 1.2.3').then(() => null, error => error);
-  expect(failure?.stderr).toContain("Pofis sunucusu kapandı (kod: 23)");
-  expect(failure?.code).toBe(1);
-  await expect(command(fields + 'assert_startup_result ignored other 1.2.3')).rejects.toThrow("açılış sonucu doğrulanamadı");
-});
-
-shellTest("macOS temizliği geçici sürümleri kaldırır; bilinmeyen klasörü korur", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pofis-mac-cleanup-"));
-  try {
-    const keep = "a".repeat(32), old = "b".repeat(32);
-    // Use shell-native paths on Windows's Git shell too.
-    await command('install_root="$2"; mkdir -p "$install_root/versions/$3" "$install_root/versions/$4"; clear_staging_versions; [[ ! -e "$install_root/versions/$3" && ! -e "$install_root/versions/$4" ]]', [directory.replaceAll("\\", "/"), keep, old]);
-    await command('install_root="$2"; mkdir "$install_root/versions/unknown"; ! clear_staging_versions; [[ -d "$install_root/versions/unknown" ]]', [directory.replaceAll("\\", "/")]);
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
-
-shellTest("macOS yeni gerçek app paketini yerleştirir; kayıt yazılamazsa mevcut paketi korur", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pofis-mac-activate-"));
-  try {
-    const setup = 'install_root="$2"; work="$2/download"; stage="$2/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; app_path="$2/Applications/Pofis.app"; mkdir -p "$work" "$stage/Pofis.app" "$app_path"; echo old > "$app_path/version"; echo new > "$stage/Pofis.app/version"; echo manifest > "$work/manifest.json"; ';
-    await command(setup + 'activate; [[ "$(cat "$app_path/version")" == new && "$(cat "$stage/previous.app/version")" == old && "$switching" == false ]]; clear_staging_versions; [[ ! -e "$stage" && ! -L "$app_path" ]]', [directory.replaceAll("\\", "/")]);
-    // A nonexistent record parent produces a real filesystem failure after the bundle moves.
-    await command(setup + 'install_root="$2/missing"; ! activate; [[ "$(cat "$app_path/version")" == old && "$(cat "$stage/Pofis.app/version")" == new ]]', [directory.replaceAll("\\", "/")]);
-    const interrupted = await command(setup + 'locked=false; switching=true; mv "$app_path" "$stage/previous.app"; mv "$stage/Pofis.app" "$app_path"; trap cleanup EXIT; exit 143', [directory.replaceAll("\\", "/")]).then(() => null, error => error);
-    expect(interrupted?.code).toBe(143);
-    expect((await readFile(join(directory, "Applications/Pofis.app/version"), "utf8")).trim()).toBe("old");
-  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 shellTest("macOS indirmesi paket ve manifest bayraklarını ayırır; zaman aşımı, HTTP/2 ve HTTP hatalarını işler", async () => {
@@ -308,19 +370,22 @@ curlTest("macOS indirmesi gerçek curl ile yarım dosyayı sürdürür, Range yo
     ? `curl_fetch() { '/c/Windows/System32/curl.exe' "$@"; }; ` : "";
   const out = name => join(directory, name).replaceAll("\\", "/");
   try {
-    await command(`${curlOverride}sleep_retry() { :; }
+    const { stdout } = await command(`${curlOverride}sleep_retry() { :; }
       download "$2/truncated" "$3" package
       download "$2/ignore-range" "$4" package
       download "$2/range-416" "$5" package
       download "$2/flaky-503" "$6" package
-    `, [base, out("truncated.zip"), out("ignore.zip"), out("416.zip"), out("503.zip")]);
+      set +e
+      download "$2/missing-404" "$7" package 2>"$8"
+      rc=$?
+      set -e
+      printf 'MISSING_CODE=%d\n' "$rc"
+    `, [base, out("truncated.zip"), out("ignore.zip"), out("416.zip"), out("503.zip"), out("missing.zip"), out("missing.err")]);
+    expect(stdout).toContain("MISSING_CODE=1");
+    expect(await readFile(join(directory, "missing.err"), "utf8")).toContain("İndirme tamamlanamadı (HTTP 404)");
     for (const name of ["truncated.zip", "ignore.zip", "416.zip", "503.zip"]) {
       expect(await readFile(join(directory, name))).toEqual(full);
     }
-    const missing = await command(`${curlOverride}sleep_retry() { :; }; download "$2/missing-404" "$3" package`,
-      [base, out("missing.zip")]).then(() => null, error => error);
-    expect(missing?.code).toBe(1);
-    expect(missing?.stderr).toContain("İndirme tamamlanamadı (HTTP 404)");
     await expect(access(join(directory, "missing.zip"))).rejects.toHaveProperty("code", "ENOENT");
     expect(counts.get("/truncated")).toBe(2);
     expect(counts.get("/ignore-range")).toBe(3);

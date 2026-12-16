@@ -12,7 +12,6 @@ const {
 } = require("./updates.cjs");
 const { platformTarget } = require("./platform.cjs");
 const { installUpdateBridge, UPDATE_BRIDGE_KEYS } = require("./update-bridge.cjs");
-const { execFile } = require("../scripts/electron/exec-file.cjs");
 const { ORIGIN } = require("./server.cjs");
 
 function fixture(platform = "win32", arch = "x64", version = "0.1.1") {
@@ -254,21 +253,11 @@ test("createUpdateScheduler açılış, 24 saatlik periyot, uyandırma kısıtı
   expect(checkCalls).toBe(2);
   expect(updates).toEqual([nextResult]);
 
-  // Periyodik zamanlayıcı da aynı kontrolü tetikler; hata 24 saat boyunca uyandırmayı kilitlemez (10 dk soğuma).
+  // Periyodik zamanlayıcı da aynı kontrolü tetikler; 10 dk -> 30 dk -> 2 sa hata soğuması sonraki senaryoda sınanır.
   nextResult = undefined;
-  nextError = new Error("offline");
   intervals[0].fn();
   await flush();
   expect(checkCalls).toBe(3);
-  expect(errors).toHaveLength(1);
-  scheduler.onResume();
-  await flush();
-  expect(checkCalls).toBe(3);
-  clock += 10 * 60 * 1000;
-  nextError = null;
-  scheduler.onResume();
-  await flush();
-  expect(checkCalls).toBe(4);
 
   // Eşzamanlı checkNow çağrıları tek kontrolü paylaşır.
   nextError = null;
@@ -278,7 +267,7 @@ test("createUpdateScheduler açılış, 24 saatlik periyot, uyandırma kısıtı
   const secondInFlight = scheduler.checkNow();
   expect(firstInFlight).toBe(secondInFlight);
   await Promise.resolve();
-  expect(checkCalls).toBe(5);
+  expect(checkCalls).toBe(4);
   releasePending({ currentVersion: "0.1.0", version: "0.2.1", platform: "win32" });
   expect(await firstInFlight).toEqual({
     status: "available",
@@ -300,7 +289,7 @@ test("createUpdateScheduler açılış, 24 saatlik periyot, uyandırma kısıtı
   expect(await scheduler.checkNow()).toEqual({ status: "up-to-date", update: null });
   clock += UPDATE_CHECK_INTERVAL_MS * 2;
   scheduler.onResume();
-  expect(checkCalls).toBe(6);
+  expect(checkCalls).toBe(5);
 });
 
 test("createUpdateNotifier her sürümü yalnız bir kez bildirir, tıklamada onOpen çağırır ve bozuk kaydı toparlar", () => {
@@ -405,18 +394,16 @@ test("update-bridge Mini penceresine yalnız okuma, yayın ve açma izni verir; 
   expect(handlers["pofis:update:get"](mainEvent).version).toBe("1.4.0");
 });
 
-test("preload pofisUpdates köprüsü UPDATE_BRIDGE_KEYS sözleşmesiyle eşleşir", async () => {
-  const { stdout } = await execFile(process.execPath, ["-e", `
-    const { mock } = require("bun:test");
-    const exposed = {};
-    mock.module("electron", () => ({
+test("preload pofisUpdates köprüsü UPDATE_BRIDGE_KEYS sözleşmesiyle eşleşir", () => {
+  const exposed = {};
+  const preloadRequire = id => (id === "electron"
+    ? {
       contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
       ipcRenderer: { invoke: () => {}, on: () => {}, removeListener: () => {}, sendSync: () => ({}) },
-    }));
-    require(${JSON.stringify(resolve(__dirname, "preload.cjs"))});
-    console.log(JSON.stringify(Object.keys(exposed.pofisUpdates).sort()));
-  `], { windowsHide: true });
-  expect(JSON.parse(stdout.trim())).toEqual(UPDATE_BRIDGE_KEYS);
+    }
+    : require(id.startsWith(".") ? resolve(__dirname, id) : id));
+  new Function("require", "process", readFileSync(join(__dirname, "preload.cjs"), "utf8"))(preloadRequire, process);
+  expect(Object.keys(exposed.pofisUpdates).sort()).toEqual(UPDATE_BRIDGE_KEYS);
 });
 
 test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata backoff uygular", async () => {
@@ -432,20 +419,18 @@ test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata b
     let nextError = null;
     const timeouts = [];
     const clearedTimeouts = [];
-
-    const first = createUpdateScheduler({
-      check: () => {
-        checkCalls++;
-        if (nextError) return Promise.reject(nextError);
-        return Promise.resolve(nextResult);
-      },
+    const startScheduler = (currentVersion, check = () => {
+      checkCalls++;
+      return nextError ? Promise.reject(nextError) : Promise.resolve(nextResult);
+    }) => createUpdateScheduler({
+      check,
       onUpdate: () => {},
       onError: () => {},
       initialDelayMs: 3000,
       initialJitterMs: 10_000,
       random: () => 0.5,
       stateFilePath,
-      currentVersion: "1.5.0",
+      currentVersion,
       now: () => clock,
       setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
       clearTimeoutFn: id => clearedTimeouts.push(id),
@@ -453,6 +438,7 @@ test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata b
       clearIntervalFn: () => {},
     });
 
+    const first = startScheduler("1.5.0");
     // Jitter: 3000 + Math.floor(0.5 * 10000) = 8000 ms.
     expect(timeouts[0].ms).toBe(8000);
     timeouts[0].fn();
@@ -462,25 +448,7 @@ test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata b
 
     // 1 saat sonra yeniden açılışta kalan 23 saat beklenir; elle checkNow bekleyen timer'ı iptal edip hemen çalışır.
     clock += 60 * 60 * 1000;
-    const second = createUpdateScheduler({
-      check: () => {
-        checkCalls++;
-        if (nextError) return Promise.reject(nextError);
-        return Promise.resolve(nextResult);
-      },
-      onUpdate: () => {},
-      onError: () => {},
-      initialDelayMs: 3000,
-      initialJitterMs: 10_000,
-      random: () => 0.5,
-      stateFilePath,
-      currentVersion: "1.5.0",
-      now: () => clock,
-      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
-      clearTimeoutFn: id => clearedTimeouts.push(id),
-      setIntervalFn: fn => ({ fn }),
-      clearIntervalFn: () => {},
-    });
+    const second = startScheduler("1.5.0");
     expect(timeouts[1].ms).toBe(23 * 60 * 60 * 1000);
     await second.checkNow();
     expect(checkCalls).toBe(2);
@@ -515,57 +483,18 @@ test("createUpdateScheduler kalıcı durum, başlangıç jitter ve üstel hata b
 
     // Uygulama sürümü değiştiğinde eski durum sıfırlanır ve açılışta bekletilmez.
     clock += 5 * 60 * 1000;
-    const upgraded = createUpdateScheduler({
-      check: () => Promise.resolve(undefined),
-      onUpdate: () => {},
-      initialDelayMs: 3000,
-      initialJitterMs: 10_000,
-      random: () => 0.5,
-      stateFilePath,
-      currentVersion: "1.5.1",
-      now: () => clock,
-      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
-      clearTimeoutFn: () => {},
-      setIntervalFn: fn => ({ fn }),
-      clearIntervalFn: () => {},
-    });
+    const upgraded = startScheduler("1.5.1", () => Promise.resolve(undefined));
     expect(timeouts[2].ms).toBe(8000);
     upgraded.stop();
 
     // Önceki denetim yeni sürüm bulduysa (hadUpdate: true) bellek dışı köprüyü doldurmak için açılışta beklenir.
     nextResult = { currentVersion: "1.5.1", version: "1.6.0", platform: "win32" };
-    const found = createUpdateScheduler({
-      check: () => Promise.resolve(nextResult),
-      onUpdate: () => {},
-      initialDelayMs: 3000,
-      initialJitterMs: 10_000,
-      random: () => 0.5,
-      stateFilePath,
-      currentVersion: "1.5.1",
-      now: () => clock,
-      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
-      clearTimeoutFn: () => {},
-      setIntervalFn: fn => ({ fn }),
-      clearIntervalFn: () => {},
-    });
+    const found = startScheduler("1.5.1", () => Promise.resolve(nextResult));
     await found.checkNow();
     found.stop();
 
     clock += 60_000;
-    const reopenedWithUpdate = createUpdateScheduler({
-      check: () => Promise.resolve(nextResult),
-      onUpdate: () => {},
-      initialDelayMs: 3000,
-      initialJitterMs: 10_000,
-      random: () => 0.5,
-      stateFilePath,
-      currentVersion: "1.5.1",
-      now: () => clock,
-      setTimeoutFn: (fn, ms) => { const id = { fn, ms }; timeouts.push(id); return id; },
-      clearTimeoutFn: () => {},
-      setIntervalFn: fn => ({ fn }),
-      clearIntervalFn: () => {},
-    });
+    const reopenedWithUpdate = startScheduler("1.5.1", () => Promise.resolve(nextResult));
     expect(timeouts.at(-1).ms).toBe(8000);
     reopenedWithUpdate.stop();
   } finally {

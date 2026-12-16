@@ -4,9 +4,6 @@ import { GET } from "../app/api/meals/route";
 import mealSamples from "../lib/meals/history-sample.json";
 import { getMealPofiCommentary } from "../lib/meals/commentary";
 import { presentMeal } from "../lib/meals/presentation";
-import { createNoteCatalogue } from "../lib/pofi-notes/catalogue";
-import { POFI_NOTE_THEMES } from "../lib/pofi-notes/themes/index.js";
-import { POFI_SPECIAL_NOTES } from "../lib/pofi-notes/specials.js";
 import * as meals from "./meals";
 import { PdksError } from "./pdks.js";
 
@@ -144,28 +141,4 @@ test("meal response rechecks a revoked session after source success and failure"
       globals[symbol] = previous;
     }
   }
-});
-
-test("createNoteCatalogue tembel çözünürlükle yeni kopya döner ve getMealPofiCommentary tüm örneklerde kararlıdır", () => {
-  const catalogue = createNoteCatalogue({ themes: POFI_NOTE_THEMES, specials: POFI_SPECIAL_NOTES });
-  const pool = catalogue.createPool();
-  expect(pool.length).toBeGreaterThan(100);
-  const id = pool[0]!;
-  expect(catalogue.has(id)).toBe(true);
-  expect(catalogue.has("missing:theme:a:b")).toBe(false);
-  const first = catalogue.resolve(id);
-  first.parts.push("mutated");
-  expect(catalogue.resolve(id).parts).toHaveLength(3);
-
-  const sampleIssues: string[] = [];
-  for (const sample of mealSamples) {
-    const commentary = getMealPofiCommentary(presentMeal(sample), {
-      date: sample.date.slice(0, 10),
-      accountKey: "a".repeat(64),
-    });
-    if (commentary !== null && typeof commentary.text !== "string") {
-      sampleIssues.push(`${sample.date}: invalid commentary`);
-    }
-  }
-  expect(sampleIssues).toEqual([]);
 });

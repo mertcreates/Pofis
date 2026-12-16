@@ -41,14 +41,14 @@ async function streamOutput(stream, sink, capture = false) {
   return capture ? Buffer.concat(chunks).toString("utf8") : "";
 }
 
-async function run(command, args, cwd = root, env = process.env, { timeoutMs = 600000, signal = cancellation.signal, spawn = Bun.spawn } = {}) {
+async function run(command, args, cwd = root, env = process.env, { timeoutMs = 600000, signal = cancellation.signal, spawn = Bun.spawn, platform = process.platform } = {}) {
   signal = AbortSignal.any([signal, cancellation.signal]);
   signal.throwIfAborted();
   let timer, stopping, expired = false, proc, abort;
   // Nested CI commands inherit their owner's group. Otherwise each detached
   // Bun invocation would escape cancellation of the outer command.
-  const processGroup = process.platform !== "win32" && process.env.POFIS_CI_PROCESS_GROUP !== "1";
-  const stop = () => stopping ||= process.platform === "win32"
+  const processGroup = platform !== "win32" && process.env.POFIS_CI_PROCESS_GROUP !== "1";
+  const stop = () => stopping ||= platform === "win32"
     ? require("../../electron/server.cjs").stopProcessTree(proc)
     : require("./ci-processes.cjs").stopCIProcesses(proc, { processGroup });
   let done;
@@ -57,7 +57,7 @@ async function run(command, args, cwd = root, env = process.env, { timeoutMs = 6
   try {
     proc = spawn([command, ...args], {
       cwd,
-      env: { ...env, ...(process.platform !== "win32" ? { POFIS_CI_PROCESS_GROUP: "1" } : {}) },
+      env: { ...env, ...(platform !== "win32" ? { POFIS_CI_PROCESS_GROUP: "1" } : {}) },
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",

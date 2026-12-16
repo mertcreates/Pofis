@@ -3,9 +3,10 @@ const { until } = require("./acceptance-wait.cjs");
 
 // LaunchServices children escape the CI process group. Own them by the exact
 // executable paths inside this disposable bundle, never by a global app name.
-function fixtureProcesses({ appPath, execute, kill = process.kill, timeoutMs = 10000 }) {
+function fixtureProcesses({ appPath, execute, kill = process.kill, timeoutMs = 15000, retryMs = 2500 }) {
   const main = `${appPath}/Contents/MacOS/Pofis`;
   const frameworks = `${appPath}/Contents/Frameworks/`;
+  const quitScript = "on run argv\nwith timeout of 5 seconds\ntell application (item 1 of argv) to quit\nend timeout\nend run";
   const list = async () => {
     const { stdout } = await execute("/bin/ps", ["-ww", "-axo", "pid=,stat=,comm="], { timeout: timeoutMs });
     return stdout.split("\n").map(line => line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean)
@@ -18,29 +19,50 @@ function fixtureProcesses({ appPath, execute, kill = process.kill, timeoutMs = 1
           path === `${frameworks}${name}.app/Contents/MacOS/${name}`;
       }).map(([, pid, , path]) => ({ pid: Number(pid), main: path === main }));
   };
-  const wait = async () => {
+  const requestQuit = remainingMs =>
+    execute("/usr/bin/osascript", ["-e", quitScript, appPath], { timeout: Math.min(timeoutMs, Math.max(100, remainingMs)) });
+  const wait = async ({ retryQuit = false, initialError = null } = {}) => {
     const message = "Test paketinin süreçleri kapanmadı.";
+    const deadline = Date.now() + timeoutMs;
+    let lastQuitAt = Date.now();
+    let lastQuitError = initialError;
     let remaining = [];
     try {
       await until(async () => {
         remaining = await list();
-        return remaining.length === 0;
+        if (remaining.length === 0) return true;
+        if (retryQuit && remaining.some(process => process.main) && Date.now() - lastQuitAt >= retryMs) {
+          lastQuitAt = Date.now();
+          const budget = deadline - lastQuitAt;
+          if (budget > 100) {
+            try {
+              await requestQuit(budget);
+              lastQuitError = null;
+            } catch (error) {
+              lastQuitError = error;
+            }
+          }
+        }
+        return false;
       }, timeoutMs, message);
     } catch (error) {
-      if (error.message !== message || remaining.length === 0) throw error;
+      if (error.message !== message) throw error;
+      if (remaining.length === 0) throw lastQuitError || error;
       const pids = remaining.map(({ pid, main }) => `${pid} (${main ? "ana" : "yardımcı"})`).join(", ");
-      throw new Error(`${message} Son gözlenen PID’ler: ${pids}`, { cause: error });
+      throw new Error(`${message} Son gözlenen PID’ler: ${pids}`, { cause: lastQuitError || error });
     }
   };
   const close = async ({ force = false } = {}) => {
     try {
-      if ((await list()).some(process => process.main)) {
-        // Use the installer's native quit request for this exact bundle.
-        await execute("/usr/bin/osascript", ["-e",
-          "on run argv\nwith timeout of 5 seconds\ntell application (item 1 of argv) to quit\nend timeout\nend run", appPath],
-          { timeout: timeoutMs });
+      const current = await list();
+      if (current.length === 0) return;
+      let initialError = null;
+      if (current.some(process => process.main)) {
+        // Use the installer's native quit request for this exact bundle; retry if LaunchServices drops it under load.
+        try { await requestQuit(timeoutMs); }
+        catch (error) { initialError = error; }
       }
-      await wait();
+      await wait({ retryQuit: true, initialError });
     } catch (error) {
       if (!force) throw error;
       // Rescan immediately before signalling: only fixture-owned live paths qualify.

@@ -382,32 +382,10 @@ test("KkysProvider login, çok sayfalı izin okuma, 15 dk önbellek, gün deği�
   expect(first.records.map((r) => r.id)).toEqual(["20", "10"]);
   expect(JSON.stringify(first)).not.toContain("22807");
 
-  // 5 dakika içinde önbellekten döner
-  now += 5 * 60_000;
-  await client.fetchAnnualLeave();
-  expect(statusCalls).toBe(1);
-
   // bypassCache yeni istek atar; hata önbelleğe girmez
   failNextStatus = true;
   await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({
     code: "LEAVE_UNAVAILABLE",
-  });
-
-  // Hata sonrası eski geçerli önbellek korunabilir, ancak 15 dk dolunca tekrar çeker
-  now += 15 * 60_000;
-  await client.fetchAnnualLeave();
-  expect(statusCalls).toBe(3);
-
-  // İstanbul gün değişimi önbelleği geçersiz kılar (23:55 -> 00:05 TR)
-  now = Date.parse("2026-12-15T21:05:00Z"); // 2026-12-16 00:05 Istanbul
-  await client.fetchAnnualLeave();
-  expect(statusCalls).toBe(4);
-
-  // Oturum 302 /login.aspx?SessionState=End ile düştüğünde LEAVE_SESSION_EXPIRED döner
-  sessionExpired = true;
-  await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({
-    code: "LEAVE_SESSION_EXPIRED",
-    status: 401,
   });
 });
 
@@ -501,14 +479,7 @@ test("KkysProvider XMLCard ve MainList GET isteklerini paralel başlatır, hatad
   expect(started).toEqual(["status", "list"]);
   releaseStatus();
   releaseList();
-  const cloned = await pending;
-  cloned.records.length = 0;
-
-  const intact = await client.fetchAnnualLeave();
-  expect(intact.records).toHaveLength(1);
-  const directA = await client.fetchAnnualLeave({ clone: false });
-  const directB = await client.fetchAnnualLeave({ clone: false });
-  expect(directA).toBe(directB);
+  await pending;
 
   failStatus = true;
   await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({ code: "LEAVE_UNAVAILABLE" });

@@ -3,7 +3,6 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { createWorkPlanStorage, getCanonicalWorkPlansJson } from "./work-plan-storage.js";
-import { workPlanSessionId } from "./identities";
 import { emptyWorkPlans } from "../domain/rules/work-plan";
 import { PdksError } from "./pdks.js";
 import { createSessionManager, SESSION_COOKIE } from "./session-manager.js";
@@ -205,11 +204,6 @@ test("hesap anahtarı biçimlenir ve kanonik JSON önbelleği harici değişimde
   await fixture(async directory => {
     const store = createWorkPlanStorage(directory);
     expect(() => store.load("../escape", active)).toThrow();
-    expect(() => workPlanSessionId({ id: "bad" })).toThrow();
-    const one = workPlanSessionId({ id: "c".repeat(64) });
-    expect(one).toBe("a1a2fb3a364e175a90a6403219ac8651dfed5bcdb025d6aa445d6a158c4418ce");
-    expect(one).not.toBe("c".repeat(64));
-    expect(workPlanSessionId({ id: "d".repeat(64) })).not.toBe(one);
     expect(await fs.readdir(directory)).toEqual([]);
   });
   await fixture(async directory => {

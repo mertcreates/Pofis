@@ -13,5 +13,5 @@ else {
     response.end(JSON.stringify({ status: "ok", pid: process.pid,
       directory: process.env.POFIS_SESSION_DIR, planDirectory: process.env.POFIS_PLAN_DIR }));
   });
-  setTimeout(() => server.listen(port, "127.0.0.1"), 30);
+  server.listen(port, "127.0.0.1");
 }

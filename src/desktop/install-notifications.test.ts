@@ -178,52 +178,60 @@ test("fetchOrigin, bypassCustomProtocolHandlers, async decryptStringAsync ve wor
   let secureChecks = 0;
   const workPlanSession = "f".repeat(64);
   const sessionExpiresAt = Date.now() + 60_000;
-  const notification = installDesktopNotifications({
-    app: { getPath: () => directory },
-    ipcMain: { handle: (name: string, handler: (event: unknown, value?: unknown) => Promise<unknown>) => handlers.set(name, handler) },
-    session: { async fetch(url: string, options: RequestInit & { bypassCustomProtocolHandlers?: boolean }) {
-      fetchCalls.push({ url, bypass: options.bypassCustomProtocolHandlers });
-      const requestUrl = new URL(url);
-      const path = requestUrl.pathname;
-      if (path === "/api/session") {
+  const createBridge = (
+    targetHandlers: typeof handlers,
+    { track = false, telegramFetch }: { track?: boolean; telegramFetch?: typeof fetch } = {},
+  ) =>
+    installDesktopNotifications({
+      app: { getPath: () => directory },
+      ipcMain: { handle: (name: string, handler: (event: unknown, value?: unknown) => Promise<unknown>) => targetHandlers.set(name, handler) },
+      session: { async fetch(url: string, options: RequestInit & { bypassCustomProtocolHandlers?: boolean }) {
+        if (track) fetchCalls.push({ url, bypass: options.bypassCustomProtocolHandlers });
+        const requestUrl = new URL(url);
+        const expiresAt = track ? sessionExpiresAt : Date.now() + 60_000;
+        if (requestUrl.pathname === "/api/session") {
+          return Response.json({
+            connected: true,
+            workPlanSession,
+            notificationSession: { accountId: "a".repeat(64), expiresAt, workPlanSession },
+          });
+        }
         return Response.json({
-          connected: true,
-          workPlanSession,
-          notificationSession: { accountId: "a".repeat(64), expiresAt: sessionExpiresAt, workPlanSession },
+          person: { id: "self", name: "Fixture", unit: "", title: "" },
+          from: requestUrl.searchParams.get("from") ?? "2026-10-19",
+          to: requestUrl.searchParams.get("to") ?? "2026-10-25",
+          fetchedAt: track ? "2026-12-15T12:00:00.000Z" : new Date().toISOString(),
+          passages: [],
+          notificationSession: { accountId: "a".repeat(64), expiresAt, workPlanSession },
         });
-      }
-      return Response.json({
-        person: { id: "self", name: "Fixture", unit: "", title: "" },
-        from: requestUrl.searchParams.get("from") ?? "2026-10-19",
-        to: requestUrl.searchParams.get("to") ?? "2026-10-25",
-        fetchedAt: "2026-12-15T12:00:00.000Z",
-        passages: [],
-        notificationSession: { accountId: "a".repeat(64), expiresAt: sessionExpiresAt, workPlanSession },
-      });
-    } },
-    safeStorage: {
-      isEncryptionAvailable: () => { secureChecks++; return true; },
-      getSelectedStorageBackend: () => "gnome_libsecret",
-      isAsyncEncryptionAvailable: async () => true,
-      encryptStringAsync: async (value: string) => Buffer.from(`v11${Buffer.from(value).toString("base64")}`),
-      decryptStringAsync: async (value: Buffer) => ({
-        result: Buffer.from(value.subarray(3).toString(), "base64").toString(),
-        shouldReEncrypt: false,
-      }),
-    },
-    Notification: { isSupported: () => true },
-    powerMonitor: new EventEmitter(),
-    getWindow: () => ({ isDestroyed: () => false, webContents: main }),
-    origin,
-    fetchOrigin,
-    bypassCustomProtocolHandlers: true,
-    showWindow() {},
-    rememberEnabled: true,
+      } },
+      safeStorage: {
+        isEncryptionAvailable: () => { if (track) secureChecks++; return true; },
+        getSelectedStorageBackend: () => "gnome_libsecret",
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (value: string) => Buffer.from(`v11${Buffer.from(value).toString("base64")}`),
+        decryptStringAsync: async (value: Buffer) => ({
+          result: Buffer.from(value.subarray(3).toString(), "base64").toString(),
+          shouldReEncrypt: false,
+        }),
+      },
+      Notification: { isSupported: () => true },
+      powerMonitor: new EventEmitter(),
+      getWindow: () => ({ isDestroyed: () => false, webContents: main }),
+      origin,
+      fetchOrigin,
+      bypassCustomProtocolHandlers: true,
+      showWindow() {},
+      ...(track ? { rememberEnabled: true } : {}),
+      ...(telegramFetch ? { telegramFetch } : {}),
+    } as unknown as Parameters<typeof installDesktopNotifications>[0]);
+  const notification = createBridge(handlers, {
+    track: true,
     telegramFetch: (async (url: string) => {
       if (String(url).endsWith("getMe")) return Response.json({ ok: true, result: { is_bot: true, username: "fixture_bot" } });
       return Response.json({ ok: true, result: { type: "private", id: 12345678 } });
     }) as unknown as typeof fetch,
-  } as unknown as Parameters<typeof installDesktopNotifications>[0]);
+  });
   const invoke = (name: string, input?: unknown) =>
     handlers.get(name)!({ sender: main, senderFrame: main.mainFrame }, input);
   try {
@@ -255,45 +263,7 @@ test("fetchOrigin, bypassCustomProtocolHandlers, async decryptStringAsync ve wor
     expect(secureChecks).toBe(checksAfterConnect);
     // Yeniden oluşturulan örnek diskten encrypted Telegram kaydını decryptStringAsync({ result }) ile açar.
     const handlers2 = new Map<string, (event: unknown, value?: unknown) => Promise<any>>();
-    const notification2 = installDesktopNotifications({
-      app: { getPath: () => directory },
-      ipcMain: { handle: (name: string, handler: (event: unknown, value?: unknown) => Promise<unknown>) => handlers2.set(name, handler) },
-      session: { async fetch(url: string) {
-        const path = new URL(url).pathname;
-        if (path === "/api/session") {
-          return Response.json({
-            connected: true,
-            workPlanSession,
-            notificationSession: { accountId: "a".repeat(64), expiresAt: Date.now() + 60_000, workPlanSession },
-          });
-        }
-        return Response.json({
-          person: { id: "self", name: "Fixture", unit: "", title: "" },
-          from: "2026-10-19",
-          to: "2026-10-25",
-          fetchedAt: new Date().toISOString(),
-          passages: [],
-          notificationSession: { accountId: "a".repeat(64), expiresAt: Date.now() + 60_000, workPlanSession },
-        });
-      } },
-      safeStorage: {
-        isEncryptionAvailable: () => true,
-        getSelectedStorageBackend: () => "gnome_libsecret",
-        isAsyncEncryptionAvailable: async () => true,
-        encryptStringAsync: async (value: string) => Buffer.from(`v11${Buffer.from(value).toString("base64")}`),
-        decryptStringAsync: async (value: Buffer) => ({
-          result: Buffer.from(value.subarray(3).toString(), "base64").toString(),
-          shouldReEncrypt: false,
-        }),
-      },
-      Notification: { isSupported: () => true },
-      powerMonitor: new EventEmitter(),
-      getWindow: () => ({ isDestroyed: () => false, webContents: main }),
-      origin,
-      fetchOrigin,
-      bypassCustomProtocolHandlers: true,
-      showWindow() {},
-    } as unknown as Parameters<typeof installDesktopNotifications>[0]);
+    const notification2 = createBridge(handlers2);
     try {
       const reloaded = await handlers2.get("pofis:notifications:sync")!(
         { sender: main, senderFrame: main.mainFrame },
@@ -313,10 +283,17 @@ test("/izin komutu aktif izin oturumu, Beni hatırla otomatik bağlantısı ve b
   const directory = await mkdtemp(join(tmpdir(), "pofis-install-leave-cmd-"));
   const origin = "http://127.0.0.1:3210";
   const mainEvents: string[] = [];
+  let waitNextExpired: (() => void) | null = null;
   const main = {
     mainFrame: { url: `${origin}/` },
     isDestroyed: () => false,
-    send(name: string) { mainEvents.push(name); },
+    send(name: string) {
+      mainEvents.push(name);
+      if (name === "pofis:notifications:expired") {
+        waitNextExpired?.();
+        waitNextExpired = null;
+      }
+    },
   };
   const handlers = new Map<string, (event: unknown, value?: unknown) => Promise<any>>();
   let fixedNow = Date.parse("2026-10-21T10:00:00+03:00");
@@ -591,12 +568,15 @@ test("/izin komutu aktif izin oturumu, Beni hatırla otomatik bağlantısı ve b
     const connectStartGate = new Promise<void>(resolve => { connectStarted = resolve; });
     let capturedAbortSignal: AbortSignal | undefined;
     let connectSignalAborted = false;
+    let abortedDone!: () => void;
+    const abortedGate = new Promise<void>(resolve => { abortedDone = resolve; });
     holdConnect = (sig) => {
       capturedAbortSignal = sig;
       connectStarted();
       return new Promise<Response>((_resolve, reject) => {
         sig?.addEventListener("abort", () => {
           connectSignalAborted = true;
+          abortedDone();
           reject(new DOMException("Aborted", "AbortError"));
         }, { once: true });
       });
@@ -609,7 +589,8 @@ test("/izin komutu aktif izin oturumu, Beni hatırla otomatik bağlantısı ve b
     scheduledTick!();
     await connectStartGate;
     notification.pause();
-    await Bun.sleep(10);
+    await abortedGate;
+    await Bun.sleep(0);
     holdConnect = null;
     expect(Boolean(capturedAbortSignal)).toBe(true);
     expect(connectSignalAborted).toBe(true);
@@ -632,8 +613,10 @@ test("/izin komutu aktif izin oturumu, Beni hatırla otomatik bağlantısı ve b
       update_id: nextUpdateId++,
       message: { chat: { id: 12345678, type: "private" }, text: "/izin", date: epoch },
     }];
+    const getExpiredGate = new Promise<void>(resolve => { waitNextExpired = resolve; });
     scheduledTick!();
-    await Bun.sleep(20);
+    await getExpiredGate;
+    await Bun.sleep(0);
     expect(mainEvents.filter(e => e === "pofis:notifications:expired").length).toBeGreaterThan(expiredBeforeGet);
     expect(sentTelegramTexts).toHaveLength(textsBeforePdksExpire);
 
@@ -650,8 +633,10 @@ test("/izin komutu aktif izin oturumu, Beni hatırla otomatik bağlantısı ve b
       update_id: nextUpdateId++,
       message: { chat: { id: 12345678, type: "private" }, text: "/izin", date: epoch },
     }];
+    const connectExpiredGate = new Promise<void>(resolve => { waitNextExpired = resolve; });
     scheduledTick!();
-    await Bun.sleep(20);
+    await connectExpiredGate;
+    await Bun.sleep(0);
     expect(mainEvents.filter(e => e === "pofis:notifications:expired").length).toBeGreaterThan(expiredBeforeConnect);
     expect(sentTelegramTexts).toHaveLength(textsBeforePdksExpire);
   } finally {

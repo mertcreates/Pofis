@@ -59,6 +59,6 @@ Electron'un [asenkron safeStorage API'si](../desktop.md#yaşam-döngüsü-ve-sor
 
 [Depolama](../../src/server/session-storage.test.js) · [Oturum yöneticisi](../../src/server/session-manager.test.js) · [Route](../../src/server/routes.test.js) · [HTTP](../../src/server/http.test.js) · [Oturum yanıtı](../../src/lib/session-response.test.ts) · [Heartbeat](../../src/lib/session-heartbeat.test.js).
 
-[Adaptör testi](../../src/domain/rules/policy-adapters.test.ts), yalnız politika süresini bellekte değiştirip web ve masaüstü heartbeat isteklerinin yeni sürede iptal edildiğini doğrular.
+[Politika ve adaptör testi](../../src/domain/rules/policy-consumers.test.ts), yalnız politika süresini bellekte değiştirip web ve masaüstü heartbeat isteklerinin yeni sürede iptal edildiğini doğrular.
 
 [Hatırlama davranışı](../../src/desktop/remembered-session.test.ts) izole depolama ve sahte kaynakla; [Electron kabulü](../../src/data/remembered-electron.test.ts) gerçek Electron, işletim sistemi şifrelemesi, ayrı profil ve sahte PDKS yanıtlarıyla doğrulanır. Gerçek kurum hesabı ve hedef cihaz kabulü ayrıdır.

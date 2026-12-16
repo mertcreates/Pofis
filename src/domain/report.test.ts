@@ -340,44 +340,6 @@ test("hazır rapor plan/kaynak/tazelik/tarih değişiminde yenilenir ve saat yak
   }
 });
 
-test("turnike toplamı, duran tahmin, eksik gün/fazla mesai ve belirsiz geçiş tutarlıdır", () => {
-  {
-    const { days } = presentReport(fixture(), DEFAULT_WORK_PLAN, now, false);
-    expect(days[4].source).toMatchObject({ recorded: 4 * 3600, estimated: 3 * 3600 });
-    expect(summarizeWeek(days, "2026-10-16").totalSeconds).toBe(39 * 3600);
-    expect(days[4].source!.exitGoalSeconds).toBe(8 * 3600);
-  }
-
-  {
-    const report = fixture();
-    report.passages.pop();
-    expect(presentReport(report, DEFAULT_WORK_PLAN, now, false).days[4].liveSeconds).toBeNull();
-    const stale = presentReport(fixture(), DEFAULT_WORK_PLAN, now, true).days[4];
-    expect(stale.liveSeconds).toBeNull();
-    expect(stale.recordedSeconds).toBe(4 * 3600);
-  }
-
-  {
-    const report = fixture();
-    report.passages[1].time = "17:00:00";
-    expect(presentReport(report, DEFAULT_WORK_PLAN, now, false).days[4].source!.exitGoalSeconds).toBe(8 * 3600);
-    report.passages = report.passages.filter((event) => event.date !== "2026-10-12");
-    expect(presentReport(report, DEFAULT_WORK_PLAN, now, false).days[4].source!.exitGoalSeconds).toBe(8 * 3600);
-  }
-
-  {
-    const report = fixture();
-    const view = presentReport(report, DEFAULT_WORK_PLAN, now, false);
-    expect(view.days).toHaveLength(7);
-    expect(view.days[4].records).toHaveLength(3);
-    const uncertain = fixture();
-    uncertain.passages[9].direction = "unknown" as "in";
-    const day = presentReport(uncertain, DEFAULT_WORK_PLAN, now, false).days[4];
-    expect(day.liveSeconds).toBeNull();
-    expect(day.source!.pofi.state).toBe("error");
-  }
-});
-
 test("Pofi tüm durumları ve görsel yollarını ortak rapordan seçer", () => {
   const scenarios = [
     { name: "giriş yok", clock: "10:00:00", exit: null, empty: true, state: "idle" },

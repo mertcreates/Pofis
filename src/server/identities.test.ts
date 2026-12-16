@@ -41,5 +41,9 @@ test("plan hash biçimi ve oturum bağlayıcısı oturum kimliğini sızdırmaz"
   const bound = workPlanSessionId({ id: token });
   expect(validPlanHash(bound)).toBe(true);
   expect(bound).not.toBe(token);
+  const fixed = workPlanSessionId({ id: "c".repeat(64) });
+  expect(fixed).toBe("a1a2fb3a364e175a90a6403219ac8651dfed5bcdb025d6aa445d6a158c4418ce");
+  expect(fixed).not.toBe("c".repeat(64));
+  expect(workPlanSessionId({ id: "d".repeat(64) })).not.toBe(fixed);
   expect(() => workPlanSessionId({ id: "bad" })).toThrow();
 });

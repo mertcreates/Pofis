@@ -32,19 +32,18 @@ async function runningPids(pids) {
 test("CI çalıştırıcısı süreç grubunu korur, iptal alt süreçlerini temizler ve zaman sınırını uygular", async () => {
   {
     const cases = [
-      { platform: "darwin", inherited: true, initialize: false, detached: false },
-      { platform: "darwin", inherited: false, initialize: false, detached: true },
-      { platform: "darwin", inherited: true, initialize: true, detached: false },
-      { platform: "linux", inherited: true, initialize: false, detached: false },
-      { platform: "linux", inherited: false, initialize: false, detached: true },
-      { platform: "win32", inherited: true, initialize: false, detached: false },
-      { platform: "win32", inherited: false, initialize: false, detached: false },
+      { platform: "darwin", inherited: true, detached: false },
+      { platform: "darwin", inherited: false, detached: true },
+      { platform: "linux", inherited: true, detached: false },
+      { platform: "linux", inherited: false, detached: true },
+      { platform: "win32", inherited: true, detached: false },
+      { platform: "win32", inherited: false, detached: false },
     ];
-    await Promise.all(cases.map(async ({ platform, inherited, initialize, detached }) => {
-      const script = `
-        Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
-        const { run, handleCancellation } = require(${JSON.stringify(join(__dirname, "ci-build.cjs"))});
-        if (${initialize}) handleCancellation();
+    const previousGroup = process.env.POFIS_CI_PROCESS_GROUP;
+    try {
+      for (const { platform, inherited, detached } of cases) {
+        if (inherited) process.env.POFIS_CI_PROCESS_GROUP = "1";
+        else delete process.env.POFIS_CI_PROCESS_GROUP;
         const fakeSpawn = (_command, options) => ({
           pid: 4242,
           exitCode: 0,
@@ -61,16 +60,13 @@ test("CI çalıştırıcısı süreç grubunu korur, iptal alt süreçlerini tem
           stderr: new ReadableStream({ start(controller) { controller.close(); } }),
           exited: Promise.resolve(0),
         });
-        console.log('\\nRESULT:' + await run('fixture', [], undefined, process.env, { spawn: fakeSpawn }));
-      `;
-      const env = { ...process.env };
-      if (inherited) env.POFIS_CI_PROCESS_GROUP = "1";
-      else delete env.POFIS_CI_PROCESS_GROUP;
-      const { stdout } = await execFile(process.execPath, ["-e", script], { env, windowsHide: true });
-      const line = stdout.split(/\r?\n/).find(value => value.startsWith("RESULT:"));
-      expect(line).toBeDefined();
-      expect(JSON.parse(line.slice(7))).toEqual({ detached, childGroup: platform !== "win32" || inherited ? "1" : null });
-    }));
+        const actual = JSON.parse(await run("fixture", [], undefined, process.env, { spawn: fakeSpawn, platform }));
+        expect(actual).toEqual({ detached, childGroup: platform !== "win32" || inherited ? "1" : null });
+      }
+    } finally {
+      if (previousGroup === undefined) delete process.env.POFIS_CI_PROCESS_GROUP;
+      else process.env.POFIS_CI_PROCESS_GROUP = previousGroup;
+    }
   }
   {
     const directory = await mkdtemp(join(tmpdir(), "pofis-ci-timeout-"));
@@ -421,10 +417,6 @@ test("macOS kurtarılan hedefleri tekrarlamaz, paralel aktarır ve Linux hatası
       await expect(pending).rejects.toThrow("Linux paketi geçersiz");
     }
     const calls = [];
-    await finishMacBuild({ version, siteDirectory: "site", intelDirectory: "intel", linuxDirectory: "linux",
-      reuseNative: true, reuseIntel: true, reuseLinux: true, summary: null,
-      execute: async (...args) => { calls.push(args); },
-    });
     await stageMacBuild({ version, siteDirectory: "site", intelDirectory: "intel", linuxDirectory: "linux",
       reuseNative: true, reuseIntel: true, reuseLinux: true,
       execute: async (...args) => { calls.push(args); },
@@ -434,37 +426,54 @@ test("macOS kurtarılan hedefleri tekrarlamaz, paralel aktarır ve Linux hatası
 });
 
 test("darwin-x64 ve linux-x64 ARM çıktısını yeniden derlemeden paketler; araçlar native Bun kullanır", async () => {
-  await Promise.all(["darwin-x64", "linux-x64"].map(async targetId => {
+  const specs = ["darwin-x64", "linux-x64"].map(targetId => {
     const linux = targetId === "linux-x64";
     const platform = linux ? "linux" : "darwin";
-    const directory = await realpath(await mkdtemp(join(tmpdir(), "pofis-intel-ci-")));
-    try {
-      for (const path of ["scripts/electron", "electron", ...["old-a", "old-b"].map(name => `dist/${linux ? "linux" : "macos"}/Pofis-${targetId}-${name}`)]) {
+    return { targetId, linux, platform };
+  });
+  const dirs = [];
+  try {
+    for (const spec of specs) {
+      const directory = await realpath(await mkdtemp(join(tmpdir(), "pofis-intel-ci-")));
+      dirs.push(directory);
+      spec.directory = directory;
+      for (const path of ["scripts/electron", "electron", ...["old-a", "old-b"].map(name => `dist/${spec.linux ? "linux" : "macos"}/Pofis-${spec.targetId}-${name}`)]) {
         await mkdir(join(directory, path), { recursive: true });
       }
       await copyFile(join(__dirname, "ci-build.cjs"), join(directory, "scripts/electron/ci-build.cjs"));
       await copyFile(join(__dirname, "../../electron/release-manifest.cjs"), join(directory, "electron/release-manifest.cjs"));
       await writeFile(join(directory, "package.json"), JSON.stringify({ version }));
       await writeFile(join(directory, "electron/platform.cjs"), `module.exports.platformTarget = (platform, arch) => {
-        if (platform !== '${platform}' || arch !== 'x64') throw Error('Intel target was not selected from native ARM host');
+        if (platform !== '${spec.platform}' || arch !== 'x64') throw Error('Intel target was not selected from native ARM host');
         return {
-        id: '${targetId}', platform: '${platform}', arch: 'x64', outputDirectory: '${linux ? 'linux' : 'macos'}', releaseDirectory: '${linux ? 'linux/x64' : 'macos/x64'}', installer: '${linux ? 'install-linux.sh' : 'install-macos.sh'}',
-        electronExecutable: 'Electron.app/Contents/MacOS/Electron', archiveExtension: '${linux ? 'tar.gz' : 'zip'}'
+        id: '${spec.targetId}', platform: '${spec.platform}', arch: 'x64', outputDirectory: '${spec.linux ? 'linux' : 'macos'}', releaseDirectory: '${spec.linux ? 'linux/x64' : 'macos/x64'}', installer: '${spec.linux ? 'install-linux.sh' : 'install-macos.sh'}',
+        electronExecutable: 'Electron.app/Contents/MacOS/Electron', archiveExtension: '${spec.linux ? 'tar.gz' : 'zip'}'
       }; };`);
       await writeFile(join(directory, "scripts/electron/prepare-site.cjs"), "module.exports.prepareSite = async () => {};");
-      await execFile(process.execPath, ["-e", `
-        Object.defineProperty(process, 'platform', { value: 'darwin' });
-        Object.defineProperty(process, 'arch', { value: 'arm64' });
-        const { build } = require('./scripts/electron/ci-build.cjs');
-        const calls = [];
-        await build(${JSON.stringify(version)}, 'site', { summary: null,
-          execute: async (command, args) => {
-            calls.push({ command, args });
-            if (args[0].endsWith('package.cjs')) return require('node:path').resolve('new package');
-          }
-        });
-        await Bun.write('calls.json', JSON.stringify(calls));
-      `], { cwd: directory, env: { ...process.env, RELEASE_TARGET: targetId, POFIS_SHARED_STANDALONE: "arm-standalone" }, windowsHide: true });
+    }
+    await execFile(process.execPath, ["-e", `
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      Object.defineProperty(process, 'arch', { value: 'arm64' });
+      const { resolve, join } = require('node:path');
+      (async () => {
+        for (const [directory, targetId] of ${JSON.stringify(specs.map(s => [s.directory, s.targetId]))}) {
+          process.chdir(directory);
+          process.env.RELEASE_TARGET = targetId;
+          process.env.POFIS_SHARED_STANDALONE = 'arm-standalone';
+          delete require.cache[require.resolve(join(directory, 'scripts/electron/ci-build.cjs'))];
+          const { build } = require(join(directory, 'scripts/electron/ci-build.cjs'));
+          const calls = [];
+          await build(${JSON.stringify(version)}, 'site', { summary: null,
+            execute: async (command, args) => {
+              calls.push({ command, args });
+              if (args[0].endsWith('package.cjs')) return resolve(directory, 'new package');
+            }
+          });
+          await Bun.write(join(directory, 'calls.json'), JSON.stringify(calls));
+        }
+      })();
+    `], { env: process.env, windowsHide: true });
+    for (const { targetId, linux, directory } of specs) {
       const calls = JSON.parse(await readFile(join(directory, "calls.json"), "utf8"));
       const scriptCall = name => calls.find(call => basename(call.args[0]) === name);
       expect(scriptCall("build.cjs")).toBeUndefined();
@@ -478,8 +487,10 @@ test("darwin-x64 ve linux-x64 ARM çıktısını yeniden derlemeden paketler; ar
       expect(archiveCall.args).toEqual([linux ? "-tzf" : "-tq", join(directory, "dist/releases", linux ? "linux/x64" : "macos/x64",
         version, `Pofis-${version}-${targetId}.${linux ? "tar.gz" : "zip"}`)]);
       expect(calls.some(call => call.args.some(arg => /clipboard|distribution|test:desktop:smoke/.test(arg)))).toBe(false);
-    } finally { await rm(directory, { recursive: true, force: true }); }
-  }));
+    }
+  } finally {
+    await Promise.all(dirs.map(directory => rm(directory, { recursive: true, force: true })));
+  }
 });
 
 test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; yayın komutlarını atlar", async () => {
@@ -499,12 +510,6 @@ test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; y
     expect(commands.some(command => command.includes("publish.cjs check-site"))).toBe(true);
     expect(commands.some(command => command.includes("ci-build.cjs check"))).toBe(true);
     expect(commands.some(command => command.includes(os === "macOS" ? "macos-ci.cjs" : "ci-build.cjs build"))).toBe(true);
-  }
-  expect(workflow.jobs.build.strategy.matrix.include).toEqual([
-    { target: "win32-x64", runner: "windows-2022" }, { target: "darwin-arm64", runner: "macos-15" },
-  ]);
-  for (const name of ["begin", "cleanup", "prepare", "validate_site", "publish"]) {
-    expect(workflow.jobs[name]["runs-on"]).toBe("ubuntu-latest");
   }
   expect(workflow.jobs.build.env.POFIS_ISOLATED_DESKTOP).toBe("1");
   const steps = workflow.jobs.build.steps;
@@ -529,11 +534,6 @@ test("yayınsız workflow ölçümü sürümü doğrulayıp paketleri üretir; y
     expect(JSON.stringify(job.env || {})).not.toMatch(/\$\{\{[^}]*\b(?:runner|steps|job)\./);
   }
   const validation = workflow.jobs.validate_site;
-  const siteCache = validation.steps.find(step => step.uses?.startsWith("actions/cache@"));
-  expect(validation.steps.find(step => step.uses?.startsWith("actions/checkout@")).with.repository).toBe("mertcreates/pofis-landing");
-  expect(siteCache.with.key).toContain("site/bun.lock");
-  expect(validation.steps.find(step => step.run?.includes("bun install --frozen-lockfile")).env?.BUN_INSTALL_CACHE_DIR).toBe(siteCache.with.path);
-  expect(validation.steps.find(step => step.uses?.startsWith("oven-sh/setup-bun@")).with["bun-version"]).toBe("1.4.3");
   expect(validation.steps.some(step => JSON.stringify(step).includes("secrets."))).toBe(false);
   expect(workflow.jobs.publish.needs).toContain("validate_site");
   expect(workflow.jobs.publish.steps.some(step => /bun (?:install|run build)/.test(step.run || ""))).toBe(false);

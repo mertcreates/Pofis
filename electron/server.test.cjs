@@ -6,7 +6,7 @@ const { tmpdir } = require("node:os");
 const { createServer } = require("node:net");
 const { createDesktopServer } = require("./server.cjs");
 
-async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200, mirrorStderr, onStderr } = {}) {
+async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 60, mirrorStderr, onStderr } = {}) {
   const root = await mkdtemp(join(tmpdir(), "pofis-desktop-test-"));
   await copyFile(join(__dirname, "fixtures", "next.cjs"), join(root, "server.js"));
   const probe = createServer();
@@ -14,6 +14,8 @@ async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200, mirro
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
   const exits = [];
+  let notifyUnexpectedExit;
+  const unexpectedExit = new Promise(resolve => { notifyUnexpectedExit = resolve; });
   const forkOptions = [];
   const fork = (_entry, args, options) => {
     forkOptions.push(options);
@@ -46,20 +48,22 @@ async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200, mirro
   };
   const options = {
     root, fork, sessionDirectory: join(root, "sessions"), planDirectory: join(root, "work-plans"), port,
-    timeoutMs, stopTimeoutMs, onUnexpectedExit: error => exits.push(error),
+    timeoutMs, stopTimeoutMs,
+    onUnexpectedExit: error => { exits.push(error); notifyUnexpectedExit(); },
     ...(mirrorStderr !== undefined ? { mirrorStderr } : {}),
     ...(onStderr !== undefined ? { onStderr } : {}),
   };
   const server = createDesktopServer(options);
-  try { await run({ server, options, exits, forkOptions }); }
+  try { await run({ server, options, exits, forkOptions, unexpectedExit }); }
   finally {
     await server.stop();
     await rm(root, { recursive: true, force: true });
   }
 }
 
-test.concurrent("hazır olmayı bekler; yalnız kendi sunucusunu açar ve kapatır", () => fixture("ok", async ({ server, options, exits }) => {
+test.concurrent("hazır olmayı bekler; yalnız kendi sunucusunu açar ve kapatır", () => fixture("ok", async ({ server, options, exits, forkOptions }) => {
   const origin = await server.start();
+  expect(forkOptions[0].stdio).toBe("ignore");
   const response = await fetch(`${origin}/api/health`);
   const body = await response.json();
   expect(body.directory).toBe(options.sessionDirectory);
@@ -91,11 +95,11 @@ test.concurrent("başlamadan iptal edildiğinde sunucu oluşturmaz", () => fixtu
   await expect(server.start()).rejects.toThrow("iptal");
 }));
 
-test.concurrent("çalışan sunucunun beklenmedik kapanışını bildirir", () => fixture("ok", async ({ server, exits }) => {
+test.concurrent("çalışan sunucunun beklenmedik kapanışını bildirir", () => fixture("ok", async ({ server, exits, unexpectedExit }) => {
   const origin = await server.start();
   const body = await (await fetch(`${origin}/api/health`)).json();
   process.kill(body.pid);
-  for (let attempt = 0; attempt < 75 && !exits.length; attempt++) await Bun.sleep(20);
+  await Promise.race([unexpectedExit, Bun.sleep(1500)]);
   expect(exits).toHaveLength(1);
   expect(exits[0].message).toContain("Pofis sunucusu kapandı");
 }));
@@ -113,11 +117,6 @@ test.concurrent("kapanış mesajını ve SIGTERM'i yok sayan sunucuyu zorla kapa
 }), 15000);
 
 test.concurrent("yalnızca smoke istendiğinde sunucu stderr akışını açar ve hata çıktısını iletir", async () => {
-  await fixture("ok", async ({ server, forkOptions }) => {
-    await server.start();
-    expect(forkOptions[0].stdio).toBe("ignore");
-  });
-
   const chunks = [];
   await fixture("exit-stderr", async ({ server, forkOptions }) => {
     await expect(server.start()).rejects.toThrow("23");

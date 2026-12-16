@@ -9,7 +9,6 @@ const { join, resolve } = require("node:path");
 const { createHash } = require("node:crypto");
 const { createReadStream } = require("node:fs");
 const { platformTarget } = require("../../electron/platform.cjs");
-const { signMacBundle } = require("./macos.cjs");
 const { releaseManifest } = require("./release.cjs");
 const { UNIX_INSTALL_COMMAND, readSiteContent } = require("./install-command.cjs");
 const { unixInstaller } = require("./unix-installer.cjs");
@@ -117,8 +116,8 @@ async function run() {
       await execute("/usr/libexec/PlistBuddy", ["-c", `Set :${key} ${version}`, join(app, "Contents/Info.plist")]);
     }
     if (broken) await writeFile(join(resources, "app/electron/server-entry.cjs"), "process.exit(23);\n");
+    // install-macos.sh assert_bundle verifies the signature with --verify --deep --strict before activating.
     await execute("/usr/bin/codesign", ["--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app]);
-    await execute("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
     const archive = join(directory, `${version}.zip`);
     // Fixture archives stay on loopback: store bytes directly and preserve symlinks.
     await execute("/usr/bin/zip", ["-q", "-r", "-0", "-y", archive, "Pofis.app"], { cwd: folder })
@@ -147,20 +146,12 @@ async function run() {
     } });
     base = `http://127.0.0.1:${host.port}`;
     await expectInstall();
-    bundle = appPath;
     assert.equal((await lstat(appPath)).isSymbolicLink(), false);
     assert.deepEqual(await readdir(join(installRoot, 'versions')), []);
     const initialPid = (await pids())[0];
     assert.ok(initialPid);
     await writeFile(marker, "settings/session-file boundary preserved");
     console.log("PASS: gerçek ZIP, HTTP kurulum komutu, otomatik pencere ve Node/Bun içermeyen PATH");
-    const [a, b, c] = first.version.split(".").map(Number);
-    // These copies read the installed bundle; launches write only to the separate profile.
-    fixturePreparation = Promise.allSettled([
-      fixture(`${a}.${b}.${c + 1}`),
-      fixture(`${a}.${b}.${c + 2}`, true),
-      fixture(`${a}.${b}.${c + 3}`),
-    ]);
     const requests = zipRequests;
     await expectInstall();
     assert.equal(zipRequests, requests);
@@ -172,6 +163,15 @@ async function run() {
     await until(async () => (await pids()).length === 1);
     await expectInstall(); // the existing instance must also report a healthy server/window
     await close();
+    // Keep an immutable seed bundle for fixture variants so active upgrades never mutate or codesign-contend with it.
+    const seedBundle = join(directory, "seed/Pofis.app");
+    await mkdir(join(directory, "seed"));
+    await execute("/bin/cp", ["-c", "-R", appPath, seedBundle]).catch(() =>
+      cp(appPath, seedBundle, { recursive: true, verbatimSymlinks: true }));
+    bundle = seedBundle;
+    const [a, b, c] = first.version.split(".").map(Number);
+    const nextFixture = fixture(`${a}.${b}.${c + 1}`);
+    fixturePreparation = Promise.allSettled([nextFixture]);
     occupied = Bun.serve({ hostname: "127.0.0.1", port: 3210, fetch: () => new Response("another app") });
     await expectInstall();
     assert.equal(await (await fetch("http://127.0.0.1:3210")).text(), "another app");
@@ -181,10 +181,7 @@ async function run() {
     active = { ...first, url: `${base}/corrupt.zip`, version: "999.0.0" };
     await expectFailure(/SHA-256/);
     assert.equal(JSON.parse(await readFile(join(installRoot, 'installed.json'), 'utf8')).version, first.version);
-    const variants = await fixturePreparation;
-    const failure = variants.find(result => result.status === "rejected");
-    if (failure) throw failure.reason;
-    const [next, broken, repaired] = variants.map(result => result.value);
+    const next = await nextFixture;
     // The port-fallback instance remains open for the denied/consented update chain.
     active = next;
     await expectFailure(/Pofis açık/);
@@ -198,6 +195,7 @@ async function run() {
     assert.equal(await (await fetch("http://127.0.0.1:3210")).text(), "another app");
     occupied.stop(true); occupied = null;
     console.log("PASS: bozuk/eksik indirme, onaysız güncelleme reddi, onaylı normal kapanış ve sürüm yükseltme, profil korunması");
+    const broken = await fixture(`${a}.${b}.${c + 2}`, true);
     active = broken;
     await expectFailure(/Pofis sunucusu kapandı \(kod: 23\)/);
     assert.equal(JSON.parse(await readFile(join(installRoot, 'installed.json'), 'utf8')).version, broken.version);
@@ -206,6 +204,7 @@ async function run() {
     assert.equal(await readFile(marker, "utf8"), "settings/session-file boundary preserved");
     await close();
     console.log("PASS: gerçek başlangıç hatası raporlanır; eski sürümler açılışı beklemeden kaldırılır");
+    const repaired = await fixture(`${a}.${b}.${c + 3}`);
     active = repaired; slow = true;
     const before = manifestRequests;
     const one = install();

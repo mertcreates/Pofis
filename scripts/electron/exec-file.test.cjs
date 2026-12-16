@@ -4,26 +4,27 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { execFile } = require("./exec-file.cjs");
 
-test("çalıştırıcı sıfır çıkışta stdout/stderr, cwd ve çalışma zamanı env değerlerini korur", async () => {
+test.concurrent("çalıştırıcı sıfır çıkışta stdout/stderr, cwd ve çalışma zamanı env değerlerini korur", async () => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "pofis-exec-file-")));
   const previousEnv = process.env.POFIS_EXEC_FILE_RUNTIME;
   process.env.POFIS_EXEC_FILE_RUNTIME = "runtime-env-ok";
   try {
-    const { stdout, stderr } = await execFile(process.execPath, [
-      "-e",
-      'console.log(JSON.stringify({ cwd: process.cwd(), runtime: process.env.POFIS_EXEC_FILE_RUNTIME, custom: process.env.POFIS_CUSTOM })); console.error("uyarı");',
-    ], { cwd: directory, env: { ...process.env, POFIS_CUSTOM: "custom-ok" } });
+    const [{ stdout, stderr }, inherited] = await Promise.all([
+      execFile(process.execPath, [
+        "-e",
+        'console.log(JSON.stringify({ cwd: process.cwd(), runtime: process.env.POFIS_EXEC_FILE_RUNTIME, custom: process.env.POFIS_CUSTOM })); console.error("uyarı");',
+      ], { cwd: directory, env: { ...process.env, POFIS_CUSTOM: "custom-ok" } }),
+      execFile(process.execPath, [
+        "-e",
+        'console.log(process.env.POFIS_EXEC_FILE_RUNTIME ?? "");',
+      ]),
+    ]);
     expect(JSON.parse(stdout.trim())).toEqual({
       cwd: directory,
       runtime: "runtime-env-ok",
       custom: "custom-ok",
     });
     expect(stderr).toContain("uyarı");
-
-    const inherited = await execFile(process.execPath, [
-      "-e",
-      'console.log(process.env.POFIS_EXEC_FILE_RUNTIME ?? "");',
-    ]);
     expect(inherited.stdout.trim()).toBe("runtime-env-ok");
   } finally {
     if (previousEnv === undefined) delete process.env.POFIS_EXEC_FILE_RUNTIME;
@@ -32,7 +33,7 @@ test("çalıştırıcı sıfır çıkışta stdout/stderr, cwd ve çalışma zam
   }
 });
 
-test("hızlı sıfır dışı çıkışta kod, stdout, stderr ve hata mesajını korur", async () => {
+test.concurrent("hızlı sıfır dışı çıkışta kod, stdout, stderr ve hata mesajını korur", async () => {
   const failure = await execFile(process.execPath, [
     "-e",
     'process.stdout.write("kısmi çıktı"); process.stderr.write("HTTPS gerekli"); process.exit(23);',
@@ -44,7 +45,7 @@ test("hızlı sıfır dışı çıkışta kod, stdout, stderr ve hata mesajını
   expect(failure.message).toContain("HTTPS gerekli");
 });
 
-test("zaman aşımı bekleyen süreci sonlandırıp ETIMEDOUT ve killed döndürür", async () => {
+test.concurrent("zaman aşımı bekleyen süreci sonlandırıp ETIMEDOUT ve killed döndürür", async () => {
   const failure = await execFile(process.execPath, [
     "-e",
     "setInterval(() => {}, 1000);",
@@ -54,7 +55,7 @@ test("zaman aşımı bekleyen süreci sonlandırıp ETIMEDOUT ve killed döndür
   expect(failure.killed).toBe(true);
 });
 
-test("olmayan çalıştırılabilir dosya ENOENT hatasıyla reddedilir", async () => {
+test.concurrent("olmayan çalıştırılabilir dosya ENOENT hatasıyla reddedilir", async () => {
   const failure = await execFile(join(tmpdir(), "pofis-missing-executable-never-exists"))
     .then(() => null, error => error);
   expect(failure).not.toBeNull();
