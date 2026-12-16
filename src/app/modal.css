@@ -7,6 +7,7 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: var(--radius-modal) var(--radius-modal) 0 0;
@@ -25,6 +26,8 @@
   transition: none;
 }
 .app-modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--modal-backdrop);
   animation: app-backdrop-enter 180ms ease-out;
 }

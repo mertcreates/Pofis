@@ -162,6 +162,10 @@ test("yıl özeti aralığı, aralık parçalama, aylık akış, en uzun gün ve
     { from: "2026-01-29", to: "2026-02-25" },
     { from: "2026-02-26", to: "2026-03-05" },
   ]);
+  expect(splitDateRange("2026-01-01", "2026-04-10")).toEqual([
+    { from: "2026-01-01", to: "2026-03-01" },
+    { from: "2026-03-02", to: "2026-04-10" },
+  ]);
   expect(splitChunkInHalf(chunks[0])).toEqual([
     { from: "2026-01-01", to: "2026-01-14" },
     { from: "2026-01-15", to: "2026-01-28" },

@@ -160,7 +160,7 @@ export function PofiRhythmView({
     const progress = state.kind === "loading" ? state.progress : undefined;
     return (
       <div className="pofi-rhythm-view">
-        {periodSwitch}
+        {periodSwitch && <div className="pofi-rhythm-header-row">{periodSwitch}</div>}
         <div className="pofi-rhythm-skeleton" aria-busy="true" aria-label={copy.loading}>
           {progress && progress.total > 1 && (
             <p className="pofi-rhythm-progress">{copy.loadingProgress(progress.completed, progress.total)}</p>
@@ -188,7 +188,7 @@ export function PofiRhythmView({
   if (state.kind === "error") {
     return (
       <div className="pofi-rhythm-error">
-        {periodSwitch}
+        {periodSwitch && <div className="pofi-rhythm-header-row">{periodSwitch}</div>}
         <InlineNotice tone="warning">{state.message || copy.error}</InlineNotice>
         {onRetry && (
           <button type="button" className="pofi-rhythm-retry" onClick={onRetry}>
@@ -205,7 +205,7 @@ export function PofiRhythmView({
   if (summary.observationKind === "insufficient") {
     return (
       <div className="pofi-rhythm-view">
-        {periodSwitch}
+        {periodSwitch && <div className="pofi-rhythm-header-row">{periodSwitch}</div>}
         <div className="pofi-rhythm-insufficient">
           <PofiIdle width={88} height={88} alt={product.mascotName} />
           <div className="pofi-rhythm-insufficient-copy">
@@ -213,7 +213,7 @@ export function PofiRhythmView({
             <p>{copy.insufficientBody}</p>
           </div>
           {onRefresh && (
-            <button type="button" className="text-button" onClick={onRefresh}>
+            <button type="button" className="text-button pofi-rhythm-refresh" onClick={onRefresh}>
               <Icon name="refresh" />
               {copy.refresh}
             </button>

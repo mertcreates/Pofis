@@ -2,7 +2,6 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Report, SourcePassage } from "@/domain/report";
-import { getPublicHolidayCatalogVersion } from "@/domain/rules/public-holidays";
 import { REPORT_ACCESS } from "@/domain/rules/report-access";
 import {
   OFFICE_RHYTHM_POLICY,
@@ -15,6 +14,14 @@ import {
   type OfficeRhythmSummary,
 } from "@/domain/rules/office-rhythm";
 import { readReportResponse } from "@/data/report-response";
+import {
+  holidayCatalogSignature,
+  persistableRhythmAccountKey,
+  readStoredOfficeRhythm,
+  removeStoredOfficeRhythm,
+  writeStoredOfficeRhythm,
+  type OfficeRhythmStorage,
+} from "@/data/office-rhythm-cache";
 import { usePublicHolidaysVersion } from "@/data/use-public-holidays";
 import { api, ApiError } from "@/lib/api-client.js";
 import { isSessionExpired } from "@/lib/pdks-failure";
@@ -33,7 +40,7 @@ export type OfficeRhythmProgress = {
 
 export type OfficeRhythmData = {
   period: OfficeRhythmPeriod;
-  report: Report;
+  report: Report | null;
   summary: OfficeRhythmSummary;
   chunkCount: number;
 };
@@ -79,6 +86,68 @@ function setCache(key: string, value: OfficeRhythmData) {
   }
 }
 
+function waitWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) {
+    signal.throwIfAborted();
+    return Promise.resolve();
+  }
+  if (signal.aborted) {
+    return Promise.reject(signal.reason);
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function readCachedOfficeRhythm({
+  entryKey,
+  persistKey,
+  periodKey,
+  period,
+  today,
+  holidaySignature,
+  storage,
+  populateMemory = true,
+}: {
+  entryKey: string;
+  persistKey: string | null;
+  periodKey: string;
+  period: OfficeRhythmPeriod;
+  today: string;
+  holidaySignature: string;
+  storage?: OfficeRhythmStorage;
+  populateMemory?: boolean;
+}): OfficeRhythmData | null {
+  const inMemory = rhythmCache.get(entryKey);
+  if (inMemory) return inMemory;
+  if (!persistKey) return null;
+  const stored = readStoredOfficeRhythm({
+    accountKey: persistKey,
+    periodKey,
+    period,
+    today,
+    holidaySignature,
+    storage,
+  });
+  if (!stored) return null;
+  const data: OfficeRhythmData = {
+    period: stored.period,
+    report: null,
+    summary: stored.summary,
+    chunkCount: stored.chunkCount,
+  };
+  if (populateMemory) setCache(entryKey, data);
+  return data;
+}
+
 export async function fetchOfficeRhythm({
   today,
   period = { kind: "recent" },
@@ -87,6 +156,9 @@ export async function fetchOfficeRhythm({
   loader,
   requestReport,
   bypassCache = false,
+  chunkDelayMs = OFFICE_RHYTHM_POLICY.chunkDelayMs,
+  sleep = waitWithSignal,
+  storage,
   onProgress,
 }: {
   today: string;
@@ -101,12 +173,25 @@ export async function fetchOfficeRhythm({
     forceRefresh?: boolean,
   ) => Promise<unknown>;
   bypassCache?: boolean;
+  chunkDelayMs?: number;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  storage?: OfficeRhythmStorage;
   onProgress?: (progress: OfficeRhythmProgress) => void;
 }): Promise<OfficeRhythmData> {
-  const holidayVersion = getPublicHolidayCatalogVersion();
-  const entryKey = `${cacheKey}:${today}:${periodCacheKey(period)}:h${holidayVersion}:${loader ? "demo" : "live"}`;
+  const periodKey = periodCacheKey(period);
+  const holidaySignature = holidayCatalogSignature();
+  const persistKey = persistableRhythmAccountKey(cacheKey, Boolean(loader));
+  const entryKey = `${cacheKey}:${today}:${periodKey}:${holidaySignature}:${loader ? "demo" : "live"}`;
   if (!bypassCache) {
-    const cached = rhythmCache.get(entryKey);
+    const cached = readCachedOfficeRhythm({
+      entryKey,
+      persistKey,
+      periodKey,
+      period,
+      today,
+      holidaySignature,
+      storage,
+    });
     if (cached) return cached;
   }
 
@@ -151,10 +236,16 @@ export async function fetchOfficeRhythm({
   let latestFetchedAt = "";
   let latestFetchedMs = -1;
   let clearedServerCache = false;
+  let madeRequest = false;
 
   while (queue.length > 0) {
     signal.throwIfAborted();
+    if (madeRequest && chunkDelayMs > 0) {
+      await sleep(chunkDelayMs, signal);
+      signal.throwIfAborted();
+    }
     const chunk = queue.shift()!;
+    madeRequest = true;
     try {
       const forceRefresh = bypassCache && !clearedServerCache;
       const raw = await fetchChunk(chunk.from, chunk.to, signal, forceRefresh);
@@ -205,6 +296,18 @@ export async function fetchOfficeRhythm({
     chunkCount: completed,
   };
   setCache(entryKey, data);
+  if (persistKey) {
+    writeStoredOfficeRhythm({
+      accountKey: persistKey,
+      periodKey,
+      period,
+      today,
+      holidaySignature,
+      summary,
+      chunkCount: completed,
+      storage,
+    });
+  }
   return data;
 }
 
@@ -224,13 +327,24 @@ export function useOfficeRhythm({
   loader?: OfficeRhythmLoader;
 }) {
   const holidayVersion = usePublicHolidaysVersion();
+  void holidayVersion;
+  const holidaySignature = holidayCatalogSignature();
   const periodKey = periodCacheKey(period);
-  const entryKey = `${cacheKey}:${today}:${periodKey}:h${holidayVersion}:${loader ? "demo" : "live"}`;
+  const persistKey = persistableRhythmAccountKey(cacheKey, Boolean(loader));
+  const entryKey = `${cacheKey}:${today}:${periodKey}:${holidaySignature}:${loader ? "demo" : "live"}`;
   const refreshSeqRef = useRef(0);
   const pendingRefreshRef = useRef<{ entryKey: string; id: number } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [state, setState] = useState<OfficeRhythmState>(() => {
-    const cached = rhythmCache.get(entryKey);
+    const cached = readCachedOfficeRhythm({
+      entryKey,
+      persistKey,
+      periodKey,
+      period,
+      today,
+      holidaySignature,
+      populateMemory: false,
+    });
     return cached ? { kind: "loaded", ...cached } : { kind: "idle" };
   });
 
@@ -247,7 +361,16 @@ export function useOfficeRhythm({
     }
     const bypass = isPendingForEntry;
     const refreshId = isPendingForEntry ? pending.id : 0;
-    const cached = bypass ? undefined : rhythmCache.get(entryKey);
+    const cached = bypass
+      ? null
+      : readCachedOfficeRhythm({
+          entryKey,
+          persistKey,
+          periodKey,
+          period,
+          today,
+          holidaySignature,
+        });
     if (cached) {
       setState({ kind: "loaded", ...cached });
       return;
@@ -291,10 +414,13 @@ export function useOfficeRhythm({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- periodKey captures period value without triggering on inline object identity
-  }, [enabled, today, periodKey, cacheKey, entryKey, refreshTick, loader]);
+  }, [enabled, today, periodKey, cacheKey, persistKey, holidaySignature, entryKey, refreshTick, loader]);
 
   const triggerRefresh = () => {
     rhythmCache.delete(entryKey);
+    if (persistKey) {
+      removeStoredOfficeRhythm({ accountKey: persistKey, periodKey });
+    }
     const nextId = refreshSeqRef.current + 1;
     refreshSeqRef.current = nextId;
     pendingRefreshRef.current = { entryKey, id: nextId };

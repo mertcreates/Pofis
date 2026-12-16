@@ -8,8 +8,9 @@ import { REPORT_ACCESS } from "./report-access";
 
 export const OFFICE_RHYTHM_POLICY = Object.freeze({
   preferredDays: Math.min(90, REPORT_ACCESS.maxDays),
-  chunkDays: 28,
+  chunkDays: 60,
   minChunkDays: 1,
+  chunkDelayMs: 400,
   minDaysForProfile: 3,
   minWeekdaySamples: 2,
   minFullDaySeconds: 4 * 3600,
@@ -183,7 +184,7 @@ function uncoveredYearsInRange(from: string, to: string): number[] {
 
 export function officeRhythmRange(
   to: string,
-  days = OFFICE_RHYTHM_POLICY.preferredDays,
+  days: number = OFFICE_RHYTHM_POLICY.preferredDays,
 ): { from: string; to: string; days: number } {
   const clamped = Math.max(1, Math.min(REPORT_ACCESS.maxDays, Math.trunc(days)));
   return {
@@ -224,7 +225,7 @@ export function availableRhythmYears(today: string): number[] {
 export function splitDateRange(
   from: string,
   to: string,
-  maxChunkDays = OFFICE_RHYTHM_POLICY.chunkDays,
+  maxChunkDays: number = OFFICE_RHYTHM_POLICY.chunkDays,
 ): DateRangeChunk[] {
   if (!isDateKey(from) || !isDateKey(to) || from > to) return [];
   const step = Math.max(
