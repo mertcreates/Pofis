@@ -323,5 +323,155 @@ export const POFI_SPECIAL_NOTES = {
         "Saat daha dolmadığına göre bence tam vaktinde yetişti."
       ]
     }
+  },
+  "labor-day": {
+    "theme": "1 Mayıs · Emek ve Dayanışma Günü",
+    "variants": {
+      "v1": [
+        "1 Mayıs sabahı sokakta her zamankinden daha sakin, tok bir adımlama vardı.",
+        "Köşedeki fırının önünden geçerken sabah vardiyasından yeni çıkan biriyle göz göze geldik.",
+        "İkimiz de başımızla kısa bir selam verdik, gün o selamla başladı."
+      ],
+      "v2": [
+        "Bugün masada yalnız kalemliği düzeltmekle yetindim, takvimin sayfasına dokunmadım.",
+        "Biriken kâğıtların kenarlarını eşitleyip elimi üstünde biraz tuttum.",
+        "Yıl boyu çalışan herkesin emeği bir an olsun yerinde durunca masa bile rahatladı."
+      ],
+      "v3": [
+        "Pencerenin önünden geçerken mahallenin çiçekçisinin erkenden tezgâh açtığını gördüm.",
+        "Kova dolusu taze dalın arasında kırmızı karanfilleri tek tek ayırıyordu.",
+        "Bir süre durup o düzenli, sessiz hazırlığı seyrettim."
+      ],
+      "v4": [
+        "Defterin boş bir sayfasına bugün emeği geçen işleri değil, sadece çay molalarını yazmak istedim.",
+        "Kalemi elime alınca yine de birkaç satır dökülüverdi.",
+        "Sonunda “Bugün biraz dinlenmek de işin parçası” deyip sayfayı açık bıraktım."
+      ]
+    }
+  },
+  "youth-day": {
+    "theme": "19 Mayıs · Atatürk’ü Anma, Gençlik ve Spor Bayramı",
+    "variants": {
+      "v1": [
+        "Sabah pencereden bakınca parktaki koşu yolunda gençlerin temposu hemen göze çarpıyordu.",
+        "Ben de masadan kalkıp olduğum yerde kısa bir esneme yaptım.",
+        "Açık pencereden gelen serin hava bana da iyi geldi."
+      ],
+      "v2": [
+        "19 Mayıs sabahı karşı apartmanın balkonundan büyük bir bayrak asıldığını gördüm.",
+        "Rüzgâr vurdukça gölgesi kaldırımın üstünde yavaş yavaş gezindi.",
+        "Ben de saygı ve özlemle bir süre o tarafa baktım."
+      ],
+      "v3": [
+        "Cadde boyunca yürüyen genç bir grup ellerinde bayraklarla köşeyi döndü.",
+        "Adımları o kadar hızlıydı ki daha köşeye bakamadan sesleri uzaklaştı.",
+        "Arkamda bıraktıkları o dinç hava bütün sokağa yetti."
+      ],
+      "v4": [
+        "Bugün masadaki kalemleri sıraya dizmek yerine defterin kenarına küçük bir yürüyüş rotası çizdim.",
+        "Çizgi pencereden başlayıp köşedeki büyük ağacın yanından geçiyordu.",
+        "Bir gün o yolu gerçekten yürürüm diye not düştüm."
+      ]
+    }
+  },
+  "democracy-day": {
+    "theme": "15 Temmuz · Demokrasi ve Millî Birlik Günü",
+    "variants": {
+      "v1": [
+        "15 Temmuz sabahı sokaklarda alışılmıştan daha ağırbaşlı bir sessizlik vardı.",
+        "Pencere kenarına oturup geçen insanların yüzündeki sakin kararlılığı izledim.",
+        "Kalabalığın aynı noktaya bakışı insana sessiz bir güven veriyordu."
+      ],
+      "v2": [
+        "Bugün masadaki bayrağın duruşunu bir kez daha düzelttim.",
+        "Yanında duran küçük not kâğıdına sadece bugünün tarihini yazdım.",
+        "Saygıyla ve sessizce birkaç dakika orada bekledim."
+      ],
+      "v3": [
+        "Öğleden sonra caddenin başında toplanan insanların sessiz adımlarını duydum.",
+        "Kimse acele etmiyor, herkes birbirine yol vererek ilerliyordu.",
+        "Birlikte durmanın ağırlığı dışarıdan bile hissediliyordu."
+      ],
+      "v4": [
+        "Gece ilerlerken karşı pencerelerin çoğunda ışıkların hâlâ yandığını fark ettim.",
+        "Sokak lambasının altında dalgalanan bayrağı uzun süre seyrettim.",
+        "İçimden derin bir saygı ve vefa duygusuyla başımı eğdim."
+      ]
+    }
+  },
+  "victory-day": {
+    "theme": "30 Ağustos · Zafer Bayramı",
+    "variants": {
+      "v1": [
+        "30 Ağustos sabahı sokağın başından sonuna kadar asılmış bayrakların arasında yürümek içimi açtı.",
+        "Güneş vurunca kırmızı kumaşların gölgesi kaldırıma düştü.",
+        "Köşedeki duvarın dibinde durup bir süre gölgeleri seyrettim."
+      ],
+      "v2": [
+        "Bugün pencereden dışarıya baktığımda rüzgâr bayrakları hiç durmadan havalandırıyordu.",
+        "Masamdaki eski bir fotoğraf köşesinin tozunu elimle aldım.",
+        "Atatürk’ü minnetle anarken o gurur gün boyu yerinde kaldı."
+      ],
+      "v3": [
+        "Mahalle meydanından gelen bando sesi daha sabah saatinde camdan içeri sızdı.",
+        "İnsanların balkona çıkıp ritme gülümseyerek baktığını gördüm.",
+        "Böyle günlerde sokağın sesi bile bambaşka oluyor."
+      ],
+      "v4": [
+        "Defterin boş kenarına bugün için küçük bir defne dalı çizmeye çalıştım.",
+        "Yaprakların biri biraz eğri oldu ama bozmak istemedim.",
+        "Altına sadece “30 Ağustos” yazıp bıraktım."
+      ]
+    }
+  },
+  "ramazan-feast": {
+    "theme": "Ramazan Bayramı",
+    "variants": {
+      "v1": [
+        "Bayram sabahı kapının önünde tertemiz giyinmiş komşularla karşılaştım.",
+        "Hepsinin elinde özenle paketlenmiş küçük tatlı kutuları vardı.",
+        "İyi bayramlar dilekleri merdiven boşluğunda neşeyle yankılandı."
+      ],
+      "v2": [
+        "Bugün pencere kenarındaki tabağa şeker koydular, ambalajları güneş vurunca parlıyordu.",
+        "En parlak kâğıtlı olanı seçip uzun süre masanın köşesinde inceledim.",
+        "Kâğıdını açmaya kıyamayınca orada küçük bir bayram süsü gibi kaldı."
+      ],
+      "v3": [
+        "Bayramın ilk gününde çay bardağı her zamankinden daha dolu kondu.",
+        "Mutfaktan tarçınla karışık taze börek kokusu geliyordu.",
+        "Kimse saate bakmadan uzun uzun sohbet edince zaman da ağırlaştı."
+      ],
+      "v4": [
+        "Masama oturup uzaktaki tanıdıklar için kısa birer bayram notu yazdım.",
+        "Satırların sonuna hep aynı dileği ekledim.",
+        "Bazı kısa cümleler uzaktan bile sımsıcak ulaşabiliyor."
+      ]
+    }
+  },
+  "kurban-feast": {
+    "theme": "Kurban Bayramı",
+    "variants": {
+      "v1": [
+        "Bayram sabahı sokağa çıktığımda erken saat olmasına rağmen herkes ayaktaydı.",
+        "Kapı önlerinde birbirinin bayramını kutlayan komşuların sesi duyuluyordu.",
+        "Köşeden geçerken uzatılan kolonyadan bir damla koklamak yetti, serinliği uzun süre kaldı."
+      ],
+      "v2": [
+        "Bugün mahallede paylaşmanın telaşı erkenden başlamıştı.",
+        "İnsanlar kapı kapı uğrayıp hâl hatır sormadan dönmüyordu.",
+        "Merdiven başında karşılaştığım herkesin yüzünde yumuşak bir gülümseme vardı."
+      ],
+      "v3": [
+        "Öğleye doğru evin içinde kahve kokusuyla karışık sakin bir bayram kalabalığı toplandı.",
+        "Küçükler büyüklerin yanında sessizce oturup ikram bekliyordu.",
+        "Ben de koltuğun kenarındaki mindere yerleşip sohbeti dinledim."
+      ],
+      "v4": [
+        "Yolların açık, gönüllerin ferah olduğu o bayram günlerinden biri daha gelmişti.",
+        "Pencerenin önüne gelen kuşlara birkaç kırıntı bıraktım.",
+        "Bayram biraz da kapının önünü paylaşmak galiba."
+      ]
+    }
   }
 };

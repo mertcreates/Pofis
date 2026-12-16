@@ -21,6 +21,7 @@ import {
   shouldShowUnionLeave,
   simulateAnnualLeaveRange,
   summarizeAnnualLeaveYear,
+  summarizeHolidayNames,
   totalRemainingAfterPlannedDays,
   totalRemainingLeaveDays,
   type AnnualLeaveRecord,
@@ -790,4 +791,21 @@ test("leaveTypeCode, cancel-pending durumu, negatif bakiye ve AA özeti yardımc
   });
   expect(bridges.length).toBeGreaterThan(0);
   expect(bridges[0].fitsBalance).toBe(false);
+
+  // summarizeHolidayNames arife ve numaralı bayram günlerini tekil ada indirger
+  expect(
+    summarizeHolidayNames([
+      { name: "Ramazan Bayramı Arifesi" },
+      { name: "Ramazan Bayramı (1. Gün)" },
+      { name: "Ramazan Bayramı (2. Gün)" },
+      { name: "Ramazan Bayramı (3. Gün)" },
+      { name: "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı" },
+      { name: "Kurban Bayramı Arifesi" },
+      { name: "Kurban Bayramı (1. Gün)" },
+    ]),
+  ).toEqual([
+    "Ramazan Bayramı",
+    "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı",
+    "Kurban Bayramı",
+  ]);
 });

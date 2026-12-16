@@ -464,6 +464,19 @@ function cleanBridgeTitle(rawName: string): string {
     .trim();
 }
 
+/** Groups multi-day/arife holiday entries into unique, order-preserving display names. */
+export function summarizeHolidayNames(holidays: readonly { name: string }[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const holiday of holidays) {
+    const cleaned = cleanBridgeTitle(holiday.name);
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    result.push(cleaned);
+  }
+  return result;
+}
+
 /**
  * Finds the highest-leverage upcoming true two-sided holiday bridges and 0.5-day arife
  * completions requiring 0.5-3 leave days and producing at least 4 contiguous calendar days off

@@ -6,7 +6,7 @@
 
 [src/domain/rules/annual-leave.ts](../../src/domain/rules/annual-leave.ts)
 
-Arayüz: `ANNUAL_LEAVE_SOURCES`, `isAnnualLeaveSourceId`, `parseKkysDate`, `parseKkysNumber`, `classifyLeaveStatus`, `calendarSpanDays`, `isBulkLeaveAdjustment`, `isAnnualLeaveType`, `hasEntitlementMilestone`, `shouldShowOtherBalances`, `shouldShowUnionLeave`, `shouldShowCompTime`, `totalRemainingLeaveDays`, `totalRemainingAfterPlannedDays`, `simulateAnnualLeaveRange`, `findUpcomingBridgeOpportunities`, `summarizeAnnualLeaveYear`, `recordMatchesMonth`, `findNextUpcomingLeave`, `collectActiveRecordDates`, `getRecordPlanState`, `buildLeavePlanSuggestions`, `findStalePlanLeaves`, `applyLeaveDatesToPlans`, `removeLeaveDatesFromPlans`.
+Arayüz: `ANNUAL_LEAVE_SOURCES`, `isAnnualLeaveSourceId`, `parseKkysDate`, `parseKkysNumber`, `classifyLeaveStatus`, `calendarSpanDays`, `isBulkLeaveAdjustment`, `isAnnualLeaveType`, `hasEntitlementMilestone`, `shouldShowOtherBalances`, `shouldShowUnionLeave`, `shouldShowCompTime`, `totalRemainingLeaveDays`, `totalRemainingAfterPlannedDays`, `simulateAnnualLeaveRange`, `summarizeHolidayNames`, `findUpcomingBridgeOpportunities`, `summarizeAnnualLeaveYear`, `recordMatchesMonth`, `findNextUpcomingLeave`, `collectActiveRecordDates`, `getRecordPlanState`, `buildLeavePlanSuggestions`, `findStalePlanLeaves`, `applyLeaveDatesToPlans`, `removeLeaveDatesFromPlans`.
 
 ## Kaynaklar ve oturum sınırları
 

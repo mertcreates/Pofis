@@ -5,17 +5,23 @@ import { product, ui } from "@/lib/ui-text.js";
 import { type DayReport } from "@/domain/attendance";
 import { formatClock } from "@/domain/time";
 import PofiIdle from "../pofi/idle";
+type SpecialNoteHint = { date: string; theme?: string } | null;
 type Props = {
   day: DayReport;
   now: number;
+  specialNote?: SpecialNoteHint;
   onOpen: () => void;
+  onOpenNotes?: () => void;
   onMomentDiscovered?: (moments: PofiMomentRecord[]) => void;
 };
 function arePofiPanelPropsEqual(prev: Props, next: Props): boolean {
   return (
     prev.now === next.now &&
     prev.onOpen === next.onOpen &&
+    prev.onOpenNotes === next.onOpenNotes &&
     prev.onMomentDiscovered === next.onMomentDiscovered &&
+    prev.specialNote?.date === next.specialNote?.date &&
+    prev.specialNote?.theme === next.specialNote?.theme &&
     prev.day.source.pofi.state === next.day.source.pofi.state &&
     prev.day.source.pofi.title === next.day.source.pofi.title &&
     prev.day.source.pofi.message === next.day.source.pofi.message &&
@@ -23,7 +29,14 @@ function arePofiPanelPropsEqual(prev: Props, next: Props): boolean {
     prev.day.source.pofi.asset === next.day.source.pofi.asset
   );
 }
-export const PofiPanel = memo(function PofiPanel({ day, now, onOpen, onMomentDiscovered }: Props) {
+export const PofiPanel = memo(function PofiPanel({
+  day,
+  now,
+  specialNote = null,
+  onOpen,
+  onOpenNotes,
+  onMomentDiscovered,
+}: Props) {
   const minuteNow = Math.floor(now / 60_000) * 60_000;
   const pofiText = day.source.pofi;
   const surprise = clockSurpriseAt(minuteNow);
@@ -84,6 +97,17 @@ export const PofiPanel = memo(function PofiPanel({ day, now, onOpen, onMomentDis
         <div className="pofi-message">
           {pofiText.basis !== "live" && <p className="pofi-message-title">{pofiText.title}</p>}
           <p className="pofi-message-copy">{message}</p>
+          {specialNote && pofiText.state !== "error" && (
+            <button
+              type="button"
+              className="text-button pofi-special-cue"
+              onClick={onOpenNotes ?? onOpen}
+            >
+              {specialNote.theme
+                ? ui.pofi.specialNoteCue(specialNote.theme)
+                : ui.pofi.specialNoteFallback}
+            </button>
+          )}
         </div>
       </div>
     </section>

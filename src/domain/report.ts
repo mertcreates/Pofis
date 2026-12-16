@@ -19,7 +19,7 @@ export type Report = {
   to: string;
   fetchedAt: string;
   passages: SourcePassage[];
-  pofiNotes?: { date: string; id: string; parts: string[] }[];
+  pofiNotes?: { date: string; id: string; theme?: string; parts: string[] }[];
 };
 
 // Preparation belongs to one report, plan, Istanbul date and freshness state.

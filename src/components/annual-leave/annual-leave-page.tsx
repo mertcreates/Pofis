@@ -40,6 +40,7 @@ import {
   shouldShowUnionLeave,
   simulateAnnualLeaveRange,
   summarizeAnnualLeaveYear,
+  summarizeHolidayNames,
   totalRemainingAfterPlannedDays,
   totalRemainingLeaveDays,
   type AnnualLeaveRecord,
@@ -105,6 +106,27 @@ function statusBadgeClass(status: AnnualLeaveRecord["status"]): string {
   return `annual-leave-badge annual-leave-badge--${status}`;
 }
 
+export function resolveNextPlannerRangeOnStart({
+  nextStart,
+  currentEnd,
+  wasBridgeSelected,
+}: {
+  nextStart: string;
+  currentEnd: string;
+  wasBridgeSelected: boolean;
+}): { start: string; end: string; openEndPicker: boolean } {
+  const resetEnd =
+    !currentEnd ||
+    currentEnd < nextStart ||
+    wasBridgeSelected ||
+    calendarSpanDays(nextStart, currentEnd) > 21;
+  return {
+    start: nextStart,
+    end: resetEnd ? "" : currentEnd,
+    openEndPicker: true,
+  };
+}
+
 function defaultPlannerRange(today: string, defaultPlan: readonly number[]): { start: string; end: string } {
   if (!isDateKey(today)) return { start: "", end: "" };
   for (let offset = 1; offset <= 14; offset++) {
@@ -136,6 +158,7 @@ export function AnnualLeaveView({
   refreshing,
   refreshError,
   connecting,
+  rememberAvailable = false,
   plans = EMPTY_PLANS,
   lockedDates,
   suggestions = [],
@@ -166,6 +189,7 @@ export function AnnualLeaveView({
   refreshing: boolean;
   refreshError: string;
   connecting: boolean;
+  rememberAvailable?: boolean;
   plans?: WorkPlans;
   lockedDates?: ReadonlySet<string>;
   suggestions?: readonly LeavePlanSuggestion[];
@@ -204,6 +228,7 @@ export function AnnualLeaveView({
   const plannerEndId = useId();
   const passwordRef = useRef<HTMLInputElement>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
+  const plannerStartTriggerRef = useRef<HTMLButtonElement>(null);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [localError, setLocalError] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("all");
@@ -211,6 +236,7 @@ export function AnnualLeaveView({
   const [showAllBridges, setShowAllBridges] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(initialPlannerOpen);
   const [plannerRange, setPlannerRange] = useState<{ start: string; end: string } | null>(null);
+  const [openPicker, setOpenPicker] = useState<"start" | "end" | null>(null);
 
   const effectiveToday = useMemo(() => {
     if (isDateKey(today)) return today;
@@ -520,6 +546,9 @@ export function AnnualLeaveView({
                 </button>
               )}
             </form>
+            {rememberAvailable && (
+              <p className="annual-leave-connect-hint">{ui.annualLeave.rememberHint}</p>
+            )}
           </div>
         </div>
       )}
@@ -563,8 +592,18 @@ export function AnnualLeaveView({
           Boolean(calcStart && calcEnd && calcEnd < calcStart);
         const plannerRangeTooLong =
           Boolean(calcStart && calcEnd && !plannerRangeInvalid && calendarSpanDays(calcStart, calcEnd) > 180);
+        const showDayStrip = Boolean(
+          simulation && simulation.days.length > 0 && simulation.days.length <= 21,
+        );
+        const holidayLabels = simulation ? summarizeHolidayNames(simulation.holidays) : [];
+        const calcFacts = [
+          !showDayStrip && simulation && simulation.offDays > 0
+            ? ui.annualLeave.plannerWeekendsNote(simulation.offDays)
+            : null,
+          holidayLabels.length > 0 ? holidayLabels.join(", ") : null,
+        ].filter(Boolean);
         const maxMonthDays = yearSummary ? Math.max(...yearSummary.months, 0) : 0;
-        const visibleBridges = showAllBridges ? bridges : bridges.slice(0, 3);
+        const visibleBridges = showAllBridges ? bridges : bridges.slice(0, 5);
         const showDevirOnlyStrip = Boolean(
           yearSummary &&
             yearSummary.activeCount === 0 &&
@@ -1442,17 +1481,11 @@ export function AnnualLeaveView({
             {visible && plannerOpen && (
               <Modal
                 title={ui.annualLeave.plannerTitle}
-                description={
-                  bridges[0]
-                    ? ui.annualLeave.plannerSummaryHint(
-                        bridges[0].title,
-                        formatDays(bridges[0].leaveDaysUsed),
-                        bridges[0].totalBreakDays,
-                      )
-                    : undefined
-                }
                 className="annual-leave-planner-modal"
-                onClose={() => setPlannerOpen(false)}
+                onClose={() => {
+                  setOpenPicker(null);
+                  setPlannerOpen(false);
+                }}
               >
                 <div className="annual-leave-planner-body">
                   <div className="annual-leave-calculator">
@@ -1466,19 +1499,46 @@ export function AnnualLeaveView({
                           rangeStart={calcStart}
                           rangeEnd={calcEnd}
                           today={effectiveToday}
+                          open={openPicker === "start"}
+                          onOpenChange={(next) =>
+                            setOpenPicker((current) =>
+                              next ? "start" : current === "start" ? null : current,
+                            )
+                          }
+                          restoreFocusOnSelect={false}
+                          existingLeaveDates={activeCoveredDates}
+                          triggerRef={plannerStartTriggerRef}
                           onChange={(nextStart) => {
-                            setPlannerRange((current) => {
-                              const currentEnd = current?.end ?? calcEnd;
-                              return {
-                                start: nextStart,
-                                end: !currentEnd || currentEnd < nextStart ? nextStart : currentEnd,
-                              };
+                            const wasBridgeSelected = bridges.some(
+                              (bridge) => bridge.leaveStart === calcStart && bridge.leaveEnd === calcEnd,
+                            );
+                            const next = resolveNextPlannerRangeOnStart({
+                              nextStart,
+                              currentEnd: calcEnd,
+                              wasBridgeSelected,
                             });
+                            setPlannerRange({ start: next.start, end: next.end });
+                            if (next.openEndPicker) setOpenPicker("end");
                           }}
                         />
                       </div>
                       <div className="annual-leave-planner-field">
-                        <label htmlFor={plannerEndId}>{ui.annualLeave.plannerEndLabel}</label>
+                        <div className="annual-leave-planner-field-head">
+                          <label htmlFor={plannerEndId}>{ui.annualLeave.plannerEndLabel}</label>
+                          {(calcStart || calcEnd) && (
+                            <button
+                              type="button"
+                              className="annual-leave-planner-clear"
+                              onClick={() => {
+                                setPlannerRange({ start: "", end: "" });
+                                setOpenPicker(null);
+                                plannerStartTriggerRef.current?.focus({ preventScroll: true });
+                              }}
+                            >
+                              {ui.annualLeave.plannerClear}
+                            </button>
+                          )}
+                        </div>
                         <LeaveDatePicker
                           id={plannerEndId}
                           label={ui.annualLeave.plannerEndLabel}
@@ -1487,6 +1547,13 @@ export function AnnualLeaveView({
                           rangeEnd={calcEnd}
                           minDate={calcStart || undefined}
                           today={effectiveToday}
+                          open={openPicker === "end"}
+                          onOpenChange={(next) =>
+                            setOpenPicker((current) =>
+                              next ? "end" : current === "end" ? null : current,
+                            )
+                          }
+                          existingLeaveDates={activeCoveredDates}
                           onChange={(nextEnd) => {
                             setPlannerRange({ start: calcStart || nextEnd, end: nextEnd });
                           }}
@@ -1495,6 +1562,16 @@ export function AnnualLeaveView({
                     </div>
 
                     <div className="annual-leave-calc-result" aria-live="polite">
+                      {!calcStart && !calcEnd && (
+                        <p className="annual-leave-calc-empty">
+                          {ui.annualLeave.plannerEmptyPrompt}
+                        </p>
+                      )}
+                      {calcStart && !calcEnd && (
+                        <p className="annual-leave-calc-empty">
+                          {ui.annualLeave.plannerPickEndPrompt}
+                        </p>
+                      )}
                       {plannerRangeInvalid && (
                         <p className="annual-leave-calc-warning">
                           {ui.annualLeave.plannerInvalidRange}
@@ -1528,6 +1605,7 @@ export function AnnualLeaveView({
                                 currentYear,
                               )}
                             </span>
+                            <span aria-hidden="true">·</span>
                             <span
                               className={
                                 simulation.exceedsBalance
@@ -1545,23 +1623,9 @@ export function AnnualLeaveView({
                             </span>
                           </p>
 
-                          {(simulation.offDays > 0 ||
-                            simulation.holidays.length > 0 ||
-                            simulation.halfHolidayDays > 0) && (
+                          {calcFacts.length > 0 && (
                             <p className="annual-leave-calc-facts">
-                              {[
-                                simulation.offDays > 0
-                                  ? ui.annualLeave.plannerWeekendsNote(simulation.offDays)
-                                  : null,
-                                simulation.holidays.length > 0
-                                  ? simulation.holidays.map((item) => item.name).join(", ")
-                                  : null,
-                                simulation.halfHolidayDays > 0
-                                  ? ui.annualLeave.plannerHalfDayNote
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
+                              {calcFacts.join(" · ")}
                             </p>
                           )}
 
@@ -1573,7 +1637,7 @@ export function AnnualLeaveView({
                             </p>
                           )}
 
-                          {simulation.days.length > 0 && simulation.days.length <= 21 && (
+                          {showDayStrip && (
                             <div className="annual-leave-day-strip-wrap">
                               <div
                                 className="annual-leave-day-strip"
@@ -1619,37 +1683,14 @@ export function AnnualLeaveView({
                                       <span className="annual-leave-day-tile-num" aria-hidden="true">
                                         {dayNum}
                                       </span>
-                                      <span className="annual-leave-day-tile-role" aria-hidden="true">
-                                        {roleLabel || "·"}
-                                      </span>
+                                      {roleLabel && (
+                                        <span className="annual-leave-day-tile-role" aria-hidden="true">
+                                          {roleLabel}
+                                        </span>
+                                      )}
                                     </span>
                                   );
                                 })}
-                              </div>
-                              <div className="annual-leave-day-legend" aria-hidden="true">
-                                <span className="annual-leave-day-legend-item" data-kind="leave">
-                                  <span className="annual-leave-day-legend-swatch" />
-                                  {ui.annualLeave.dayKindLegend.leave}
-                                </span>
-                                {simulation.halfHolidayDays > 0 && (
-                                  <span
-                                    className="annual-leave-day-legend-item"
-                                    data-kind="half-leave"
-                                  >
-                                    <span className="annual-leave-day-legend-swatch" />
-                                    {ui.annualLeave.dayKindLegend.halfLeave}
-                                  </span>
-                                )}
-                                {simulation.holidays.some((item) => item.kind === "full") && (
-                                  <span className="annual-leave-day-legend-item" data-kind="holiday">
-                                    <span className="annual-leave-day-legend-swatch" />
-                                    {ui.annualLeave.dayKindLegend.holiday}
-                                  </span>
-                                )}
-                                <span className="annual-leave-day-legend-item" data-kind="weekend">
-                                  <span className="annual-leave-day-legend-swatch" />
-                                  {ui.annualLeave.dayKindLegend.weekend}
-                                </span>
                               </div>
                             </div>
                           )}
@@ -1674,12 +1715,13 @@ export function AnnualLeaveView({
                                 type="button"
                                 className="annual-leave-bridge-item"
                                 aria-pressed={selected}
-                                onClick={() =>
+                                onClick={() => {
+                                  setOpenPicker(null);
                                   setPlannerRange({
                                     start: bridge.leaveStart,
                                     end: bridge.leaveEnd,
-                                  })
-                                }
+                                  });
+                                }}
                               >
                                 <div className="annual-leave-bridge-top">
                                   <span className="annual-leave-bridge-title">{bridge.title}</span>
@@ -1700,12 +1742,10 @@ export function AnnualLeaveView({
                                   </span>
                                   <span aria-hidden="true">·</span>
                                   <span>
-                                    {ui.annualLeave.bridgeLeaveTake(
-                                      formatShortDateRange(
-                                        bridge.leaveStart,
-                                        bridge.leaveEnd,
-                                        currentYear,
-                                      ),
+                                    {formatShortDateRange(
+                                      bridge.leaveStart,
+                                      bridge.leaveEnd,
+                                      Number(bridge.breakEnd.slice(0, 4)),
                                     )}
                                   </span>
                                   {!bridge.fitsBalance && (
@@ -1721,7 +1761,7 @@ export function AnnualLeaveView({
                             );
                           })}
                         </div>
-                        {bridges.length > 3 && (
+                        {bridges.length > 5 && (
                           <button
                             type="button"
                             className="annual-leave-bridges-more"
@@ -1791,6 +1831,11 @@ export function AnnualLeavePage({
   const [appliedMessage, setAppliedMessage] = useState("");
   const [undoState, setUndoState] = useState<{ recordId: string; dates: string[] } | null>(null);
   const [applyError, setApplyError] = useState("");
+  const [rememberAvailable, setRememberAvailable] = useState(false);
+
+  useEffect(() => {
+    setRememberAvailable(Boolean(window.pofisRememberedSession && !window.pofisScenario));
+  }, []);
 
   useEffect(() => {
     setDismissedIds(readDismissedLeaveIds(scope, accountKey));
@@ -1911,6 +1956,7 @@ export function AnnualLeavePage({
       refreshing={refreshing}
       refreshError={refreshError}
       connecting={connecting}
+      rememberAvailable={rememberAvailable}
       plans={effectivePlans}
       lockedDates={lockedDates}
       suggestions={suggestions}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { usePublicHolidaysVersion } from "@/data/use-public-holidays";
@@ -69,6 +69,11 @@ export type LeaveDatePickerProps = {
   minDate?: string;
   maxDate?: string;
   today?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  restoreFocusOnSelect?: boolean;
+  existingLeaveDates?: ReadonlySet<string>;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   onChange: (date: string) => void;
 };
 
@@ -81,11 +86,24 @@ export function LeaveDatePicker({
   minDate,
   maxDate,
   today,
+  open: controlledOpen,
+  onOpenChange,
+  restoreFocusOnSelect = true,
+  existingLeaveDates,
+  triggerRef: externalTriggerRef,
   onChange,
 }: LeaveDatePickerProps) {
   usePublicHolidaysVersion();
-  const anchorDate = isDateKey(value) ? value : isDateKey(today) ? today : "2026-01-01";
-  const [open, setOpen] = useState(false);
+  const anchorDate = isDateKey(value)
+    ? value
+    : isDateKey(rangeStart)
+      ? rangeStart
+      : isDateKey(today)
+        ? today
+        : "2026-01-01";
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
   const [viewMonth, setViewMonth] = useState(() => anchorDate.slice(0, 7));
   const [focusedDate, setFocusedDate] = useState(anchorDate);
   const [position, setPosition] = useState<{
@@ -93,37 +111,69 @@ export function LeaveDatePicker({
     left: number;
     maxHeight: number | null;
   } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const internalTriggerRef = useRef<HTMLButtonElement>(null);
+  const resolvedTriggerRef = externalTriggerRef ?? internalTriggerRef;
   const calendarRef = useRef<HTMLDivElement>(null);
   const focusPendingRef = useRef(false);
+  const prevOpenRef = useRef(open);
 
   const cells = useMemo(() => getMealCalendarDates(viewMonth), [viewMonth]);
+  const isEmpty = !isDateKey(value);
   const displayValue = isDateKey(value) ? formatShortDate(value) : ui.annualLeave.pickDate;
+  const canJumpToday =
+    isDateKey(today) &&
+    !(minDate && today < minDate) &&
+    !(maxDate && today > maxDate);
+  const isViewingTodayMonth = Boolean(canJumpToday && viewMonth === today!.slice(0, 7));
+  const hasAnyExistingLeave = Boolean(existingLeaveDates && existingLeaveDates.size > 0);
+
+  function setOpenState(next: boolean) {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  }
 
   function openCalendar() {
-    const start = isDateKey(value) ? value : anchorDate;
-    setViewMonth(start.slice(0, 7));
-    setFocusedDate(start);
+    setViewMonth(anchorDate.slice(0, 7));
+    setFocusedDate(anchorDate);
     focusPendingRef.current = true;
-    setOpen(true);
+    setOpenState(true);
   }
 
   function closeCalendar(restoreFocus = false) {
-    setOpen(false);
     setPosition(null);
+    setOpenState(false);
     if (restoreFocus) {
-      requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => resolvedTriggerRef.current?.focus({ preventScroll: true }));
     }
   }
 
   function selectDate(nextDate: string) {
+    closeCalendar(restoreFocusOnSelect);
     onChange(nextDate);
-    closeCalendar(true);
+  }
+
+  function jumpToToday() {
+    if (!canJumpToday || !today) return;
+    focusPendingRef.current = true;
+    setViewMonth(today.slice(0, 7));
+    setFocusedDate(today);
   }
 
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current || !calendarRef.current) return;
-    const trigger = triggerRef.current;
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (open && !wasOpen) {
+      setViewMonth(anchorDate.slice(0, 7));
+      setFocusedDate(anchorDate);
+      focusPendingRef.current = true;
+    } else if (!open && wasOpen) {
+      setPosition(null);
+    }
+  }, [open, anchorDate]);
+
+  useLayoutEffect(() => {
+    if (!open || !resolvedTriggerRef.current || !calendarRef.current) return;
+    const trigger = resolvedTriggerRef.current;
     const calendar = calendarRef.current;
 
     const update = () => {
@@ -171,7 +221,7 @@ export function LeaveDatePicker({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (!target) return;
-      if (calendarRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      if (calendarRef.current?.contains(target) || resolvedTriggerRef.current?.contains(target)) return;
       closeCalendar(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -187,7 +237,7 @@ export function LeaveDatePicker({
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open]);
+  }, [open, restoreFocusOnSelect]);
 
   function handleDayKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, cellDate: string) {
     let delta = 0;
@@ -209,10 +259,11 @@ export function LeaveDatePicker({
   return (
     <>
       <button
-        ref={triggerRef}
+        ref={resolvedTriggerRef}
         id={id}
         type="button"
         className="leave-date-trigger"
+        data-empty={isEmpty ? "true" : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${displayValue}`}
@@ -276,6 +327,7 @@ export function LeaveDatePicker({
                 const wd = weekday(cellDate);
                 const isWeekend = wd >= 5;
                 const holiday = publicHolidayForDate(cellDate);
+                const isExistingLeave = Boolean(existingLeaveDates?.has(cellDate));
                 const isSelected = cellDate === value;
                 const isToday = cellDate === today;
                 const inRange = Boolean(
@@ -288,10 +340,14 @@ export function LeaveDatePicker({
                 );
                 const dayNumber = Number(cellDate.slice(8, 10));
                 const fullLabel = formatFullDayLabel(cellDate);
-                const holidaySuffix = holiday
-                  ? ` · ${holiday.name}${holiday.kind === "half" ? ` (${ui.annualLeave.halfDaySuffix})` : ""}`
-                  : "";
-                const ariaLabel = `${fullLabel}${holidaySuffix}`;
+                const details = [
+                  holiday
+                    ? `${holiday.name}${holiday.kind === "half" ? ` (${ui.annualLeave.halfDaySuffix})` : ""}`
+                    : "",
+                  isExistingLeave ? ui.annualLeave.existingLeaveLabel : "",
+                ].filter(Boolean);
+                const detailsText = details.join(" · ");
+                const ariaLabel = detailsText ? `${fullLabel} · ${detailsText}` : fullLabel;
 
                 return (
                   <button
@@ -301,6 +357,7 @@ export function LeaveDatePicker({
                     data-selected={isSelected ? "true" : undefined}
                     data-in-range={inRange ? "true" : undefined}
                     data-range-edge={isRangeStart || isRangeEnd ? "true" : undefined}
+                    data-existing-leave={isExistingLeave ? "true" : undefined}
                     data-today={isToday ? "true" : undefined}
                     data-weekend={isWeekend ? "true" : undefined}
                     data-holiday={holiday ? holiday.kind : undefined}
@@ -309,39 +366,58 @@ export function LeaveDatePicker({
                     aria-current={isToday ? "date" : undefined}
                     aria-pressed={isSelected}
                     aria-label={ariaLabel}
-                    title={holiday ? `${holiday.name}${holiday.kind === "half" ? ` (${ui.annualLeave.halfDaySuffix})` : ""}` : undefined}
+                    title={detailsText || undefined}
                     className="leave-calendar-day"
                     onClick={() => selectDate(cellDate)}
                     onKeyDown={(event) => handleDayKeyDown(event, cellDate)}
                   >
                     <span className="leave-calendar-day-num">{dayNumber}</span>
-                    {holiday && (
-                      <span
-                        className="leave-calendar-holiday-dot"
-                        data-kind={holiday.kind}
-                        aria-hidden="true"
-                      />
+                    {(holiday || isExistingLeave) && (
+                      <span className="leave-calendar-day-marks" aria-hidden="true">
+                        {holiday && (
+                          <span className="leave-calendar-holiday-dot" data-kind={holiday.kind} />
+                        )}
+                        {isExistingLeave && <span className="leave-calendar-leave-bar" />}
+                      </span>
                     )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="leave-calendar-legend" aria-hidden="true">
-              <span className="leave-calendar-legend-item">
-                <span className="leave-calendar-holiday-dot" data-kind="full" />
-                {ui.planner.publicHoliday}
-              </span>
-              <span className="leave-calendar-legend-item">
-                <span className="leave-calendar-holiday-dot" data-kind="half" />
-                {ui.planner.halfPublicHolidayShort}
-              </span>
-              <span className="leave-calendar-legend-item leave-calendar-legend-item--weekend">
-                {ui.annualLeave.dayKindLegend.weekend}
-              </span>
+            <div className="leave-calendar-footer">
+              <div className="leave-calendar-legend" aria-hidden="true">
+                <span className="leave-calendar-legend-item">
+                  <span className="leave-calendar-holiday-dot" data-kind="full" />
+                  {ui.planner.publicHoliday}
+                </span>
+                <span className="leave-calendar-legend-item">
+                  <span className="leave-calendar-holiday-dot" data-kind="half" />
+                  {ui.planner.halfPublicHolidayShort}
+                </span>
+                {hasAnyExistingLeave && (
+                  <span className="leave-calendar-legend-item">
+                    <span className="leave-calendar-leave-bar" />
+                    {ui.annualLeave.existingLeaveLabel}
+                  </span>
+                )}
+                <span className="leave-calendar-legend-item leave-calendar-legend-item--weekend">
+                  {ui.annualLeave.dayKindLegend.weekend}
+                </span>
+              </div>
+              {canJumpToday && (
+                <button
+                  type="button"
+                  className="leave-calendar-today"
+                  disabled={isViewingTodayMonth}
+                  onClick={jumpToToday}
+                >
+                  {ui.annualLeave.calendarToday}
+                </button>
+              )}
             </div>
           </div>,
-          triggerRef.current?.closest("dialog") ?? document.body,
+          resolvedTriggerRef.current?.closest("dialog") ?? document.body,
         )}
     </>
   );

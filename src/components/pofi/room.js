@@ -13,6 +13,9 @@ import PofiIdle from "./idle";
  *   onClose: () => void,
  *   children: import('react').ReactNode,
  *   work: any,
+ *   today?: string,
+ *   initialSection?: string | null,
+ *   specialNote?: { date: string, theme?: string } | null,
  *   momentsCount?: number,
  *   renderMoments?: (openRhythm: () => void) => import('react').ReactNode,
  *   rhythmContent?: import('react').ReactNode,
@@ -22,11 +25,14 @@ export default function PofiRoom({
   onClose,
   children,
   work,
+  today = "",
+  initialSection = null,
+  specialNote = null,
   momentsCount = 0,
   renderMoments,
   rhythmContent,
 }) {
-  const [section, setSection] = useState(null);
+  const [section, setSection] = useState(initialSection);
   const [photo, setPhoto] = useState(null);
   const [laptopTaps, setLaptopTaps] = useState(0);
   const [missingPhotoRevealed, setMissingPhotoRevealed] = useState(false);
@@ -165,7 +171,11 @@ export default function PofiRoom({
                   <small>
                     {item.id === "moments" && momentsCount > 0
                       ? copy.moments.tileCount(momentsCount)
-                      : item.description}
+                      : item.id === "notes" && specialNote?.theme
+                        ? (!today || specialNote.date === today
+                            ? specialNote.theme
+                            : copy.recentSpecialNote(specialNote.theme))
+                        : item.description}
                   </small>
                 </span>
                 <Icon name="arrow" className="pofi-room-arrow" />

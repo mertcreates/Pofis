@@ -1,5 +1,5 @@
 import { pofiNoteCatalogue, pofiNotebook } from "../src/lib/pofi-notes";
-import { SPECIAL_DAYS } from "../src/lib/pofi-notes/special-days";
+import { DYNAMIC_SPECIAL_DAYS, SPECIAL_DAYS } from "../src/lib/pofi-notes/special-days";
 
 const [command, ...args] = process.argv.slice(2);
 const flags = new Map<string, string[]>();
@@ -37,6 +37,7 @@ if (command === "list") {
         themes: pofiNoteCatalogue.inventory().length,
         notes: pofiNoteCatalogue.createPool().length,
         specialDays: Object.keys(SPECIAL_DAYS).length,
+        dynamicSpecialDays: DYNAMIC_SPECIAL_DAYS.length,
       },
       null,
       2,

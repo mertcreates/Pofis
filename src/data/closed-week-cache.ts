@@ -1,4 +1,4 @@
-import { addDays, isDateKey, weekday } from "@/domain/rules/calendar";
+import { addDays, dateKey, isDateKey, weekday } from "@/domain/rules/calendar";
 import type { Report } from "@/domain/report";
 
 const CLOSED_WEEK_CACHE_TTL_MS = 10 * 60_000;
@@ -33,8 +33,9 @@ export function createClosedWeekCache({
     if (!sessionKey) return null;
     const entry = entries.get(week);
     if (!entry) return null;
-    const elapsed = now() - entry.cachedAt;
-    if (entry.sessionKey !== sessionKey || elapsed < 0 || elapsed >= ttlMs) {
+    const currentTime = now();
+    const elapsed = currentTime - entry.cachedAt;
+    if (entry.sessionKey !== sessionKey || elapsed < 0 || elapsed >= ttlMs || dateKey(entry.cachedAt) !== dateKey(currentTime)) {
       entries.delete(week);
       return null;
     }

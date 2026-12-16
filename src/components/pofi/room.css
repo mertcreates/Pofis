@@ -257,6 +257,21 @@
   color: var(--accent-text);
   font-size: 14px;
 }
+.pofi-notes-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pofi-notes-special {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 500;
+}
 .pofi-room-notes p {
   max-width: 62ch;
   margin: 16px 0 0;
@@ -494,6 +509,49 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
+.pofi-rhythm-header-row {
+  display: grid;
+  gap: 12px;
+}
+.pofi-rhythm-period-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-self: start;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.pofi-rhythm-period-switch button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 4px);
+  background: transparent;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pofi-rhythm-period-switch button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.pofi-rhythm-period-switch button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.pofi-rhythm-period-switch button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.pofi-rhythm-progress {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .pofi-rhythm-toolbar {
   display: flex;
   align-items: center;
@@ -566,6 +624,85 @@
   font-size: 12px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-months {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pofi-rhythm-month-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.pofi-rhythm-month-col {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.pofi-rhythm-month-bar-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 64px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--track);
+}
+.pofi-rhythm-month-fill {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--accent-visual);
+}
+.pofi-rhythm-month-col[data-busiest="true"] .pofi-rhythm-month-fill {
+  background: var(--duration-recorded);
+}
+.pofi-rhythm-month-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pofi-rhythm-month-value {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pofi-rhythm-month-col[data-busiest="true"] .pofi-rhythm-month-value {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.pofi-rhythm-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pofi-rhythm-highlight-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pofi-rhythm-highlight-chip[data-accent="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 500;
 }
 .pofi-rhythm-weekdays {
   display: grid;
@@ -686,6 +823,12 @@
 }
 .pofi-rhythm-weekday-skeleton {
   height: 20px;
+}
+@media (max-width: 600px) {
+  .pofi-rhythm-month-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
 }
 @media (max-width: 540px) {
   .pofi-rhythm-pofi {

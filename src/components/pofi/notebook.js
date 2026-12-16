@@ -10,22 +10,33 @@ import {
 } from "@/domain/rules/notebook-calendar";
 import { ui } from "@/lib/ui-text.js";
 
-export default function PofiNotebook({ today, notes }) {
+/**
+ * @param {{
+ *   today: string,
+ *   notes?: any[],
+ *   initialDate?: string | null,
+ * }} props
+ */
+export default function PofiNotebook({ today, notes, initialDate = null }) {
   const dates = useMemo(
     () =>
       pofiNotebookDates(
         today,
-        (notes ?? []).map((note) => note.date.slice(5)),
+        (notes ?? [])
+          .filter((note) => note.id?.startsWith("special:") || weekday(note.date) >= 5)
+          .map((note) => note.date),
       ),
     [today, notes],
   );
   const currentDate = defaultNotebookDate(today, dates);
-  const [selectedDate, setSelectedDate] = useState(currentDate);
+  const startDate = initialDate && dates.includes(initialDate) ? initialDate : currentDate;
+  const [selectedDate, setSelectedDate] = useState(startDate);
   const activeDate = dates.includes(selectedDate) ? selectedDate : currentDate;
   const index = dates.indexOf(activeDate);
   const selectedWeekday = weekday(activeDate);
   const copy = ui.pofiRoom;
   const note = notes?.find((item) => item.date === activeDate);
+  const isSpecial = Boolean(note?.id?.startsWith("special:"));
 
   return (
     <div className="pofi-room-notes">
@@ -35,9 +46,16 @@ export default function PofiNotebook({ today, notes }) {
             {formatDateLabel(activeDate, today)} ·{" "}
             {ui.weekdays[selectedWeekday].long}
           </time>
-          {activeDate === currentDate && (
-            <span>
-              {activeDate === today ? ui.today : copy.latestWeekdayNote}
+          {(activeDate === currentDate || (isSpecial && note?.theme)) && (
+            <span className="pofi-notes-meta">
+              {isSpecial && note?.theme && (
+                <span className="pofi-notes-special">{note.theme}</span>
+              )}
+              {activeDate === currentDate && (
+                <span>
+                  {activeDate === today ? ui.today : copy.latestWeekdayNote}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -46,7 +64,7 @@ export default function PofiNotebook({ today, notes }) {
       <nav className="pofi-notes-nav" aria-label={copy.notebookNavigation}>
         <button
           type="button"
-          disabled={index === 0}
+          disabled={index <= 0}
           onClick={() => setSelectedDate(dates[index - 1])}
         >
           <Icon name="arrow" className="pofi-notes-previous" />
@@ -57,7 +75,7 @@ export default function PofiNotebook({ today, notes }) {
         </span>
         <button
           type="button"
-          disabled={index === dates.length - 1}
+          disabled={index < 0 || index >= dates.length - 1}
           onClick={() => setSelectedDate(dates[index + 1])}
         >
           {copy.nextNote}

@@ -1142,6 +1142,20 @@ body {
   font-size: 14px;
   line-height: 1.5;
 }
+.pofi-special-cue {
+  display: inline-flex;
+  margin-top: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-text);
+  text-align: left;
+  min-height: 0;
+}
+.pofi-special-cue:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .chart-bar[style*='height: 0%'] {
   min-height: 0;
 }

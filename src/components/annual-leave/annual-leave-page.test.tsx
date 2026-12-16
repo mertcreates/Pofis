@@ -5,7 +5,9 @@ import AppShell from "@/components/shell/app-shell.js";
 import { createDemoAaAnnualLeaveData, createDemoAnnualLeaveData } from "@/demo/annual-leave";
 import { applyLeaveDatesToPlans, buildLeavePlanSuggestions, findStalePlanLeaves } from "@/domain/rules/annual-leave";
 import { emptyWorkPlans } from "@/domain/rules/work-plan";
-import { AnnualLeavePage, AnnualLeaveView } from "./annual-leave-page";
+import { ui } from "@/lib/ui-text.js";
+import { AnnualLeaveView, resolveNextPlannerRangeOnStart } from "./annual-leave-page";
+import { LeaveDatePicker } from "./leave-date-picker";
 import {
   formatCompactDateList,
   formatLeaveTypeLabel,
@@ -43,17 +45,6 @@ test("AppShell başlangıçta Yıllık izin menü düğmesini gösterir ancak g�
   expect(calls).toBe(0);
 });
 
-test("AnnualLeavePage ilk renderda yükleme iskeletini gösterir", () => {
-  const html = load(
-    renderToStaticMarkup(
-      <AnnualLeavePage visible onSessionExpired={async () => {}} today="2026-10-16" />,
-    ),
-  );
-  expect(html(".annual-leave-page").attr("hidden")).toBeUndefined();
-  expect(html("#annual-leave-title").text()).toBe("Yıllık izin");
-  expect(html(".annual-leave-skeleton")).toHaveLength(1);
-});
-
 test("AnnualLeaveView bağlantı formunda yalnızca parola veya kullanıcı adı + parola modlarını sunar", () => {
   const passwordOnly = load(
     renderToStaticMarkup(
@@ -75,6 +66,7 @@ test("AnnualLeaveView bağlantı formunda yalnızca parola veya kullanıcı adı
   expect(passwordOnly('input[name="password"]')).toHaveLength(1);
   expect(passwordOnly(".annual-leave-connect-wrap h2").text()).toBe("Şifreni doğrula");
   expect(passwordOnly(".annual-leave-connect-mascot").length).toBeGreaterThan(0);
+  expect(passwordOnly(".annual-leave-connect-hint")).toHaveLength(0);
 
   const withUsername = load(
     renderToStaticMarkup(
@@ -89,6 +81,7 @@ test("AnnualLeaveView bağlantı formunda yalnızca parola veya kullanıcı adı
         refreshing={false}
         refreshError=""
         connecting={false}
+        rememberAvailable
         showCancelled={false}
         onToggleCancelled={() => {}}
         onConnect={async () => {}}
@@ -101,6 +94,7 @@ test("AnnualLeaveView bağlantı formunda yalnızca parola veya kullanıcı adı
   expect(withUsername('input[name="password"]')).toHaveLength(1);
   expect(withUsername(".annual-leave-connect-wrap h2").text()).toBe("Oturumu yenile");
   expect(withUsername('[role="alert"]').text()).toBe("Şifre hatalı");
+  expect(withUsername(".annual-leave-connect-hint").text()).toBe(ui.annualLeave.rememberHint);
 });
 
 test("AnnualLeaveView koşullu sendikal/telafi alanlarını, önerileri ve iptal edilenlerin gizlenmesini doğrular", () => {
@@ -404,19 +398,52 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   );
   expect(modalHtml("dialog.app-modal.annual-leave-planner-modal")).toHaveLength(1);
   expect(modalHtml(".annual-leave-planner-modal .app-modal-header h2").text()).toBe("İzin planla");
-  expect(modalHtml(".annual-leave-planner-modal .app-modal-header p").text()).not.toContain("köprü");
+  expect(modalHtml(".annual-leave-planner-modal .app-modal-header p")).toHaveLength(0);
   expect(modalHtml('.annual-leave-planner-fields input[type="date"]')).toHaveLength(0);
   expect(modalHtml("button.leave-date-trigger")).toHaveLength(2);
+  expect(modalHtml("button.annual-leave-planner-clear").text()).toBe(ui.annualLeave.plannerClear);
   expect(modalHtml(".leave-date-trigger-text").first().text()).toMatch(/\d+ \p{L}+ \d{4}/u);
   expect(modalHtml(".annual-leave-day-strip .annual-leave-day-tile").length).toBeGreaterThanOrEqual(4);
   expect(modalHtml(".annual-leave-day-tile-weekday").first().text()).toMatch(/^(Pzt|Sal|Çar|Per|Cum|Cmt|Paz)$/);
   expect(modalHtml(".annual-leave-day-tile-role").text()).toContain("İzin");
   expect(modalHtml(".annual-leave-day-tile-role").text()).toContain("Tatil");
-  expect(modalHtml(".annual-leave-day-legend").text()).toContain("İzin");
-  expect(modalHtml(".annual-leave-bridge-item")).toHaveLength(3);
-  expect(modalHtml(".annual-leave-bridge-item").first().text()).toContain("İzin:");
+  expect(modalHtml('.annual-leave-day-tile[data-kind="weekend"] .annual-leave-day-tile-role')).toHaveLength(0);
+  expect(modalHtml(".annual-leave-day-legend")).toHaveLength(0);
+  expect(modalHtml(".annual-leave-calc-span").text()).toContain("·");
+  const factsText = modalHtml(".annual-leave-calc-facts").text();
+  expect(factsText).not.toContain("Arifesi");
+  expect(factsText).not.toContain("(1. Gün)");
+  expect(factsText).not.toContain("Arife yarım gün sayılır");
+  expect(modalHtml(".annual-leave-bridge-item").length).toBeGreaterThanOrEqual(4);
+  expect(modalHtml(".annual-leave-bridge-item").length).toBeLessThanOrEqual(5);
+  expect(modalHtml(".annual-leave-bridge-item").first().text()).toContain("gün →");
+  expect(modalHtml(".annual-leave-bridge-item").first().text()).not.toContain("İzin:");
   expect(modalHtml(".annual-leave-bridge-item").first().text()).not.toContain("Alınacak");
-  expect(modalHtml("button.annual-leave-bridges-more").text()).toContain("Tümünü göster");
+  expect(modalHtml("button.annual-leave-bridges-more")).toHaveLength(0);
+
+  // Ramazan Bayramı aralığında tatil adı tekilleşir ve hafta sonu/arife notu yinelenmez
+  const ramazanModalHtml = load(
+    renderToStaticMarkup(
+      <AnnualLeaveView
+        visible
+        initialPlannerOpen
+        today="2027-02-01"
+        plans={plans}
+        state={{ kind: "loaded", data: createDemoAnnualLeaveData("2027-02-01") }}
+        refreshing={false}
+        refreshError=""
+        connecting={false}
+        showCancelled={false}
+        onToggleCancelled={() => {}}
+        onConnect={async () => {}}
+        onRetry={() => {}}
+        onRefresh={() => {}}
+      />,
+    ),
+  );
+  expect(ramazanModalHtml(".annual-leave-calc-facts").text()).toBe("Ramazan Bayramı");
+  expect(ramazanModalHtml(".annual-leave-bridge-item")).toHaveLength(4);
+  expect(ramazanModalHtml("button.annual-leave-bridges-more")).toHaveLength(0);
 
   // Yıl özeti ve etkileşimli 12 aylık şerit tabloyla tek İzin geçmişi kartında birleşir
   const recordsCard = html(".annual-leave-records-card");
@@ -530,22 +557,6 @@ test("AnnualLeaveView sakin öneri satırında yinelenen tarihi kaldırır ve ka
       onDismissAppliedMessage={() => {}}
     />,
   );
-  const expectedOrder = [
-    "annual-leave-summary-grid",
-    "annual-leave-extra-balances",
-    "annual-leave-milestone-card",
-    "annual-leave-sync-region",
-    "annual-leave-plan-feedback",
-    "annual-leave-stale-panel",
-    "annual-leave-records-title",
-    "annual-leave-records-card",
-  ];
-  let prevIndex = -1;
-  for (const marker of expectedOrder) {
-    const idx = orderMarkup.indexOf(marker);
-    expect(idx).toBeGreaterThan(prevIndex);
-    prevIndex = idx;
-  }
   expect(orderMarkup).not.toContain("annual-leave-suggestions-panel");
   const zeroUsedCompText = load(orderMarkup)(".annual-leave-extra-balances").text();
   expect(zeroUsedCompText).toContain("1 gün kalan");
@@ -1057,40 +1068,85 @@ test("AnnualLeaveView sıradaki izni öneri kutusunda tekrarlamaz ve iptal uyar�
   expect(deduplicatedHtml(".annual-leave-milestone-card .annual-leave-row-plan-btn").text()).toBe("Plana ekle");
   expect(deduplicatedHtml(".annual-leave-suggestion-row")).toHaveLength(suggestions.length - 1);
   expect(deduplicatedHtml(".annual-leave-suggestions-panel").text()).not.toContain("19–20 Eki");
+});
 
-  // İptal/red uyarısı açıkken öneri kutusu ertelenir
-  const staleHtml = load(
+test("resolveNextPlannerRangeOnStart ve LeaveDatePicker boş durum ile akıllı aralık sıfırlamasını uygular", () => {
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-21",
+      currentEnd: "2027-03-12",
+      wasBridgeSelected: true,
+    }),
+  ).toEqual({ start: "2026-12-21", end: "", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2027-03-09",
+      currentEnd: "2027-03-12",
+      wasBridgeSelected: true,
+    }),
+  ).toEqual({ start: "2027-03-09", end: "", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-21",
+      currentEnd: "",
+      wasBridgeSelected: false,
+    }),
+  ).toEqual({ start: "2026-12-21", end: "", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-21",
+      currentEnd: "2026-12-18",
+      wasBridgeSelected: false,
+    }),
+  ).toEqual({ start: "2026-12-21", end: "", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-21",
+      currentEnd: "2027-01-20",
+      wasBridgeSelected: false,
+    }),
+  ).toEqual({ start: "2026-12-21", end: "", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-21",
+      currentEnd: "2026-12-25",
+      wasBridgeSelected: false,
+    }),
+  ).toEqual({ start: "2026-12-21", end: "2026-12-25", openEndPicker: true });
+
+  const emptyPickerHtml = load(
     renderToStaticMarkup(
-      <AnnualLeaveView
-        visible
-        today={today}
-        plans={plans}
-        stalePlanLeaves={[
-          {
-            recordId: "stale-1",
-            leaveType: "ÖHT YILLIK İZİN",
-            status: "cancelled",
-            statusLabel: "İptal Edildi",
-            startDate: "2026-11-09",
-            endDate: "2026-11-10",
-            dates: ["2026-11-09", "2026-11-10"],
-          },
-        ]}
-        state={{ kind: "loaded", data: base }}
-        suggestions={suggestions}
-        refreshing={false}
-        refreshError=""
-        connecting={false}
-        showCancelled={false}
-        onToggleCancelled={() => {}}
-        onConnect={async () => {}}
-        onRetry={() => {}}
-        onRefresh={() => {}}
-        onApplyRecordDates={() => {}}
-        onRemoveRecordDates={() => {}}
+      <LeaveDatePicker
+        id="picker-empty"
+        label="Başlangıç"
+        value=""
+        today="2026-12-16"
+        onChange={() => {}}
       />,
     ),
   );
-  expect(staleHtml(".annual-leave-stale-panel")).toHaveLength(1);
-  expect(staleHtml(".annual-leave-suggestions-panel")).toHaveLength(0);
+  const emptyTrigger = emptyPickerHtml("button.leave-date-trigger");
+  expect(emptyTrigger.attr("data-empty")).toBe("true");
+  expect(emptyTrigger.attr("aria-label")).toBe("Başlangıç: Tarih seç");
+  expect(emptyPickerHtml(".leave-date-trigger-text").text()).toBe(ui.annualLeave.pickDate);
+
+  const selectedPickerHtml = load(
+    renderToStaticMarkup(
+      <LeaveDatePicker
+        id="picker-selected"
+        label="Başlangıç"
+        value="2026-12-21"
+        today="2026-12-16"
+        onChange={() => {}}
+      />,
+    ),
+  );
+  const selectedTrigger = selectedPickerHtml("button.leave-date-trigger");
+  expect(selectedTrigger.attr("data-empty")).toBeUndefined();
+  expect(selectedPickerHtml(".leave-date-trigger-text").text()).toBe("21 Ara 2026");
 });

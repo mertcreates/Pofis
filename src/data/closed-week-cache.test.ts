@@ -62,6 +62,15 @@ test("createClosedWeekCache TTL, saat sıçraması, LRU sınırı ve oturum ayr�
   cache.set("2026-11-23", aliceSessionKey, w3 as any, w3);
   time += 60_000;
   expect(cache.get("2026-11-23", aliceSessionKey)).toBeNull();
+
+  // İstanbul günü değiştiğinde (gece yarısı geçişinde) TTL dolmasa bile bayat pofiNotes kalmaması için kayıt düşer.
+  const evening = Date.parse("2026-11-30T23:55:00+03:00");
+  time = evening;
+  cache.set("2026-11-23", aliceSessionKey, w3 as any, w3);
+  time = evening + 10_000;
+  expect(cache.get("2026-11-23", aliceSessionKey)).not.toBeNull();
+  time = Date.parse("2026-12-01T00:01:00+03:00");
+  expect(cache.get("2026-11-23", aliceSessionKey)).toBeNull();
 });
 
 test("createPdksLifecycle kapanmış haftayı önbellekler, önceki haftayı ön yükler ve bypassCache ile tazeler", async () => {

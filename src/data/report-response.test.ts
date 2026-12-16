@@ -10,7 +10,11 @@ const report = {
 };
 
 test("geçerli rapor ve boş kayıt listesi korunur", () => {
-  expect(readReportResponse(report, from, to)).toBe(report);
+  const withNotes = {
+    ...report,
+    pofiNotes: [{ date: from, id: "special:republic-day:v1", theme: "29 Ekim · Cumhuriyet Bayramı", parts: ["Not."] }],
+  };
+  expect(readReportResponse(withNotes, from, to)).toBe(withNotes);
   expect(readReportResponse({ ...report, passages: [] }, from, to).passages).toEqual([]);
   const paired = {
     ...report,
@@ -36,6 +40,7 @@ test("geçersiz yön türü, uyuşmayan kişi/tarih/kayıt yapısı ve var olmay
     { ...report, passages: [{ ...report.passages[0], date: "2026-10-19" }] },
     { ...report, passages: [{ ...report.passages[0], time: "25:00:00" }] },
     { ...report, pofiNotes: [{ date: from, id: "fixture", parts: [42] }] },
+    { ...report, pofiNotes: [{ date: from, id: "fixture", theme: 42, parts: ["x"] }] },
   ]) {
     expect(() => readReportResponse(value, from, to)).toThrow();
   }

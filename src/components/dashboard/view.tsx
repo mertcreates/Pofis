@@ -14,7 +14,7 @@ import { addDays, dateKey, weekDates, weekday, weekStart } from "@/domain/rules/
 import type { AnnualLeaveDemoLoader } from "@/data/use-annual-leave";
 import { discoverMomentsFromPassages, mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
 import type { LeavePlanDateMode } from "@/domain/rules/annual-leave";
-import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselineLeaves, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
+import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, resolveStoredTarget, setDayLeaveMode, weekBaselineLeaves } from "@/domain/rules/work-plan";
 import type { createDemoMealLoader } from "@/demo/meals";
 import type { createDemoCampaignLoader } from "@/demo/campaigns";
 import type { createDemoRhythmLoader } from "@/demo/rhythm";
@@ -59,7 +59,8 @@ type Source =
 type DashboardDialog =
   | { kind: "plan"; initialDate?: string }
   | { kind: "missing-leave"; dates: string[] }
-  | { kind: "room" | "meals" }
+  | { kind: "room"; initialSection?: string }
+  | { kind: "meals" }
   | null;
 const noopSessionExpired = async () => {};
 function samePofiMoments(
@@ -207,10 +208,10 @@ export function DashboardView({
     writePofiMoments(merged, momentScope, accountKey);
     setMoments(merged);
   }, [momentScope, accountKey, momentsStorageKey]);
-  const resolveWeekMomentsTarget = useMemo(() => {
-    if (data.kind === "demo") return workPlans.targetSeconds;
-    return (targetWeek: string) => weeklyTarget(weekBaselinePlan(workPlans.defaultPlan, targetWeek));
-  }, [data.kind, workPlans.defaultPlan, workPlans.targetSeconds]);
+  const resolveWeekMomentsTarget = useMemo(
+    () => (targetWeek: string) => resolveStoredTarget(workPlans.plans, targetWeek),
+    [workPlans.plans],
+  );
   useEffect(() => {
     if (connected !== true || !source || stale || !workPlans.ready) return;
     const discovered = discoverMomentsFromPassages(
@@ -218,10 +219,10 @@ export function DashboardView({
       source.from,
       source.to,
       today,
-      workPlans.targetSeconds,
+      resolveWeekMomentsTarget,
     );
     if (discovered.length > 0) handleMomentsDiscovered(discovered);
-  }, [connected, source, stale, workPlans.ready, workPlans.targetSeconds, today, handleMomentsDiscovered]);
+  }, [connected, source, stale, workPlans.ready, resolveWeekMomentsTarget, today, handleMomentsDiscovered]);
   const missingPastDates = useMemo(
     () => missingPastWorkdays(days, week, today, workPlans.leaveDays, workPlans.userLockedDays),
     [days, week, today, workPlans.leaveDays, workPlans.userLockedDays],
@@ -467,7 +468,43 @@ export function DashboardView({
       removeAnnualLeaveDates,
     ],
   );
+  const weekOfToday = currentWeek;
+  const notesScopeKey = `${momentScope}:${accountKey ?? ""}:${promptReset}:${today}`;
+  const [retainedNotes, setRetainedNotes] = useState<{
+    scopeKey: string;
+    notes: Report["pofiNotes"];
+  } | null>(null);
+  const sourceHasCurrentPeriodNotes = Boolean(
+    source?.pofiNotes?.some((note) => note.date === today || weekStart(note.date) === weekOfToday),
+  );
+  useEffect(() => {
+    if (!sourceHasCurrentPeriodNotes || !source?.pofiNotes) return;
+    setRetainedNotes({ scopeKey: notesScopeKey, notes: source.pofiNotes });
+  }, [sourceHasCurrentPeriodNotes, source?.pofiNotes, notesScopeKey]);
+  const activePofiNotes = sourceHasCurrentPeriodNotes
+    ? source?.pofiNotes
+    : retainedNotes?.scopeKey === notesScopeKey
+      ? retainedNotes.notes
+      : source?.pofiNotes;
+  const activeSpecialNote = useMemo(() => {
+    if (!activePofiNotes?.length) return null;
+    const todayMatch = activePofiNotes.find(
+      (note) => note.date === today && note.id.startsWith("special:"),
+    );
+    if (todayMatch) return { date: todayMatch.date, theme: todayMatch.theme };
+    const recentSpecial = activePofiNotes
+      .filter((note) => note.date <= today && note.id.startsWith("special:"))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .at(-1);
+    return recentSpecial ? { date: recentSpecial.date, theme: recentSpecial.theme } : null;
+  }, [activePofiNotes, today]);
+  const todaySpecialNote = activeSpecialNote?.date === today ? activeSpecialNote : null;
+  const rhythmYears = useMemo(
+    () => (data.kind === "demo" ? [Number(navigationDate.slice(0, 4))] : undefined),
+    [data.kind, navigationDate],
+  );
   const openRoom = useCallback(() => setDialog({ kind: "room" }), []);
+  const openNotes = useCallback(() => setDialog({ kind: "room", initialSection: "notes" }), []);
   const openPlanForDate = useCallback((date: string) => setDialog({ kind: "plan", initialDate: date }), []);
   const closeDialog = useCallback(() => setDialog(null), []);
   const onRefreshReport = useCallback(() => void refresh(), [refresh]);
@@ -629,9 +666,11 @@ export function DashboardView({
                   userLockedDays={workPlans.userLockedDays}
                   planBusy={!workPlans.ready || workPlans.saving}
                   dismissedLeaveNoticeDays={isCurrent ? dismissedWeekLeaveDays : null}
+                  specialNote={todaySpecialNote}
                   onClearLeaveConflicts={workPlans.ready && source.from === week ? handleClearLeaveConflicts : undefined}
                   onDismissLeaveNotice={handleDismissLeaveNotice}
                   onOpenRoom={openRoom}
+                  onOpenNotes={openNotes}
                   onEditPlan={openPlanForDate}
                   onMomentDiscovered={handleMomentsDiscovered}
                   onToggleLeave={workPlans.ready && source.from === week ? handleToggleLeave : undefined}
@@ -754,8 +793,12 @@ export function DashboardView({
         )}
         {connected && dialog?.kind === "room" && (
           <Room
+            key={dialog.initialSection ?? "home"}
             onClose={() => setDialog(null)}
             work={pofiWork.forDate(today)}
+            today={today}
+            initialSection={dialog.initialSection ?? null}
+            specialNote={activeSpecialNote}
             momentsCount={moments.length}
             renderMoments={(openRhythm: () => void) => (
               <PofiMoments
@@ -769,13 +812,14 @@ export function DashboardView({
                 today={navigationDate}
                 cacheKey={momentScope === "demo" ? "demo" : (accountKey ?? "default")}
                 weeklyTargetSeconds={resolveWeekMomentsTarget}
+                availableYears={rhythmYears}
                 onSessionExpired={pdks ? pdks.verifySessionAfterExpiry : noopSessionExpired}
                 loader={demoRhythmLoader}
-                onMomentsDiscovered={handleMomentsDiscovered}
+                onMomentsDiscovered={workPlans.ready ? handleMomentsDiscovered : undefined}
               />
             }
           >
-            <Notebook key={today} today={today} notes={source?.pofiNotes} />
+            <Notebook key={`${today}:${activeSpecialNote?.date ?? ""}`} today={today} notes={activePofiNotes} initialDate={activeSpecialNote?.date ?? null} />
           </Room>
         )}
         {connected && dialog?.kind === "meals" && (

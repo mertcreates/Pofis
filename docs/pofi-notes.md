@@ -43,9 +43,9 @@ Katalog giriş × gelişme × kapanış kombinasyonlarından havuz sırasını b
 4. Kimlikler küçük harfle başlamalı; küçük harf, rakam ve tire içerebilir. Normal not kimliği `coffee:i1:d1:e1`, özel not kimliği `special:little-star:v1` biçimindedir.
 5. Her birleşimi [ton rehberindeki ölçütlerle](brand/pofi-tone-guide.md#birleşmiş-notu-okuma) okuyun. Ardından doğrulayın ve temsilî tarih/hesap anahtarıyla önizleyin.
 
-Özel not eklerken metni `specials.js` içine, `MM-DD → note` eşleştirmesini `special-days.ts` içine ekleyin. `sharedVariant` varsa herkes o varyantı görür; yoksa hesap anahtarıyla seçim yapılır.
+Özel not eklerken metni `specials.js` içine, sabit `MM-DD → note` eşleştirmesini `special-days.ts` içindeki `SPECIAL_DAYS` nesnesine ekleyin (1 Mayıs, 19 Mayıs, 15 Temmuz ve 30 Ağustos dâhil). Hicri takvimli Ramazan ve Kurban Bayramı 1. günleri [resmî tatil kataloğundan](rules/public-holidays.md) `resolveHolidaySpecialDay` ile otomatik eşleştirilir ve hedeflenen özel not kimlikleri (`DYNAMIC_SPECIAL_DAYS`) başlangıçta ile `validate` komutuyla doğrulanır. `sharedVariant` varsa herkes o varyantı görür; yoksa hesap anahtarıyla seçim yapılır. Özel günün `theme` başlığı not defteri kartında, odada ve gününde Pofi panelinde görünür.
 
-Özel notların her varyantı bağımsız, üç parçalı bir hikâyedir; her seçim bir varyantın kendi giriş, gelişme ve kapanışını birlikte kullanır. Bayram notları küçük katılım ve gözlem anlarını, 10 Kasım notları saygılı anma davranışlarını anlatır. Kâğıt gemi serisi 12 Mart (İlk gün), 9 Nisan (Bir süre sonra) ve 7 Mayıs (Yeniden) sırasıyla ilerler. Her tarihin varyantı ayrı seçilir ve kendi içinde anlamlı bir hikâye sunar. 8 Aralık'ın herkes için ortak `little-star:v1` metni korunur.
+Özel notların her varyantı bağımsız, üç parçalı bir hikâyedir; her seçim bir varyantın kendi giriş, gelişme ve kapanışını birlikte kullanır. Bayram notları küçük katılım ve gözlem anlarını, 10 Kasım ve 15 Temmuz notları saygılı anma davranışlarını anlatır. Kâğıt gemi serisi 12 Mart (İlk gün), 9 Nisan (Bir süre sonra) ve 7 Mayıs (Yeniden) sırasıyla ilerler. Her tarihin varyantı ayrı seçilir ve kendi içinde anlamlı bir hikâye sunar. 8 Aralık'ın herkes için ortak `little-star:v1` metni korunur. Son üç gün içinde kalıp önceki haftaya düşen özel gün notları yeni haftanın başında da defterde erişilebilir kalır; gelecek hafta içi günleri vaktinden önce açılmaz.
 
 ### Yerel komutlar
 
@@ -57,7 +57,7 @@ bun scripts/pofi-notes.ts validate
 bun scripts/pofi-notes.ts preview --date 2026-10-19 --key example
 ```
 
-`validate` katalogdaki tema, normal not ve özel gün sayısını bildirir. `preview`, seçilen haftanın notlarını geçerli tek havuz ve özel gün listesiyle gösterir.
+`validate` katalogdaki tema, normal not, sabit özel gün ve hareketli özel not (`dynamicSpecialDays`) sayılarını bildirip hepsini doğrular. `preview`, seçilen haftanın notlarını geçerli tek havuz ve özel gün listesiyle gösterir.
 
 ## Pofi'nin mesaisi
 

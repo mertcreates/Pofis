@@ -700,7 +700,7 @@ test("20 sn rapor önbelleği, kapalı gün önbelleği, İstanbul günü/aralı
   }
 });
 
-test("kapalı gün önbelleği 180 gün sınırında en eski günü tahliye eder; htmlparser2 form/tablo sınırlarını korur", async () => {
+test("kapalı gün önbelleği 400 gün sınırında en eski günü tahliye eder; htmlparser2 form/tablo sınırlarını korur", async () => {
   const now = Date.parse("2026-10-16T12:00:00Z"); // closedCutoff = 2026-10-14
   let loads = 0;
   const client = new PdksClient({
@@ -713,16 +713,16 @@ test("kapalı gün önbelleği 180 gün sınırında en eski günü tahliye eder
     return [{ date: from, time: "09:00:00", direction: "in" }];
   };
 
-  const baseDay = Date.parse("2026-04-01T12:00:00Z");
+  const baseDay = Date.parse("2025-07-01T12:00:00Z");
   const dayKey = (offset) => new Date(baseDay + offset * 86_400_000).toISOString().slice(0, 10);
-  await client.report("self", dayKey(0), dayKey(179)); // 180 gün
+  await client.report("self", dayKey(0), dayKey(399)); // 400 gün
   expect(loads).toBe(1);
-  // dayKey(0) MRU'ya taşınır; sonraki 5 yeni günde 1..5 tahliye edilir, 0 ve 6..184 korunur.
+  // dayKey(0) MRU'ya taşınır; sonraki 5 yeni günde 1..5 tahliye edilir, 0 ve 6..404 korunur.
   await client.report("self", dayKey(0), dayKey(0));
   expect(loads).toBe(1);
-  await client.report("self", dayKey(180), dayKey(184));
+  await client.report("self", dayKey(400), dayKey(404));
   expect(loads).toBe(2);
-  await client.report("self", dayKey(6), dayKey(184));
+  await client.report("self", dayKey(6), dayKey(404));
   expect(loads).toBe(2);
   await client.report("self", dayKey(0), dayKey(0));
   expect(loads).toBe(2);

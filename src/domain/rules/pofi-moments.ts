@@ -50,6 +50,12 @@ function uniqueSorted(values: Iterable<string>): string[] {
     .slice(-MAX_MOMENT_OCCURRENCES);
 }
 
+function parseClockMinuteValue(detail: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(detail);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
 function formatClockMinutes(seconds: number): string {
   const totalMinutes = Math.floor(seconds / 60);
   const hours = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
@@ -90,6 +96,7 @@ export function discoverMomentsFromPassages(
   if (!isDateKey(from) || !isDateKey(to) || !isDateKey(today) || from > to) return [];
   const effectiveTo = to < today ? to : today;
   if (from > effectiveTo) return [];
+  const completedTo = effectiveTo < today ? effectiveTo : addDays(today, -1);
 
   const summary = summarize(passages, from, effectiveTo, today);
   const passagesByDate = groupPassagesByDate(passages);
@@ -116,13 +123,30 @@ export function discoverMomentsFromPassages(
       });
       return;
     }
+
+    if (id === "earliest-entry") {
+      const currentVal = existing.sortValue ?? Number.MAX_SAFE_INTEGER;
+      const nextVal = sortValue ?? Number.MAX_SAFE_INTEGER;
+      if (nextVal < currentVal) {
+        existing.date = date;
+        existing.detail = detail;
+        existing.sortValue = sortValue;
+        existing.occurrences = new Set([occurrence]);
+      } else if (nextVal === currentVal) {
+        existing.occurrences.add(occurrence);
+        if (date < existing.date) {
+          existing.date = date;
+          existing.detail = detail;
+        }
+      }
+      return;
+    }
+
     existing.occurrences.add(occurrence);
-    const replaceFeatured = id === "earliest-entry"
-      ? (sortValue ?? Number.MAX_SAFE_INTEGER) < (existing.sortValue ?? Number.MAX_SAFE_INTEGER)
-      : id === "clock-surprise"
-        ? (sortValue ?? 99) < (existing.sortValue ?? 99) ||
-          ((sortValue ?? 99) === (existing.sortValue ?? 99) && `${date}:${detail}` > `${existing.date}:${existing.detail}`)
-        : date >= existing.date;
+    const replaceFeatured = id === "clock-surprise"
+      ? (sortValue ?? 99) < (existing.sortValue ?? 99) ||
+        ((sortValue ?? 99) === (existing.sortValue ?? 99) && `${date}:${detail}` > `${existing.date}:${existing.detail}`)
+      : date >= existing.date;
     if (replaceFeatured) {
       existing.date = date;
       existing.detail = detail;
@@ -130,33 +154,37 @@ export function discoverMomentsFromPassages(
     }
   };
 
-  for (const event of passages) {
-    if (!isDateKey(event.date) || event.date < from || event.date > effectiveTo) continue;
-    const ts = sourceTimestamp(event.date, event.time);
-    if (ts === null) continue;
-    const kind = clockSurpriseAt(ts);
-    if (!kind) continue;
-    const clock = event.time.slice(0, 5);
-    recordMatch("clock-surprise", event.date, clock, `${event.date}:${clock}`, SURPRISE_PRIORITY[kind]);
-  }
-
   const weekBuckets = new Map<string, { duration: number | null; uncertain: boolean }[]>();
 
   for (const day of summary.days) {
-    const passage = passageDay(passagesByDate.get(day.date) ?? [], day.date, today);
+    const rawDayEvents = passagesByDate.get(day.date) ?? [];
+    const passage = passageDay(rawDayEvents, day.date, today);
     const week = weekStart(day.date);
     const bucket = weekBuckets.get(week) ?? [];
     bucket.push({ duration: day.duration, uncertain: passage.uncertain });
     weekBuckets.set(week, bucket);
 
     if (passage.uncertain || day.firstEntry === null) continue;
-    const firstClock = day.firstEntry.slice(0, 5);
-    const firstSeconds = secondsOf(day.firstEntry);
-    if (firstSeconds !== null) {
-      recordMatch("earliest-entry", day.date, firstClock, `${day.date}:${firstClock}`, firstSeconds);
+
+    for (const event of rawDayEvents) {
+      const ts = sourceTimestamp(event.date, event.time);
+      if (ts === null) continue;
+      const kind = clockSurpriseAt(ts);
+      if (!kind) continue;
+      const clock = event.time.slice(0, 5);
+      recordMatch("clock-surprise", event.date, clock, `${event.date}:${clock}`, SURPRISE_PRIORITY[kind]);
     }
 
-    if (day.lastExit !== null) {
+    const firstClock = day.firstEntry.slice(0, 5);
+    const firstSeconds = secondsOf(day.firstEntry);
+    const isCompleted = day.date <= completedTo && day.lastExit !== null && day.duration !== null;
+
+    if (isCompleted && firstSeconds !== null) {
+      const firstMinute = Math.floor(firstSeconds / 60);
+      recordMatch("earliest-entry", day.date, firstClock, `${day.date}:${firstClock}`, firstMinute);
+    }
+
+    if (isCompleted && day.lastExit !== null) {
       const firstMs = sourceTimestamp(day.date, day.firstEntry);
       const lastMs = sourceTimestamp(day.date, day.lastExit);
       if (firstMs !== null && lastMs !== null && hasMirroredRecords(firstMs, lastMs)) {
@@ -173,6 +201,7 @@ export function discoverMomentsFromPassages(
     if (dayIndex >= 5) {
       recordMatch("weekend-visit", day.date, firstClock, day.date);
     } else if (
+      isCompleted &&
       day.duration !== null &&
       day.duration >= 4 * 3600 &&
       passage.intervals.length === 1 &&
@@ -225,10 +254,22 @@ export function normalizePofiMoments(value: unknown): PofiMomentRecord[] {
     const rawOccurrences = Array.isArray(raw.occurrences)
       ? raw.occurrences.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
       : [];
-    const occurrences = uniqueSorted(rawOccurrences.length > 0 ? rawOccurrences : [raw.date]);
-    const sortValue = typeof raw.sortValue === "number" && Number.isFinite(raw.sortValue)
+    let occurrences = uniqueSorted(rawOccurrences.length > 0 ? rawOccurrences : [raw.date]);
+    let sortValue = typeof raw.sortValue === "number" && Number.isFinite(raw.sortValue)
       ? raw.sortValue
       : undefined;
+
+    if (raw.id === "earliest-entry") {
+      const minuteValue = parseClockMinuteValue(detail);
+      if (minuteValue !== null) {
+        sortValue = minuteValue;
+        const matching = occurrences.filter((occ) => occ.endsWith(`:${detail}`));
+        occurrences = uniqueSorted(matching.length > 0 ? matching : [`${raw.date}:${detail}`]);
+      } else if (sortValue !== undefined && sortValue >= 1440) {
+        sortValue = Math.floor(sortValue / 60);
+      }
+    }
+
     merged.push({
       id: raw.id,
       date: raw.date,
@@ -254,12 +295,21 @@ export function mergePofiMoments(
       return;
     }
     const combinedOccurrences = uniqueSorted([...current.occurrences, ...occurrences]);
-    let takeIncoming = false;
+
     if (item.id === "earliest-entry") {
       const currentVal = current.sortValue ?? Number.MAX_SAFE_INTEGER;
       const nextVal = item.sortValue ?? Number.MAX_SAFE_INTEGER;
-      takeIncoming = nextVal < currentVal;
-    } else if (item.id === "clock-surprise") {
+      if (nextVal < currentVal) {
+        byId.set(item.id, { ...item, occurrences });
+      } else if (nextVal === currentVal) {
+        const winner = item.date < current.date ? item : current;
+        byId.set(item.id, { ...winner, occurrences: combinedOccurrences });
+      }
+      return;
+    }
+
+    let takeIncoming = false;
+    if (item.id === "clock-surprise") {
       const currentPri = current.sortValue ?? 99;
       const nextPri = item.sortValue ?? 99;
       takeIncoming = nextPri < currentPri ||
@@ -269,16 +319,9 @@ export function mergePofiMoments(
     }
 
     if (takeIncoming) {
-      byId.set(item.id, {
-        ...item,
-        occurrences: item.id === "earliest-entry" ? occurrences : combinedOccurrences,
-      });
+      byId.set(item.id, { ...item, occurrences: combinedOccurrences });
     } else {
-      const updated = item.id === "earliest-entry" &&
-          (item.sortValue ?? Number.MAX_SAFE_INTEGER) > (current.sortValue ?? Number.MAX_SAFE_INTEGER)
-        ? current.occurrences
-        : combinedOccurrences;
-      byId.set(item.id, { ...current, occurrences: updated });
+      byId.set(item.id, { ...current, occurrences: combinedOccurrences });
     }
   };
 

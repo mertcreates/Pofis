@@ -57,6 +57,7 @@ export function readReportResponse(
           typeof note.date !== "string" ||
           !isDateKey(note.date) ||
           typeof note.id !== "string" ||
+          (note.theme !== undefined && typeof note.theme !== "string") ||
           !Array.isArray(note.parts) ||
           note.parts.some((part) => typeof part !== "string"),
       ))

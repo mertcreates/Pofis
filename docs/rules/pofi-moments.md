@@ -15,13 +15,13 @@ Yakalanan anlar rafı puan, rozet veya oyunlaştırma baskısı üretmez; yalnı
 
 ### An türleri
 
-1. **`earliest-entry`:** Güvenilir çıkışa bağlanmış günlerdeki en erken ilk giriş saati (saat/dakika eşitliğinde ilk tarih korunur).
-2. **`mirrored-day`:** [Pofi sürprizleri](pofi-surprises.md) palindrom kuralına göre ilk giriş ve son çıkış saati tersten de aynı okunan gün.
-3. **`exact-target-week`:** Tamamlanmış geçmiş bir haftada belirsiz kayıt olmadan haftalık hedefe (±60 saniye içinde) ulaşılan hafta.
-4. **`clock-surprise`:** Turnike geçişlerinde veya paneldeki canlı saatte örüntü yakalanan anlar (öncelik sırası [Pofi sürprizleri](pofi-surprises.md) tablosunu izler; tüm benzersiz tekrarlar `MAX_MOMENT_OCCURRENCES` sınırına kadar sayılır).
-5. **`arife-workday`:** [Resmî tatil takvimindeki](public-holidays.md) yarım gün arifelerde giriş kaydı bulunan gün.
+1. **`earliest-entry`:** Güvenilir çıkışa bağlanmış tamamlanmış günlerdeki en erken ilk giriş saati (saat ve dakika eşitliğinde ilk tarih korunur; eski sürümde saniye biriminde saklanmış yerel kayıtlar okuma sırasında dakika birimine dönüştürülür).
+2. **`mirrored-day`:** [Pofi sürprizleri](pofi-surprises.md) palindrom kuralına göre tamamlanmış bir günde ilk giriş ve son çıkış saati tersten de aynı okunan gün.
+3. **`exact-target-week`:** Tamamlanmış geçmiş bir haftada belirsiz kayıt olmadan, o haftanın kayıtlı hedef/izin planına (`resolveStoredTarget`) göre hedefe (±60 saniye içinde) ulaşılan hafta.
+4. **`clock-surprise`:** Belirsiz olmayan günlerin turnike geçişlerinde veya paneldeki canlı saatte örüntü yakalanan anlar (öncelik sırası [Pofi sürprizleri](pofi-surprises.md) tablosunu izler; tüm benzersiz tekrarlar `MAX_MOMENT_OCCURRENCES` sınırına kadar sayılır).
+5. **`arife-workday`:** [Resmî tatil takvimindeki](public-holidays.md) yarım gün arifelerde güvenilir giriş kaydı bulunan gün.
 6. **`weekend-visit`:** Cumartesi veya Pazar günü güvenilir giriş kaydı bulunan gün.
-7. **`quiet-steady-day`:** En az 4 saatlik, tek giriş–çıkış aralığından oluşan eksiksiz hafta içi günü.
+7. **`quiet-steady-day`:** Tamamlanmış günlerde en az 4 saatlik, tek giriş–çıkış aralığından oluşan eksiksiz hafta içi günü.
 
 ### Saklama ve sınırlar
 

@@ -97,6 +97,7 @@ test("menüsüz gerçek istemciyle giriş → rapor → Pofi notları diskten y�
     expect(JSON.stringify(body)).not.toContain(records.get(tokens[0]).self.accountKey);
     expect(body.person).toEqual({ id: "self", name: "Same Name", unit: "", title: "" });
     expect(body.pofiNotes.length).toBeGreaterThan(0);
+    expect(body.pofiNotes.filter((note) => typeof note.theme !== "string" || !note.theme.trim())).toEqual([]);
     expect(records.get(tokens[0]).self.accountKey).not.toBe(records.get(tokens[1]).self.accountKey);
     expect(JSON.stringify([...records.values()])).not.toContain("private-fixture-password");
     expect(JSON.stringify([...records.values()].map((entry) => entry.self))).not.toContain("manager-fixture");

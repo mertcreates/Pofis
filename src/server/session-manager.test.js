@@ -2,12 +2,12 @@ import { test, expect, spyOn } from "bun:test";
 import { CookieJar } from "tough-cookie";
 import { createHash } from "node:crypto";
 import {
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import {
   createSessionManager,
@@ -87,9 +87,8 @@ test("oturumlar kişiyi, çerez kavanozunu, çerez adını, rastgele tokenı, 8 
 });
 
 test("diskten geri yükler, parolayı saklamaz ve çıkış yalnız ilgili dosyayı siler", async () => {
-  const root = join(process.cwd(), "work", "tests");
-  mkdirSync(root, { recursive: true });
-  const directory = mkdtempSync(join(root, "sessions-"));
+  const root = resolve(tmpdir());
+  const directory = mkdtempSync(join(root, "pofis-sessions-"));
   try {
     const options = {
       storage: createSessionStorage(directory),
@@ -387,9 +386,8 @@ test("prune ve süresi dolan silme hataları sağlıklı oturumların keepalive 
 });
 
 test("çözülemeyen çerez kavanozu içeren oturum dosyası yükleme anında diskten silinir", async () => {
-  const root = join(process.cwd(), "work", "tests");
-  mkdirSync(root, { recursive: true });
-  const directory = mkdtempSync(join(root, "corrupt-jar-"));
+  const root = resolve(tmpdir());
+  const directory = mkdtempSync(join(root, "pofis-corrupt-jar-"));
   const errorLog = spyOn(console, "error").mockImplementation(() => {});
   try {
     const storage = createSessionStorage(directory);

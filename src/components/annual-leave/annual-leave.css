@@ -211,6 +211,15 @@
   font-size: 13px;
 }
 
+.annual-leave-connect-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+}
+
 .annual-leave-error-card {
   max-width: 560px;
   display: grid;
@@ -491,7 +500,7 @@
 
 @media (min-width: 700px) {
   .app-modal.annual-leave-planner-modal {
-    width: min(840px, calc(100% - 48px));
+    width: min(860px, calc(100% - 48px));
   }
 }
 
@@ -530,6 +539,38 @@
   font-weight: 500;
 }
 
+.annual-leave-planner-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.annual-leave-page .annual-leave-planner-clear {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-indicator);
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.annual-leave-page .annual-leave-planner-clear:hover:not(:disabled) {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.annual-leave-page .annual-leave-planner-clear:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  color: var(--accent-text);
+}
+
 .annual-leave-page .leave-date-trigger {
   width: 100%;
   min-height: var(--control-height);
@@ -549,6 +590,18 @@
   text-align: left;
   transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.annual-leave-page .leave-date-trigger[data-empty="true"] .leave-date-trigger-text {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.annual-leave-calc-empty {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
 .annual-leave-page .leave-date-trigger svg {
@@ -580,28 +633,26 @@
 
 .annual-leave-day-strip-wrap {
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
   display: grid;
-  gap: 8px;
 }
 
 .annual-leave-day-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
 }
 
 .annual-leave-day-tile {
-  min-width: 44px;
-  padding: 4px;
+  min-width: 40px;
+  min-height: 54px;
+  padding: 4px 2px;
   border-radius: var(--radius-control);
   border: 1.5px solid transparent;
-  display: grid;
-  grid-template-rows: 12px 18px 12px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-items: center;
-  gap: 1px;
+  justify-content: center;
+  gap: 2px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -624,8 +675,7 @@
   white-space: nowrap;
 }
 
-.annual-leave-day-tile[data-kind="leave"],
-.annual-leave-day-legend-item[data-kind="leave"] .annual-leave-day-legend-swatch {
+.annual-leave-day-tile[data-kind="leave"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-content);
@@ -639,8 +689,7 @@
   opacity: 0.95;
 }
 
-.annual-leave-day-tile[data-kind="half-leave"],
-.annual-leave-day-legend-item[data-kind="half-leave"] .annual-leave-day-legend-swatch {
+.annual-leave-day-tile[data-kind="half-leave"] {
   background: var(--accent-soft);
   border: 1.5px dashed var(--accent);
   color: var(--ink);
@@ -651,15 +700,13 @@
   color: var(--accent-text);
 }
 
-.annual-leave-day-tile[data-kind="holiday"],
-.annual-leave-day-legend-item[data-kind="holiday"] .annual-leave-day-legend-swatch {
+.annual-leave-day-tile[data-kind="holiday"] {
   background: var(--warning-soft);
   border-color: color-mix(in srgb, var(--warning) 62%, var(--line));
   color: var(--warning);
 }
 
-.annual-leave-day-tile[data-kind="weekend"],
-.annual-leave-day-legend-item[data-kind="weekend"] .annual-leave-day-legend-swatch {
+.annual-leave-day-tile[data-kind="weekend"] {
   background: var(--surface-subtle);
   border: 1.5px dashed var(--control);
   color: var(--secondary);
@@ -671,34 +718,11 @@
   font-weight: 500;
 }
 
-.annual-leave-day-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  font-size: 11px;
-  color: var(--secondary);
-}
-
-.annual-leave-day-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.annual-leave-day-legend-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-indicator);
-  border: 1.5px solid transparent;
-  flex-shrink: 0;
-}
-
 .annual-leave-calc-result {
   display: grid;
   gap: 4px;
   padding-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
 .annual-leave-calc-result p {
@@ -717,7 +741,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 4px 6px;
   font-size: 13px;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -752,7 +776,7 @@
   align-content: start;
   min-width: 0;
   padding-inline-start: 24px;
-  border-inline-start: 1px solid var(--line);
+  border-inline-start: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
 .annual-leave-bridges h3 {
@@ -2159,6 +2183,13 @@
   color: var(--accent-text);
 }
 
+.leave-calendar-popover button.leave-calendar-day[data-range-edge="true"]:not([data-selected="true"]) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
 .leave-calendar-popover button.leave-calendar-day[data-today="true"]:not([data-selected="true"]) {
   border-color: var(--control);
 }
@@ -2194,8 +2225,30 @@
   line-height: 1;
 }
 
+.leave-calendar-day-marks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 6px;
+}
+
 .leave-calendar-holiday-dot {
   flex-shrink: 0;
+}
+
+.leave-calendar-leave-bar {
+  width: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.leave-calendar-popover
+  button.leave-calendar-day[data-selected="true"]
+  .leave-calendar-leave-bar {
+  background: var(--accent-content);
 }
 
 .leave-calendar-holiday-dot[data-kind="full"] {
@@ -2226,16 +2279,58 @@
   border-color: var(--accent-content);
 }
 
+.leave-calendar-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
 .leave-calendar-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  gap: 6px 10px;
+  min-width: 0;
   font-size: 11px;
   color: var(--muted);
+}
+
+.leave-calendar-popover button.leave-calendar-today {
+  min-height: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-indicator);
+  background: var(--surface-subtle);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.leave-calendar-popover button.leave-calendar-today:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.leave-calendar-popover button.leave-calendar-today:disabled {
+  opacity: 0.45;
+  color: var(--muted);
+  cursor: default;
+}
+
+.leave-calendar-popover button.leave-calendar-today:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .leave-calendar-legend-item {
@@ -2274,10 +2369,12 @@
   .annual-leave-page .annual-leave-stale-remove-btn,
   .annual-leave-page .annual-leave-suggestion-apply-btn,
   .annual-leave-page .annual-leave-dismiss-btn,
+  .annual-leave-page .annual-leave-planner-clear,
   .annual-leave-page .leave-date-trigger,
   .annual-leave-page .annual-leave-bridges-more,
   .annual-leave-page .annual-leave-month-strip button.annual-leave-month-cell,
-  .leave-calendar-popover button.leave-calendar-day {
+  .leave-calendar-popover button.leave-calendar-day,
+  .leave-calendar-popover button.leave-calendar-today {
     transition: none;
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm, writeFile, readdir, utimes } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readdir, utimes } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { resolve, join, relative } from "node:path";
 import { CookieJar } from "tough-cookie";
 import { SESSION_POLICY } from "../domain/rules/session-policy";
@@ -84,9 +85,8 @@ test("geçersiz/eksik hesap anahtarı ve disk okuma/silme hatası oturum yöneti
 });
 
 test("yazma sırası ve silme atomik dosya değiştirme ile korunur; silinen oturum geri oluşmaz", async () => {
-  const root = resolve("work/tests");
-  await mkdir(root, { recursive: true });
-  const directory = await mkdtemp(join(root, "async-sessions-"));
+  const root = resolve(tmpdir());
+  const directory = await mkdtemp(join(root, "pofis-async-sessions-"));
   try {
     const storage = createSessionStorage(directory);
     const id = "a".repeat(64);
@@ -117,8 +117,9 @@ test("yazma sırası ve silme atomik dosya değiştirme ile korunur; silinen otu
     await storage.pruneExpired(Date.now(), new Set([activeExpiredId, id]));
     expect((await readdir(directory)).sort()).toEqual([`${activeExpiredId}.json`, `${id}.json`].sort());
   } finally {
-    if (relative(root, directory).startsWith(".."))
-      throw new Error("Fixture path escaped work directory");
+    const child = relative(root, directory);
+    if (!child || child.startsWith("..") || resolve(root, child) !== directory)
+      throw new Error("Invalid fixture directory");
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -150,9 +151,8 @@ test("aynı oturumun ilk okumaları birleşir; disk okumasıyla yarışan çık�
 });
 
 test("pruneExpired mtimeCutoff aşan eski dosyaları okumadan siler, taze geçerli kayıtları korur", async () => {
-  const root = resolve("work/tests");
-  await mkdir(root, { recursive: true });
-  const directory = await mkdtemp(join(root, "async-prune-mtime-"));
+  const root = resolve(tmpdir());
+  const directory = await mkdtemp(join(root, "pofis-async-prune-mtime-"));
   const consoleSpy = (() => {
     const errors = [];
     const original = console.error;
@@ -180,8 +180,9 @@ test("pruneExpired mtimeCutoff aşan eski dosyaları okumadan siler, taze geçer
     expect(await readdir(directory)).toEqual([`${validId}.json`]);
   } finally {
     consoleSpy.restore();
-    if (relative(root, directory).startsWith(".."))
-      throw new Error("Fixture path escaped work directory");
+    const child = relative(root, directory);
+    if (!child || child.startsWith("..") || resolve(root, child) !== directory)
+      throw new Error("Invalid fixture directory");
     await rm(directory, { recursive: true, force: true });
   }
 });

@@ -160,6 +160,17 @@ test("ilerleme, grafik ölçeği ve not defteri tarihleri ortak kuralı izler", 
   ]);
   expect(defaultNotebookDate("2029-12-08", dates)).toBe("2029-12-08");
   expect(defaultNotebookDate("2029-12-09", dates)).toBe("2029-12-07");
+
+  // Gelecek hafta içi günleri açılmaz; önceki haftanın son 3 günündeki özel gün (örn. 30 Ağustos Pazar / 8 Ağustos Cumartesi) yeni haftaya taşınır.
+  expect(pofiNotebookDates("2026-08-10", ["08-08"])).toEqual(["2026-08-08", "2026-08-10"]);
+  expect(pofiNotebookDates("2026-08-31", ["08-30"])).toEqual(["2026-08-30", "2026-08-31"]);
+  expect(pofiNotebookDates("2026-03-20", ["2026-03-20"])).toEqual([
+    "2026-03-16",
+    "2026-03-17",
+    "2026-03-18",
+    "2026-03-19",
+    "2026-03-20",
+  ]);
 });
 
 test("her kural sahibi belgelenir ve çalışma zamanı UI/sunucu orkestrasyonuna bağımlı olmaz", () => {

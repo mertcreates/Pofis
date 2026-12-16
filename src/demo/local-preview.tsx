@@ -24,7 +24,7 @@ import {
   type LeavePlanDateMode,
 } from "@/domain/rules/annual-leave";
 import { defaultNotebookDate, pofiNotebookDates } from "@/domain/rules/notebook-calendar";
-import type { OfficeRhythmSummary } from "@/domain/rules/office-rhythm";
+import { summarizeOfficeRhythm } from "@/domain/rules/office-rhythm";
 import { releaseHighlights } from "@/domain/changelog";
 import { addDays, weekStart } from "@/domain/rules/calendar";
 import { presentReport, type Report } from "@/domain/report";
@@ -117,46 +117,26 @@ const SAMPLE_DESKTOP_UPDATE: DesktopUpdate = {
 };
 
 function createInsufficientRhythmState(today: string): OfficeRhythmState {
-  const from = "2026-08-02";
-  const summary: OfficeRhythmSummary = {
-    from,
-    to: today,
-    spanDays: 90,
-    recordedDays: 2,
-    weekdayRecordedDays: 2,
-    weekendDays: 0,
-    totalSeconds: 16 * 3600,
-    averageDailySeconds: 8 * 3600,
-    averageEntrySeconds: 9 * 3600,
-    averageExitSeconds: 17 * 3600,
-    earliestEntry: { date: today, clock: "08:50", seconds: 8 * 3600 + 50 * 60 },
-    latestExit: { date: today, clock: "17:10", seconds: 17 * 3600 + 10 * 60 },
-    weekdays: ([0, 1, 2, 3, 4] as const).map((dayIndex) => ({
-      dayIndex,
-      count: dayIndex < 2 ? 1 : 0,
-      averageDurationSeconds: dayIndex < 2 ? 8 * 3600 : null,
-      averageEntrySeconds: dayIndex < 2 ? 9 * 3600 : null,
-      averageExitSeconds: dayIndex < 2 ? 17 * 3600 : null,
-    })),
-    longestWeekday: null,
-    earliestExitWeekday: null,
-    clockSurpriseCount: 0,
-    mirroredDayCount: 0,
-    steadyDayCount: 2,
-    observationKind: "insufficient",
-  };
+  const from = addDays(today, -89);
+  const samplePassages = [
+    { date: addDays(today, -2), time: "09:00:00", direction: "in" as const },
+    { date: addDays(today, -2), time: "17:00:00", direction: "out" as const },
+    { date: addDays(today, -1), time: "08:50:00", direction: "in" as const },
+    { date: addDays(today, -1), time: "17:10:00", direction: "out" as const },
+  ];
+  const summary = summarizeOfficeRhythm(samplePassages, from, today, today);
   return {
     kind: "loaded",
+    period: { kind: "recent" },
     report: {
       person: { id: "demo", name: ui.demoMessages.person, unit: "", title: "" },
       from,
       to: today,
       fetchedAt: new Date(0).toISOString(),
-      passages: [],
+      passages: samplePassages,
     },
     summary,
-    rangeDays: 90,
-    reducedRange: false,
+    chunkCount: 1,
   };
 }
 
@@ -414,6 +394,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
             refreshing={false}
             refreshError={leaveMode === "refreshError" ? ui.annualLeave.refreshFailed : ""}
             connecting={false}
+            rememberAvailable
             plans={leavePlans}
             suggestions={suggestions}
             stalePlanLeaves={stalePlanLeaves}

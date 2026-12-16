@@ -21,7 +21,7 @@ const REPORT_RECOVERY_COOLDOWN_MS = SOURCE_POLICY.recoveryCooldownMs;
 const PASSAGES_GRID = "ASPxRoundPanel1_CBPItems_gridListe";
 const PASSAGES_TABLE_SUFFIX = `${PASSAGES_GRID}_DXMainTable`;
 const MAX_REPORT_CACHE_ENTRIES = 16;
-const MAX_CLOSED_DAY_CACHE_ENTRIES = 180;
+const MAX_CLOSED_DAY_CACHE_ENTRIES = 400;
 const CLOSED_DAY_SAFETY_LAG_DAYS = 2;
 const DX_PAGE_INDEX_RE = /dxo\.pageIndex\s*=\s*(\d+)\s*;/;
 const DX_PAGE_COUNT_RE = /dxo\.pageCount\s*=\s*(\d+)\s*;/;

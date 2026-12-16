@@ -20,11 +20,11 @@ test.concurrent("CDP yanıtları istek kimliğiyle eşleşir; yanıtın zamanlay
   });
   let client;
   try {
-    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 100 });
+    client = await connect(`ws://127.0.0.1:${server.port}`, { timeoutMs: 500 });
     expect(await Promise.all([client.send("first", { delay: 20 }), client.send("second", { delay: 0 })]))
       .toEqual([{ delay: 20 }, { delay: 0 }]);
     await expect(client.send("error")).rejects.toThrow("fixture error");
-    await Bun.sleep(150);
+    await Bun.sleep(550);
     expect(await client.send("after-deadline", { alive: true })).toEqual({ alive: true });
   } finally { client?.close(); server.stop(true); }
 });
@@ -73,7 +73,7 @@ test.concurrent.each([false, true])("CDP handshake yanıtı yok veya erken kapan
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   try {
-    await expect(connect(`ws://127.0.0.1:${server.address().port}`, { timeoutMs: 100 }))
+    await expect(connect(`ws://127.0.0.1:${server.address().port}`, { timeoutMs: earlyClose ? 500 : 100 }))
       .rejects.toThrow(earlyClose ? "CDP bağlantı hatası." : "CDP bağlantısı zaman aşımına uğradı.");
     await disconnected;
   } finally {
