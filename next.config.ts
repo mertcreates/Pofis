@@ -11,9 +11,12 @@ const config: NextConfig = {
   experimental: process.env.POFIS_STANDALONE === "1" ? { isrFlushToDisk: false } : undefined,
   // Next traces the shared server separately from route handlers.
   outputFileTracingExcludes: { "/*": ["./dist/**/*", ...desktopExcludes], "next-server": desktopExcludes },
-  // Next's standalone trace omits the runtime loaded by Turbopack API routes.
+  // Next's standalone trace omits the runtimes loaded by Turbopack app pages and API routes.
   outputFileTracingIncludes: {
-    "/*": desktopBuild ? [] : ["./node_modules/@img/sharp-*/lib/**/*"],
+    "/*": [
+      "./node_modules/next/dist/compiled/next-server/app-page-turbo.runtime.prod.js",
+      ...(desktopBuild ? [] : ["./node_modules/@img/sharp-*/lib/**/*"]),
+    ],
     "/api/*": ["./node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js"],
   },
   poweredByHeader: false,
