@@ -5,7 +5,7 @@ import { isSessionExpired, readDiagnosticDetails } from "@/lib/pdks-failure";
 import { ApiError } from "@/lib/api-client.js";
 import { join } from "node:path";
 import type { App, IpcMain, Session, BrowserWindow, PowerMonitor, SafeStorage, Notification as ElectronNotification } from "electron";
-import { formatMealSummary, formatMealText } from "@/lib/meals/presentation";
+import { formatMealNotification, formatMealSummary, formatMealText } from "@/lib/meals/presentation";
 import { readMealApiResponse } from "@/lib/meals/response";
 import { createNotificationRuntime } from "./notification-runtime";
 import { type DesktopProgressSnapshot } from "./notification-report";
@@ -131,8 +131,9 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       const data = await request(`/api/meals?${new URLSearchParams({ date })}`, signal);
       const parsed = readMealApiResponse(data, date);
       const summary = formatMealSummary(parsed.menu);
+      const brief = formatMealNotification(parsed.menu);
       const detail = formatMealText(parsed.menu);
-      return summary && detail ? { summary, detail } : null;
+      return summary && brief && detail ? { summary, brief, detail } : null;
     },
     heartbeat: async signal => { await request("/api/session/heartbeat", signal, "POST"); },
     onExpired: () => {

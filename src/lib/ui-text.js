@@ -91,7 +91,7 @@ export const ui = {
     weeklyReachedTitle: "Haftalık hedef tamamlanınca",
     weeklyReachedDescription: "",
     dailyMealTitle: "Günün yemek menüsü",
-    dailyMealDescription: "Bugünün ana yemeği.",
+    dailyMealDescription: "Bugünün menü özeti.",
     mealTimeQuestion: "Saat kaçta?",
     mealTimeLabel: "Yemek bildirimi saati",
     telegramCommandsTitle: "Telegram komutları",
@@ -122,11 +122,9 @@ export const ui = {
     sessionRequired: "Bildirimleri ayarlamak için PDKS oturumunu yenile.",
     telegramConnected: "Telegram bağlandı.",
     secureStorageUnavailable: "Güvenli saklama alanına erişilemiyor. Telegram bağlantısı için işletim sistemi oturumunu kontrol et.",
-    previewTitle: "Örnek görünüm",
+    previewToggle: "Örnek",
+    previewToggleLabel: label => `${label} örneğini göster`,
     previewChannelLabel: "Önizleme kanalı",
-    previewSource: label => `${label} örneği`,
-    previewMealSample: "Orman Kebabı",
-    previewMealDetailSample: "Orman Kebabı · Hünkar Beğendi",
     previewTelegramSender: "Pofis Bot",
     previewCommandHint: command => `Komut: ${command}`
   },
@@ -147,7 +145,8 @@ export const ui = {
     morningBriefingTitle: "Giriş alındı",
     morningBriefingBody: (entryClock, exitClock, catchUpClock, mealSummary) => {
       const exitPart = catchUpClock ? `Çıkış ${exitClock} (açıkla ${catchUpClock})` : `Çıkış ${exitClock}`;
-      return `${entryClock} giriş alındı · ${exitPart}${mealSummary ? ` · Öğle: ${mealSummary}` : ""}`;
+      const head = `${entryClock} giriş alındı · ${exitPart}`;
+      return mealSummary ? `${head}\nÖğle: ${mealSummary}` : head;
     },
     testTitle: "Pofis bildirimi hazır",
     nativeTestBody: "Mesai hatırlatmaların burada görünecek.",

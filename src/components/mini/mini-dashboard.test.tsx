@@ -106,7 +106,7 @@ test("Mini kartta açık kapatma saati ve üst Yenile düğmesi koşullara göre
 
 test("Mini kartta isteğe bağlı yemek satırı tercihe ve menü durumuna göre gösterilir", () => {
   expect(formatMiniMealLine(null)).toEqual({ kind: "empty", text: "Bugün için menü yok" });
-  expect(formatMiniMealLine({
+  const structuredLine = formatMiniMealLine({
     date: "2026-10-14T00:00:00",
     city: "ISTANBUL",
     dishes: [
@@ -117,7 +117,17 @@ test("Mini kartta isteğe bağlı yemek satırı tercihe ve menü durumuna göre
       { name: "CACIK", calorie: 90 },
       { name: "MEVSİM SALATA", calorie: 60 },
     ],
-  })).toEqual({ kind: "ready", text: "Orman Kebabı · Hünkar Beğendi" });
+  });
+  expect(structuredLine).toEqual({
+    kind: "ready",
+    text: "Orman Kebabı · Hünkar Beğendi · Vejetaryen: Sebze",
+    rows: [
+      { label: "Ana yemek", value: "Orman Kebabı · Hünkar Beğendi", tone: "main" },
+      { label: "Vejetaryen", value: "Sebze", tone: "vegetarian" },
+      { label: "Çorba", value: "Ezogelin Çorba", tone: "side" },
+      { label: "Yanına", value: "Pirinç Pilavı", tone: "side" },
+    ],
+  });
   expect(formatMiniMealLine({
     date: "2026-10-14T00:00:00",
     city: "ISTANBUL",
@@ -128,21 +138,29 @@ test("Mini kartta isteğe bağlı yemek satırı tercihe ve menü durumuna göre
   })).toEqual({ kind: "ready", text: "Domates Çorbası · Izgara Tavuk" });
 
   const passages: Report["passages"] = [{ date: "2026-10-14", time: "09:00:00", direction: "in" }];
-  const readyLine: MiniMealLine = { kind: "ready", text: "Orman Kebabı · Hünkar Beğendi" };
+  const readyLine: MiniMealLine = { kind: "ready", text: "Domates Çorbası · Izgara Tavuk" };
 
   // Varsayılan kapalıyken mealLine verilse bile yemek satırı gizlenir.
-  const hidden = renderMini({ passages, showMeal: false, mealLine: readyLine, onToggleMeal: () => {} });
+  const hidden = renderMini({ passages, showMeal: false, mealLine: structuredLine, onToggleMeal: () => {} });
   expect(hidden(".pofi-mini-meal")).toHaveLength(0);
   const hiddenToggle = hidden(".pofi-mini-meal-toggle");
   expect(hiddenToggle).toHaveLength(1);
   expect(hiddenToggle.attr("aria-pressed")).toBe("false");
   expect(hiddenToggle.attr("aria-label")).toBe("Bugünün yemeğini göster");
 
-  // Açıkken hazır, boş ve hata durumları kompakt şeritte gösterilir.
-  const shown = renderMini({ passages, showMeal: true, mealLine: readyLine, onToggleMeal: () => {} });
-  expect(shown(".pofi-mini-meal.is-ready .pofi-mini-meal-text").text()).toBe("Orman Kebabı · Hünkar Beğendi");
-  expect(shown(".pofi-mini-meal-toggle").attr("aria-pressed")).toBe("true");
-  expect(shown(".pofi-mini-meal-toggle").attr("aria-label")).toBe("Bugünün yemeğini gizle");
+  // Açıkken yapılandırılmış menü Vejetaryen dâhil derli toplu etiketli satırlar hâlinde gösterilir.
+  const structuredShown = renderMini({ passages, showMeal: true, mealLine: structuredLine, onToggleMeal: () => {} });
+  expect(structuredShown(".pofi-mini-meal.is-ready.is-structured")).toHaveLength(1);
+  expect(structuredShown(".pofi-mini-meal-row dt").map((_, el) => structuredShown(el).text()).get())
+    .toEqual(["Ana yemek", "Vejetaryen", "Çorba", "Yanına"]);
+  expect(structuredShown(".pofi-mini-meal-row dd").map((_, el) => structuredShown(el).text()).get())
+    .toEqual(["Orman Kebabı · Hünkar Beğendi", "Sebze", "Ezogelin Çorba", "Pirinç Pilavı"]);
+  expect(structuredShown(".pofi-mini-meal-toggle").attr("aria-pressed")).toBe("true");
+  expect(structuredShown(".pofi-mini-meal-toggle").attr("aria-label")).toBe("Bugünün yemeğini gizle");
+
+  // Tanınmayan kaynak düzeninde düz metin şeridi korunur.
+  const sourceShown = renderMini({ passages, showMeal: true, mealLine: readyLine, onToggleMeal: () => {} });
+  expect(sourceShown(".pofi-mini-meal.is-ready .pofi-mini-meal-text").text()).toBe("Domates Çorbası · Izgara Tavuk");
 
   const emptyShown = renderMini({ passages, showMeal: true, mealLine: { kind: "empty", text: "Bugün için menü yok" } });
   expect(emptyShown(".pofi-mini-meal.is-empty").text()).toBe("Bugün için menü yok");

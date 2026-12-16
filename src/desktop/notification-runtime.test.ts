@@ -938,7 +938,7 @@ test("günün yemek menüsü ve giriş alındığında günün özeti bildirimle
     const f = fixture();
     f.report.passages = [];
     const delivered: { title: string; body: string }[] = [];
-    let currentMeal: { summary: string; detail: string } | null = {
+    let currentMeal: { summary: string; brief?: string; detail: string } | null = {
       summary: "Orman Kebabı · Hünkar Beğendi",
       detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi",
     };
@@ -950,6 +950,9 @@ test("günün yemek menüsü ve giriş alındığında günün özeti bildirimle
         return currentMeal;
       },
       sendNative: async (title, body) => {
+        delivered.push({ title, body });
+      },
+      sendTelegram: async (_creds, title, body) => {
         delivered.push({ title, body });
       },
     });
@@ -976,26 +979,35 @@ test("günün yemek menüsü ve giriş alındığında günün özeti bildirimle
     expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]).toBeUndefined();
 
     // Boş menü sonucu 15 dakika önbellekte tutulur; sonraki tick'lerde gereksiz readMeal yapılmaz.
-    currentMeal = { summary: "Orman Kebabı · Hünkar Beğendi", detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi" };
+    currentMeal = {
+      summary: "Orman Kebabı · Hünkar Beğendi · Vejetaryen: Musakka",
+      brief: "Ana yemek: Orman Kebabı · Hünkar Beğendi\nVejetaryen: Musakka",
+      detail: "Ana yemek: Orman Kebabı · Hünkar Beğendi\nVejetaryen: Musakka\nÇorba: Ezogelin Çorba",
+    };
     f.time("12:15:20");
     await runtime.tick();
     expect(mealReads).toBe(1);
     expect(delivered).toHaveLength(0);
 
+    await runtime.connectTelegram({});
     await runtime.save({
       ...defaultNotificationPreferences(),
-      dailyMeal: { native: true, telegram: false },
+      dailyMeal: { native: true, telegram: true },
       mealTime: "12:35",
     });
     f.time("12:35:05");
     await runtime.tick();
     expect(mealReads).toBe(2);
-    expect(delivered).toEqual([{ title: "Bugünün yemeği", body: "Orman Kebabı · Hünkar Beğendi" }]);
+    expect(delivered).toEqual([
+      { title: "Bugünün yemeği", body: "Ana yemek: Orman Kebabı · Hünkar Beğendi\nVejetaryen: Musakka" },
+      { title: "Bugünün yemeği", body: "Ana yemek: Orman Kebabı · Hünkar Beğendi\nVejetaryen: Musakka\nÇorba: Ezogelin Çorba" },
+    ]);
     expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]?.state).toBe("accepted");
+    expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:telegram"]?.state).toBe("accepted");
 
     f.time("12:35:40");
     await runtime.tick();
-    expect(delivered).toHaveLength(1);
+    expect(delivered).toHaveLength(2);
     runtime.pause();
   }
 
@@ -1056,7 +1068,7 @@ test("günün yemek menüsü ve giriş alındığında günün özeti bildirimle
     await runtime.tick();
     expect(delivered).toEqual([{
       title: "Giriş alındı",
-      body: "08:47 giriş alındı · Çıkış 16:47 (açıkla 17:02) · Öğle: Izgara Köfte",
+      body: "08:47 giriş alındı · Çıkış 16:47 (açıkla 17:02)\nÖğle: Izgara Köfte",
     }]);
     expect(records.get("a".repeat(64))?.deliveries["2026-10-21:morning-briefing:telegram"]?.state).toBe("accepted");
 

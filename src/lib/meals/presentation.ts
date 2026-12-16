@@ -18,6 +18,12 @@ export interface MealSide extends MealDish {
   items: string[];
 }
 
+export type MealHighlightRow = {
+  label: string;
+  value: string;
+  tone: "main" | "vegetarian" | "side";
+};
+
 export type MealPresentation = {
   kind: "structured";
   mains: string[];
@@ -109,16 +115,80 @@ export function presentMeal(menu: MealMenu): MealPresentation {
   };
 }
 
+/**
+ * Builds the primary dish highlight rows (main, vegetarian, soup, accompaniment)
+ * for compact structured views such as Pofi Mini.
+ */
+export function buildMealHighlightRows(menu: MealMenu | null): MealHighlightRow[] {
+  if (!menu || menu.dishes.length === 0) return [];
+  const presented = presentMeal(menu);
+  if (presented.kind !== "structured") return [];
+  const rows: MealHighlightRow[] = [];
+  if (presented.mains.length > 0) {
+    rows.push({ label: ui.mealLabels.main, value: presented.mains.join(" · "), tone: "main" });
+  }
+  if (presented.vegetarian) {
+    rows.push({ label: ui.mealLabels.vegetarian, value: presented.vegetarian.name, tone: "vegetarian" });
+  }
+  const soup = presented.sides.find((side) => side.kind === "soup");
+  if (soup) {
+    rows.push({ label: soup.label, value: soup.name, tone: "side" });
+  }
+  const accompaniment = presented.sides.find((side) => side.kind === "accompaniment");
+  if (accompaniment) {
+    rows.push({ label: accompaniment.label, value: accompaniment.name, tone: "side" });
+  }
+  return rows;
+}
+
 export function formatMealSummary(menu: MealMenu | null): string | null {
   if (!menu || menu.dishes.length === 0) return null;
   const presented = presentMeal(menu);
-  const raw = presented.kind === "structured"
-    ? presented.mains.join(" · ")
-      || presented.vegetarian?.name
-      || presented.sides.slice(0, 2).map((side) => side.name).join(" · ")
-    : presented.dishes.slice(0, 2).map((dish) => dish.name.trim()).filter(Boolean).join(" · ");
+  if (presented.kind === "structured") {
+    const parts: string[] = [];
+    if (presented.mains.length > 0) parts.push(presented.mains.join(" · "));
+    if (presented.vegetarian) parts.push(`${ui.mealLabels.vegetarian}: ${presented.vegetarian.name}`);
+    const raw = parts.length > 0
+      ? parts.join(" · ")
+      : presented.sides.slice(0, 2).map((side) => side.name).join(" · ");
+    const summary = raw.trim();
+    return summary || null;
+  }
+  const raw = presented.dishes.slice(0, 2).map((dish) => dish.name.trim()).filter(Boolean).join(" · ");
   const summary = raw.trim();
   return summary || null;
+}
+
+/**
+ * Formats a compact multi-line summary (main, vegetarian, soup & accompaniment)
+ * sized for OS desktop notifications without exceeding banner truncation limits.
+ */
+export function formatMealNotification(menu: MealMenu | null): string | null {
+  if (!menu || menu.dishes.length === 0) return null;
+  const presented = presentMeal(menu);
+  if (presented.kind === "structured") {
+    const lines: string[] = [];
+    if (presented.mains.length > 0) {
+      lines.push(`${ui.mealLabels.main}: ${presented.mains.join(" · ")}`);
+    }
+    if (presented.vegetarian) {
+      lines.push(`${ui.mealLabels.vegetarian}: ${presented.vegetarian.name}`);
+    }
+    const companions = presented.sides
+      .filter((side) => side.kind === "soup" || side.kind === "accompaniment")
+      .map((side) => `${side.label}: ${side.name}`);
+    if (companions.length > 0) {
+      lines.push(companions.join(" · "));
+    }
+    if (lines.length === 0) {
+      for (const side of presented.sides.slice(0, 2)) {
+        lines.push(`${side.label}: ${side.name}`);
+      }
+    }
+    return lines.length > 0 ? lines.join("\n") : null;
+  }
+  const lines = presented.dishes.slice(0, 3).map((dish) => dish.name.trim()).filter(Boolean);
+  return lines.length > 0 ? lines.join("\n") : null;
 }
 
 export function formatMealText(menu: MealMenu | null): string | null {

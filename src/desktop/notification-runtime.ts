@@ -27,7 +27,7 @@ import {
 } from "./telegram-commands";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
 
-type MealSnapshot = { summary: string; detail: string } | null;
+type MealSnapshot = { summary: string; brief?: string; detail: string } | null;
 
 const TELEGRAM_COMMAND_MAX_AGE_MS = 5 * 60_000;
 const TELEGRAM_CONFLICT_BACKOFF_MS = 5 * 60_000;
@@ -451,7 +451,7 @@ export function createNotificationRuntime(deps: Dependencies) {
       publishGoal(goal);
       publishProgress(evaluated.progress);
 
-      let dailyMealSummary: string | null | undefined = undefined;
+      let dailyMeal: MealSnapshot = null;
       if (deps.readMeal) {
         const mealWindow = mealNotificationWindow(today, account.preferences.mealTime);
         const dailyMealDue = Boolean(
@@ -470,14 +470,18 @@ export function createNotificationRuntime(deps: Dependencies) {
           return !prev || (prev.state === "failed" && prev.attempts < NOTIFICATION_POLICY.maxAttempts && prev.retryAt <= now());
         });
         if (dailyMealDue || morningBriefingDue) {
-          dailyMealSummary = (await loadTodayMeal(today)).meal?.summary ?? null;
+          dailyMeal = (await loadTodayMeal(today)).meal;
         }
       }
       if (current.generation !== generation || !account || !session || session.expiresAt <= now()) return;
       for (const channel of ["native", "telegram"] as const) {
         if (channel === "native" ? !deps.nativeSupported : !credentials) continue;
         const currentToday = dateKey(now());
-        const mealSummaryForToday = currentToday === today ? (dailyMealSummary ?? null) : null;
+        const mealForToday = currentToday === today ? dailyMeal : null;
+        const mealSummaryForToday = mealForToday?.summary ?? null;
+        const dailyMealText = channel === "native"
+          ? (mealForToday?.brief ?? mealForToday?.summary ?? null)
+          : (mealForToday?.detail ?? mealForToday?.summary ?? null);
         const briefingEvent = channelMorningBriefingNotification(
           goal,
           mealSummaryForToday,
@@ -488,8 +492,8 @@ export function createNotificationRuntime(deps: Dependencies) {
           eligibleSince,
         );
         const mesaiEvents = channelMesaiNotifications(goal, account.preferences, channel, currentToday, now(), eligibleSince);
-        const mealEvent = mealSummaryForToday
-          ? channelMealNotification(currentToday, mealSummaryForToday, account.preferences, channel, now(), eligibleSince)
+        const mealEvent = dailyMealText
+          ? channelMealNotification(currentToday, dailyMealText, account.preferences, channel, now(), eligibleSince)
           : null;
         const candidates = [
           ...(briefingEvent ? [briefingEvent] : []),

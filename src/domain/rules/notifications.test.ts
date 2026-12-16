@@ -233,13 +233,13 @@ test("giriş alındığında günün özeti çıkış, açık kapatma ve varsa y
     catchUpAt: at("17:32:00"),
   };
 
-  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte · Pilav", briefingOn, "telegram", goal.date, at("08:48:00"), at("08:00:00"))).toEqual({
+  expect(channelMorningBriefingNotification(baseGoal, "Izgara Köfte · Vejetaryen: Musakka", briefingOn, "telegram", goal.date, at("08:48:00"), at("08:00:00"))).toEqual({
     key: "2026-10-21:morning-briefing",
     kind: "morningBriefing",
     dueAt: at("08:47:00"),
     expiresAt: at("10:47:00"),
     title: "Giriş alındı",
-    body: "08:47 giriş alındı · Çıkış 17:17 (açıkla 17:32) · Öğle: Izgara Köfte · Pilav",
+    body: "08:47 giriş alındı · Çıkış 17:17 (açıkla 17:32)\nÖğle: Izgara Köfte · Vejetaryen: Musakka",
   });
 
   // Yemek yoksa veya aynı dakikadaki açık varsa sadeleştirilmiş metin üretilir.

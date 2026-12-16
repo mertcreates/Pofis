@@ -16,7 +16,7 @@ import { summarizeWeek } from "@/domain/rules/week";
 import { percentage } from "@/domain/rules/progress.js";
 import { durationText, formatClock, formatDateLabel } from "@/domain/time";
 import { api } from "@/lib/api-client.js";
-import { formatMealSummary, type MealMenu } from "@/lib/meals/presentation";
+import { buildMealHighlightRows, formatMealSummary, type MealHighlightRow, type MealMenu } from "@/lib/meals/presentation";
 import { readMealApiResponse } from "@/lib/meals/response";
 import { product, ui } from "@/lib/ui-text.js";
 import "./mini-dashboard.css";
@@ -26,12 +26,14 @@ const MINI_MEAL_PREF_KEY = "pofis:mini-meal:v1";
 export type MiniMealLine = {
   kind: "loading" | "ready" | "empty" | "error";
   text: string;
+  rows?: readonly MealHighlightRow[];
 };
 
-export function formatMiniMealLine(menu: MealMenu | null): { kind: "ready" | "empty"; text: string } {
+export function formatMiniMealLine(menu: MealMenu | null): { kind: "ready" | "empty"; text: string; rows?: readonly MealHighlightRow[] } {
   const text = formatMealSummary(menu);
   if (!text) return { kind: "empty", text: ui.desktop.miniMealEmpty };
-  return { kind: "ready", text };
+  const rows = buildMealHighlightRows(menu);
+  return rows.length > 0 ? { kind: "ready", text, rows } : { kind: "ready", text };
 }
 
 declare global {
@@ -260,7 +262,25 @@ const MiniHeader = memo(function MiniHeader({
   );
 });
 
-const MiniMealBar = memo(function MiniMealBar({ kind, text }: MiniMealLine) {
+const MiniMealBar = memo(function MiniMealBar({ kind, text, rows }: MiniMealLine) {
+  if (kind === "ready" && rows && rows.length > 0) {
+    return (
+      <section className="pofi-mini-meal is-ready is-structured" aria-label={ui.desktop.miniMealLabel}>
+        <div className="pofi-mini-meal-heading">
+          <Utensils size={13} aria-hidden="true" />
+          <span>{ui.desktop.miniMealLabel}</span>
+        </div>
+        <dl className="pofi-mini-meal-list">
+          {rows.map((row) => (
+            <div key={row.label} className={`pofi-mini-meal-row is-${row.tone}`}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    );
+  }
   return (
     <section className={`pofi-mini-meal is-${kind}`} aria-label={ui.desktop.miniMealLabel}>
       <Utensils size={14} aria-hidden="true" />
@@ -436,7 +456,7 @@ export function MiniDashboardCard({
             </div>
             {weekComplete ? <small className="pofi-mini-complete">{ui.desktop.miniWeekComplete}</small> : null}
           </section>
-          {showMeal && mealLine && <MiniMealBar kind={mealLine.kind} text={mealLine.text} />}
+          {showMeal && mealLine && <MiniMealBar kind={mealLine.kind} text={mealLine.text} rows={mealLine.rows} />}
         </>
       )}
       <button type="button" className="pofi-mini-open primary" onClick={onOpenMain}>

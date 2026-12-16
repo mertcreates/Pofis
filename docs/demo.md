@@ -31,7 +31,7 @@ Mesai planı → **Planlama** sekmesinde demo kayıtlarıyla **Bu hafta** veya �
 
 ## Mesai bildirimi ayarları
 
-Yan menüdeki Bildirimler, Electron ile aynı [NotificationSettings](../src/components/notifications/settings.tsx) ekranını açar. Kontroller, sağ sütundaki canlı **Örnek görünüm** kartı, açık kaydetme eylemi ve Telegram kurulumu aynı bileşenden gelir.
+Yan menüdeki Bildirimler, Electron ile aynı [NotificationSettings](../src/components/notifications/settings.tsx) ekranını açar. Kontroller, satır içi **Örnek** önizlemeleri, açık kaydetme eylemi ve Telegram kurulumu aynı bileşenden gelir.
 
 [Demo adaptörü](../src/demo/use-notifications.ts), işlemleri bellekte örnek sonuçlarla tamamlar. Tercihler başlangıçta kapalıdır; süre/kanal kaydı, örnek sohbet keşfi, Telegram bağlantısı/kaldırma ve deneme gönderimi yapılabilir. Formda örnek token kullanın. Tercihler ve bağlantı sayfa yenilenince sıfırlanır; gerçek sağlayıcı, Electron ve kalıcı profil kabulü [bildirim sözleşmesine](rules/notifications.md) göre yapılır.
 

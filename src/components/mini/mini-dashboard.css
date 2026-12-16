@@ -71,7 +71,16 @@
 .pofi-mini-meal svg { flex-shrink: 0; color: var(--muted); }
 .pofi-mini-meal-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pofi-mini-meal.is-ready svg { color: var(--accent-text); }
-.pofi-mini-meal.is-ready .pofi-mini-meal-text { color: var(--ink); font-weight: 500; }
+.pofi-mini-meal.is-ready .pofi-mini-meal-text { color: var(--ink); font-weight: 500; white-space: normal; line-height: 1.4; }
+.pofi-mini-meal.is-structured { display: grid; gap: 8px; }
+.pofi-mini-meal-heading { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.pofi-mini-meal-list { display: grid; gap: 5px; margin: 0; font-size: 12px; line-height: 1.4; }
+.pofi-mini-meal-row { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.pofi-mini-meal-row dt { color: var(--muted); white-space: nowrap; }
+.pofi-mini-meal-row dd { margin: 0; color: var(--secondary); overflow-wrap: anywhere; }
+.pofi-mini-meal-row.is-main dd { color: var(--ink); font-weight: 550; }
+.pofi-mini-meal-row.is-vegetarian dt { color: var(--accent-text); font-weight: 500; }
+.pofi-mini-meal-row.is-vegetarian dd { color: var(--ink); font-weight: 500; }
 .pofi-mini-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 10px 11px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--accent-content); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .pofi-mini button:focus-visible { outline: 3px solid var(--accent-visual); outline-offset: 2px; }
 .pofi-mini-empty { display: grid; gap: 7px; padding: 16px 0; font-size: 13px; color: var(--secondary); }
