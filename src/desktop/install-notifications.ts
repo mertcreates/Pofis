@@ -8,6 +8,7 @@ import type { App, IpcMain, Session, BrowserWindow, PowerMonitor, SafeStorage, N
 import { DEFAULT_MEAL_CITY } from "@/lib/meals/cities";
 import { formatMealNotification, formatMealSummary, formatMealText } from "@/lib/meals/presentation";
 import { readMealApiResponse } from "@/lib/meals/response";
+import { readAnnualLeaveApiResponse } from "@/lib/annual-leave/response";
 import { createNotificationRuntime } from "./notification-runtime";
 import { type DesktopProgressSnapshot } from "./notification-report";
 import { createNotificationStore } from "./notification-store";
@@ -15,6 +16,7 @@ import { secureStorageAvailable } from "./secure-storage";
 import { isAnnualLeaveSourceId } from "@/domain/rules/annual-leave";
 import { createRememberedSession, createRememberedStore } from "./remembered-session";
 import { createTelegram, DeliveryError, type TelegramCredentials } from "./telegram";
+import { type AnnualLeaveSnapshotResult } from "./telegram-commands";
 import { readTelegramInput } from "@/lib/telegram-input";
 import { NOTIFICATION_POLICY, type NotificationChannel, type NotificationGoal } from "@/domain/rules/notifications";
 import type { NotificationPreferences } from "@/domain/rules/notifications";
@@ -71,11 +73,71 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
   const remembered = rememberEnabled ? createRememberedSession({
     store: createRememberedStore(app.getPath("userData"), safeStorage),
     fetch: (path, options) => session.fetch(`${fetchOrigin}${path}`, {
-      ...options, ...customProtocolOption, credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(90_000),
+      ...options, ...customProtocolOption, credentials: "include", cache: "no-store", redirect: "error",
+      signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(90_000)])
+        : AbortSignal.timeout(90_000),
     }),
     onRecovered: () => emit("pofis:remembered:recovered", null),
     onInvalid: cleanupFailed => emit("pofis:remembered:invalid", cleanupFailed),
   }) : null;
+  let annualLeaveAutoConnectBlocked: "auth-failed" | "source-error" | null = null;
+  let annualLeaveAutoConnectInFlight: { token: symbol; promise: Promise<AnnualLeaveSnapshotResult> } | null = null;
+  function clearAnnualLeaveInFlight(token: symbol) {
+    if (annualLeaveAutoConnectInFlight?.token === token) {
+      annualLeaveAutoConnectInFlight = null;
+    }
+  }
+  async function runAnnualLeaveAutoConnect(requestSignal: AbortSignal, token: symbol): Promise<AnnualLeaveSnapshotResult> {
+    if (!remembered) return { kind: "not-connected" };
+    try {
+      const auto = await remembered.connectAnnualLeave(undefined, requestSignal);
+      if (requestSignal.aborted) return { kind: "unavailable" };
+      if (!auto.connected) return { kind: "not-connected" };
+      let connected;
+      try {
+        connected = readAnnualLeaveApiResponse(auto.payload);
+      } catch {
+        return { kind: "unavailable" };
+      }
+      if (connected.connected) {
+        annualLeaveAutoConnectBlocked = null;
+        return { kind: "ok", data: connected.data };
+      }
+      return { kind: "not-connected" };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (isSessionExpired(error)) {
+          throw Object.assign(new Error(ui.internalErrors.sessionExpired), { code: "SESSION_EXPIRED" });
+        }
+        if (error.code === "LEAVE_MAINTENANCE") return { kind: "maintenance" };
+        if (error.code === "LEAVE_AUTH_FAILED" || error.code === "LEAVE_ACCOUNT_MISMATCH") {
+          annualLeaveAutoConnectBlocked = "auth-failed";
+          return { kind: "auth-failed" };
+        }
+        if (error.code === "LEAVE_WRONG_SOURCE" || error.code === "LEAVE_UNASSIGNED_ORGANIZATION") {
+          annualLeaveAutoConnectBlocked = "source-error";
+          return { kind: "source-error" };
+        }
+      }
+      return { kind: "unavailable" };
+    } finally {
+      clearAnnualLeaveInFlight(token);
+    }
+  }
+  function connectRememberedAnnualLeave(requestSignal: AbortSignal): Promise<AnnualLeaveSnapshotResult> {
+    if (!remembered) return Promise.resolve({ kind: "not-connected" });
+    if (annualLeaveAutoConnectBlocked !== null) {
+      return Promise.resolve({ kind: annualLeaveAutoConnectBlocked });
+    }
+    if (annualLeaveAutoConnectInFlight) {
+      return annualLeaveAutoConnectInFlight.promise;
+    }
+    const token = Symbol("annual-leave-connect");
+    const promise = runAnnualLeaveAutoConnect(requestSignal, token);
+    annualLeaveAutoConnectInFlight = { token, promise };
+    return promise;
+  }
   if (remembered) {
     for (const name of ["connect", "disconnect", "recover", "connectAnnualLeave"] as const) {
       ipcMain.handle(`pofis:remembered:${name}`, async (event, input) => {
@@ -89,14 +151,22 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
         try {
           if (name === "connect") {
             if (!input || typeof input !== "object" || typeof input.remember !== "boolean") throw new Error();
-            return { ok: true, value: await remembered.connect({ username: input.username, password: input.password }, input.remember) };
+            const value = await remembered.connect({ username: input.username, password: input.password }, input.remember);
+            annualLeaveAutoConnectBlocked = null;
+            return { ok: true, value };
           }
-          if (name === "disconnect") { await remembered.disconnect(); return { ok: true, value: undefined }; }
+          if (name === "disconnect") {
+            annualLeaveAutoConnectBlocked = null;
+            await remembered.disconnect();
+            return { ok: true, value: undefined };
+          }
           if (name === "connectAnnualLeave") {
             if (input !== undefined && input !== "auto" && !isAnnualLeaveSourceId(input)) {
               throw new Error();
             }
-            return { ok: true, value: await remembered.connectAnnualLeave(input) };
+            const value = await remembered.connectAnnualLeave(input);
+            if (value.connected) annualLeaveAutoConnectBlocked = null;
+            return { ok: true, value };
           }
           if (typeof input !== "boolean") throw new Error();
           return { ok: true, value: await remembered.recoverWithSession(input) };
@@ -139,6 +209,43 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
       const brief = formatMealNotification(parsed.menu);
       const detail = formatMealText(parsed.menu);
       return summary && brief && detail ? { summary, brief, detail } : null;
+    },
+    readAnnualLeave: async (signal): Promise<AnnualLeaveSnapshotResult> => {
+      const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
+      let response: Response;
+      try {
+        response = await session.fetch(`${fetchOrigin}/api/annual-leave`, {
+          credentials: "include", cache: "no-store", redirect: "error",
+          method: "GET",
+          ...customProtocolOption,
+          signal: requestSignal,
+        });
+      } catch {
+        return { kind: "unavailable" };
+      }
+      let data: unknown = null;
+      try { data = await response.json(); } catch { /* Non-JSON error body handled below. */ }
+      const code =
+        data && typeof data === "object" && !Array.isArray(data) && typeof (data as { code?: unknown }).code === "string"
+          ? (data as { code: string }).code
+          : undefined;
+      if (isSessionExpired({ status: response.status, code })) {
+        throw Object.assign(new Error(ui.internalErrors.sessionExpired), { code: "SESSION_EXPIRED" });
+      }
+      if (!response.ok) {
+        return code === "LEAVE_MAINTENANCE" ? { kind: "maintenance" } : { kind: "unavailable" };
+      }
+      let parsed;
+      try {
+        parsed = readAnnualLeaveApiResponse(data);
+      } catch {
+        return { kind: "unavailable" };
+      }
+      if (parsed.connected) {
+        annualLeaveAutoConnectBlocked = null;
+        return { kind: "ok", data: parsed.data };
+      }
+      return connectRememberedAnnualLeave(requestSignal);
     },
     heartbeat: async signal => { await request("/api/session/heartbeat", signal, "POST"); },
     onExpired: () => {
@@ -235,6 +342,8 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
     stop() {
       if (stopped) return;
       stopped = true;
+      annualLeaveAutoConnectBlocked = null;
+      annualLeaveAutoConnectInFlight = null;
       remembered?.stop();
       clearInterval(interval); runtime.pause();
       powerMonitor.removeListener("suspend", suspend); powerMonitor.removeListener("resume", resume);

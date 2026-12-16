@@ -1,6 +1,8 @@
 import { ui } from "../../lib/ui-text.js";
 import { DEFAULT_MEAL_CITY, parseMealCity, type MealCityId } from "../../lib/meals/cities";
-import { sourceTimestamp, TIME_ZONE } from "./calendar";
+import { addDays, isDateKey, sourceTimestamp, TIME_ZONE, weekStart, weekday } from "./calendar";
+import { publicHolidayForDate } from "./public-holidays";
+import { resolveHalfLeaveDays, resolveLeaveDays, WORKING_DAY_COUNT, type WorkPlans } from "./work-plan";
 export const NOTIFICATION_POLICY = Object.freeze({
   minLeadMinutes: 1,
   maxLeadMinutes: 120,
@@ -124,6 +126,32 @@ export function readNotificationPreferences(value: unknown): NotificationPrefere
   };
 }
 
+export function morningBriefingTomorrowNote(
+  today: string,
+  plans: WorkPlans | null | undefined,
+): string | null {
+  if (!isDateKey(today)) return null;
+  const tomorrow = addDays(today, 1);
+  const wd = weekday(tomorrow);
+  if (wd >= WORKING_DAY_COUNT) return null;
+  const holiday = publicHolidayForDate(tomorrow);
+  if (plans) {
+    const week = weekStart(tomorrow);
+    if (resolveLeaveDays(plans, week).includes(wd)) {
+      return holiday?.kind === "full" ? holiday.name : ui.notificationMessages.morningBriefingTomorrowLeave;
+    }
+    if (resolveHalfLeaveDays(plans, week).includes(wd)) {
+      return holiday?.kind === "half"
+        ? ui.notificationMessages.morningBriefingTomorrowHalfHoliday(holiday.name)
+        : ui.notificationMessages.morningBriefingTomorrowHalfLeave;
+    }
+    return null;
+  }
+  if (holiday?.kind === "full") return holiday.name;
+  if (holiday?.kind === "half") return ui.notificationMessages.morningBriefingTomorrowHalfHoliday(holiday.name);
+  return null;
+}
+
 export function channelMorningBriefingNotification(
   goal: NotificationGoal | null,
   mealSummary: string | null | undefined,
@@ -132,6 +160,7 @@ export function channelMorningBriefingNotification(
   today: string,
   now: number,
   eligibleSince: number,
+  tomorrowNote?: string | null,
 ): MesaiNotification | null {
   if (!preferences.morningBriefing[channel] || !goal || goal.date !== today || !Number.isFinite(goal.at)) return null;
   if (typeof goal.firstEntry !== "number" || !Number.isFinite(goal.firstEntry)) return null;
@@ -145,13 +174,14 @@ export function channelMorningBriefingNotification(
     ? formatIstanbulClock(catchUpAt)
     : null;
   const summary = typeof mealSummary === "string" ? mealSummary.trim() : "";
+  const note = typeof tomorrowNote === "string" ? tomorrowNote.trim() : "";
   return {
     key: `${today}:morning-briefing`,
     kind: "morningBriefing",
     dueAt,
     expiresAt,
     title: ui.notificationMessages.morningBriefingTitle,
-    body: ui.notificationMessages.morningBriefingBody(entryClock, exitClock, catchUpClock, summary || null),
+    body: ui.notificationMessages.morningBriefingBody(entryClock, exitClock, catchUpClock, summary || null, note || null),
   };
 }
 

@@ -1,8 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
 import { createNotificationRuntime } from "./notification-runtime";
 import { createNotificationStore, emptyNotificationAccount, type NotificationAccount, type NotificationStore } from "./notification-store";
-import { emptyWorkPlans } from "@/domain/rules/work-plan";
+import { changeWeekPlan, emptyWorkPlans } from "@/domain/rules/work-plan";
 import { defaultNotificationPreferences, type NotificationGoal } from "@/domain/rules/notifications";
+import type { AnnualLeaveSnapshotResult } from "./telegram-commands";
 import type { NotificationReport, NotificationSession, NotificationStatus } from "./notification-contract";
 import { createTelegram, DeliveryError } from "./telegram";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -1527,4 +1528,167 @@ test("Telegram hızlı sorgu komutları, 409 çakışması/pencere dolumu, plan 
     runtimePreempt.pause();
     runtime.pause();
   }
+});
+
+test("sabah özeti yarınki izin satırını arka planda yıllık izin çağırmadan ekler ve /izin tembel okunur", async () => {
+  const f = fixture();
+  const leavePlans = JSON.stringify(
+    changeWeekPlan(emptyWorkPlans(), "2026-10-19", [480, 480, 480, 0, 480, 0, 0], [], undefined, [3], []),
+  );
+  f.report.passages = [
+    { date: "2026-10-19", time: "09:00:00", direction: "in" },
+    { date: "2026-10-19", time: "17:00:00", direction: "out" },
+    { date: "2026-10-20", time: "09:00:00", direction: "in" },
+    { date: "2026-10-20", time: "17:00:00", direction: "out" },
+  ];
+
+  const delivered: { channel: string; title: string; body: string }[] = [];
+  let queuedUpdates: { updateId: number; chatId: string; chatType: string; text: string; date: number }[] = [];
+  let leaveReads = 0;
+  let expiredCount = 0;
+  let nextLeaveResponse: () => Promise<AnnualLeaveSnapshotResult> = async () => ({
+    kind: "ok",
+    data: {
+      source: "kkys",
+      fetchedAt: "2026-10-21T08:48:00.000Z",
+      summary: {
+        entitlementBasisDate: null,
+        seniorityYears: null,
+        earnedDays: 20,
+        usedDays: 5,
+        pendingApprovalDays: 0,
+        remainingDays: 15,
+        plannedDays: null,
+        remainingAfterPlannedDays: 15,
+        nextEarnDate: null,
+        unionLeaveRemainingDays: 0,
+        compTime: { earnedDays: 0, usedDays: 0, status: "", lastUseDate: null },
+      },
+      records: [
+        {
+          id: "rec-1",
+          leaveType: "Yıllık İzin",
+          requestedDate: null,
+          startDate: "2026-10-22",
+          endDate: "2026-10-22",
+          days: 1,
+          status: "approved",
+          statusLabel: "Onaylı",
+          isBulkAdjustment: false,
+        },
+      ],
+    },
+  });
+
+  const runtime = createNotificationRuntime({
+    ...f.deps,
+    onExpired: () => { expiredCount++; },
+    readMeal: async () => ({ summary: "Orman Kebabı", detail: "Ana yemek: Orman Kebabı" }),
+    readAnnualLeave: async () => {
+      leaveReads++;
+      return nextLeaveResponse();
+    },
+    pollTelegram: async () => {
+      const batch = queuedUpdates;
+      queuedUpdates = [];
+      return { messages: batch, nextOffset: batch.length > 0 ? Math.max(...batch.map(u => u.updateId)) + 1 : null };
+    },
+    sendNative: async (title, body) => { delivered.push({ channel: "native", title, body }); },
+    sendTelegram: async (_creds, title, body) => { delivered.push({ channel: "telegram", title, body }); },
+  });
+
+  f.time("08:30:00");
+  await runtime.sync(leavePlans);
+  await runtime.connectTelegram({});
+  await runtime.save({
+    ...defaultNotificationPreferences(),
+    morningBriefing: { native: true, telegram: false },
+    telegramCommands: true,
+  });
+
+  f.report.passages.push({ date: "2026-10-21", time: "08:47:00", direction: "in" });
+  f.time("08:48:00");
+  await runtime.refresh();
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  expect(leaveReads).toBe(0);
+  expect(delivered).toEqual([
+    {
+      channel: "native",
+      title: "Giriş alındı",
+      body: "08:47 giriş alındı · Çıkış 16:47\nÖğle: Orman Kebabı\nYarın: İzinli",
+    },
+  ]);
+
+  const epoch = Math.floor(at("08:49:00") / 1000);
+  f.time("08:49:00");
+  queuedUpdates = [{ updateId: 1, chatId: "12345", chatType: "private", text: "/izin", date: epoch }];
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(leaveReads).toBe(1);
+  expect(delivered.at(-1)).toEqual({
+    channel: "telegram",
+    title: "Yıllık izin",
+    body: "Kalan izin: 15 gün\nSıradaki izin: 22 Eki (1 gün) · Yarın başlıyor",
+  });
+
+  nextLeaveResponse = async () => ({ kind: "not-connected" });
+  queuedUpdates = [{ updateId: 2, chatId: "12345", chatType: "private", text: "/izin", date: epoch }];
+  await runtime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(delivered.at(-1)).toEqual({
+    channel: "telegram",
+    title: "Yıllık izin",
+    body: "Yıllık izin bağlantısı açık değil. Pofis’te Yıllık izin ekranından bağlandıktan sonra /izin kullanabilirsin.",
+  });
+
+  // Yıllık izin okunurken çalışma zamanı duraklatılırsa geciken yanıt gönderilmez.
+  const sentBeforePause = delivered.length;
+  let releaseStale!: (value: AnnualLeaveSnapshotResult) => void;
+  let startedStale!: () => void;
+  const staleGate = new Promise<void>(resolve => { startedStale = resolve; });
+  nextLeaveResponse = () => {
+    startedStale();
+    return new Promise<AnnualLeaveSnapshotResult>(resolve => { releaseStale = resolve; });
+  };
+  queuedUpdates = [{ updateId: 3, chatId: "12345", chatType: "private", text: "/izin", date: epoch }];
+  await runtime.tick();
+  await staleGate;
+  runtime.pause();
+  releaseStale({ kind: "not-connected" });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(delivered).toHaveLength(sentBeforePause);
+  expect(expiredCount).toBe(0);
+
+  // readAnnualLeave PDKS SESSION_EXPIRED fırlatırsa expire tetiklenir ve mesaj gönderilmez.
+  const fExp = fixture();
+  let expExpired = 0;
+  let expUpdates: { updateId: number; chatId: string; chatType: string; text: string; date: number }[] = [];
+  let expSent = 0;
+  const expRuntime = createNotificationRuntime({
+    ...fExp.deps,
+    onExpired: () => { expExpired++; },
+    readAnnualLeave: async () => {
+      throw Object.assign(new Error("Oturum sonlandı"), { code: "SESSION_EXPIRED" });
+    },
+    pollTelegram: async () => {
+      const batch = expUpdates;
+      expUpdates = [];
+      return { messages: batch, nextOffset: batch.length > 0 ? 10 : null };
+    },
+    sendTelegram: async () => { expSent++; },
+  });
+  await expRuntime.sync(plans);
+  await expRuntime.connectTelegram({});
+  await expRuntime.save({ ...defaultNotificationPreferences(), telegramCommands: true });
+  fExp.time("08:49:00");
+  await expRuntime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expUpdates = [{ updateId: 11, chatId: "12345", chatType: "private", text: "/izin", date: epoch }];
+  await expRuntime.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(expExpired).toBe(1);
+  expect(expSent).toBe(0);
+  expect(expRuntime.status().active).toBe(false);
 });

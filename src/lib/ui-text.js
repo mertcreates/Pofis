@@ -81,7 +81,7 @@ export const ui = {
     saved: "Bildirim tercihlerin kaydedildi.",
     reminders: "Hatırlatmalar",
     morningBriefingTitle: "Sabah özeti",
-    morningBriefingDescription: "İlk girişte çıkış saati ve öğle yemeği.",
+    morningBriefingDescription: "İlk girişte çıkış saati, öğle yemeği ve yarınki izin/tatil.",
     approachingTitle: "Hedef çıkışa yaklaşınca",
     approachingDescription: "",
     reachedTitle: "Hedef çıkış saatinde",
@@ -145,11 +145,16 @@ export const ui = {
     reachedWithWeeklyTitle: "Günlük ve haftalık hedefin tamamlandı",
     dailyMealTitle: "Bugünün yemeği",
     morningBriefingTitle: "Giriş alındı",
-    morningBriefingBody: (entryClock, exitClock, catchUpClock, mealSummary) => {
+    morningBriefingBody: (entryClock, exitClock, catchUpClock, mealSummary, tomorrowNote = /** @type {string | null} */ (null)) => {
       const exitPart = catchUpClock ? `Çıkış ${exitClock} (açıkla ${catchUpClock})` : `Çıkış ${exitClock}`;
-      const head = `${entryClock} giriş alındı · ${exitPart}`;
-      return mealSummary ? `${head}\nÖğle: ${mealSummary}` : head;
+      const lines = [`${entryClock} giriş alındı · ${exitPart}`];
+      if (mealSummary) lines.push(`Öğle: ${mealSummary}`);
+      if (tomorrowNote) lines.push(`Yarın: ${tomorrowNote}`);
+      return lines.join("\n");
     },
+    morningBriefingTomorrowLeave: "İzinli",
+    morningBriefingTomorrowHalfLeave: "Yarım gün izin",
+    morningBriefingTomorrowHalfHoliday: (name) => `${name} (yarım gün)`,
     testTitle: "Pofis bildirimi hazır",
     nativeTestBody: "Mesai hatırlatmaların burada görünecek.",
     telegramTestBody: "Mesai hatırlatmaların bu sohbete gelecek."
@@ -158,13 +163,23 @@ export const ui = {
     statusTitle: "Bugünkü durum",
     weekTitle: "Haftalık özet",
     mealTitle: "Bugünün yemeği",
+    leaveTitle: "Yıllık izin",
     helpTitle: "Kullanılabilir komutlar",
-    helpBody: "/durum — Bugünkü çalışma ve hedef çıkış\n/hafta — Haftalık toplam ve kalan hedef\n/yemek — Günün yemek menüsü",
+    helpBody: "/durum — Bugünkü çalışma ve hedef çıkış\n/hafta — Haftalık toplam ve kalan hedef\n/yemek — Günün yemek menüsü\n/izin — Kalan yıllık izin ve sıradaki izin",
     noReport: "Henüz mesai verisi alınamadı. Biraz sonra yeniden dene.",
     noPlannedWork: "Bugün planlı mesai yok.",
     targetComplete: "Bugünkü hedef tamamlandı.",
     mealEmpty: "Bugün için yemek menüsü bulunamadı.",
     mealUnavailable: "Yemek menüsü şu an alınamadı.",
+    leaveNotConnected: "Yıllık izin bağlantısı açık değil. Pofis’te Yıllık izin ekranından bağlandıktan sonra /izin kullanabilirsin.",
+    leaveAuthFailed: "Kayıtlı şifreyle yıllık izin doğrulaması yapılamadı. Pofis’te Yıllık izin ekranından giriş bilgilerini kontrol edip bağlanabilirsin.",
+    leaveSourceError: "Yıllık izin kaynağı bu hesap için otomatik doğrulanamadı. Pofis’te Yıllık izin ekranından kontrol edebilirsin.",
+    leaveUnavailable: "Yıllık izin bilgisi şu an alınamadı.",
+    leaveUpcoming: (range, days, statusLabel, relative) => {
+      const detail = statusLabel ? `${days} gün · ${statusLabel}` : `${days} gün`;
+      return relative ? `Sıradaki izin: ${range} (${detail}) · ${relative}` : `Sıradaki izin: ${range} (${detail})`;
+    },
+    leaveNoUpcoming: "Yaklaşan izin yok.",
   },
   notificationErrors: {
     invalidPreferences: (min, max) => `Bildirim tercihlerini kontrol et. Hatırlatma süresi ${min}–${max} dakika olmalı.`,

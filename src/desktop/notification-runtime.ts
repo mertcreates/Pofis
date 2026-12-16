@@ -6,6 +6,7 @@ import {
   channelMorningBriefingNotification,
   defaultNotificationPreferences,
   mealNotificationWindow,
+  morningBriefingTomorrowNote,
   NOTIFICATION_POLICY,
   readNotificationPreferences,
   type NotificationChannel,
@@ -20,10 +21,12 @@ import type { NotificationSession, NotificationReport, NotificationStatus } from
 import { DeliveryError, type TelegramCredentials, type TelegramPollResult } from "./telegram";
 import {
   formatTelegramHelpReply,
+  formatTelegramLeaveReply,
   formatTelegramMealReply,
   formatTelegramStatusReply,
   formatTelegramWeekReply,
   parseTelegramCommand,
+  type AnnualLeaveSnapshotResult,
 } from "./telegram-commands";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
 import { DEFAULT_MEAL_CITY, type MealCityId } from "@/lib/meals/cities";
@@ -40,6 +43,7 @@ type Dependencies = {
   readSession(signal: AbortSignal): Promise<NotificationSession | null>;
   readReport(from: string, to: string, signal: AbortSignal): Promise<unknown>;
   readMeal?(date: string, signal: AbortSignal, city?: MealCityId): Promise<MealSnapshot>;
+  readAnnualLeave?(signal: AbortSignal): Promise<AnnualLeaveSnapshotResult>;
   heartbeat?(signal: AbortSignal): Promise<void>;
   onExpired?(): void;
   onUnavailable?(): void;
@@ -223,6 +227,23 @@ export function createNotificationRuntime(deps: Dependencies) {
           const loaded = await loadTodayMeal(dateKey(now()), account?.preferences.mealCity ?? DEFAULT_MEAL_CITY);
           if (activePoll !== pollToken || !pollStillValid()) return;
           reply = formatTelegramMealReply(loaded.meal, loaded.unavailable);
+        } else if (command === "leave") {
+          let loaded: AnnualLeaveSnapshotResult;
+          if (!deps.readAnnualLeave) {
+            loaded = { kind: "unavailable" };
+          } else {
+            try {
+              loaded = await deps.readAnnualLeave(controller.signal);
+            } catch (error) {
+              if (current.generation === generation && (error as { code?: string } | null)?.code === "SESSION_EXPIRED") {
+                expire();
+                return;
+              }
+              loaded = { kind: "unavailable" };
+            }
+          }
+          if (activePoll !== pollToken || !pollStillValid()) return;
+          reply = formatTelegramLeaveReply(loaded, now());
         } else {
           if (!activeWeekReport() && !syncing) await refresh();
           if (activePoll !== pollToken || !pollStillValid()) return;
@@ -485,6 +506,7 @@ export function createNotificationRuntime(deps: Dependencies) {
         const dailyMealText = channel === "native"
           ? (mealForToday?.brief ?? mealForToday?.summary ?? null)
           : (mealForToday?.detail ?? mealForToday?.summary ?? null);
+        const tomorrowNote = morningBriefingTomorrowNote(currentToday, plans);
         const briefingEvent = channelMorningBriefingNotification(
           goal,
           mealSummaryForToday,
@@ -493,6 +515,7 @@ export function createNotificationRuntime(deps: Dependencies) {
           currentToday,
           now(),
           eligibleSince,
+          tomorrowNote,
         );
         const mesaiEvents = channelMesaiNotifications(goal, account.preferences, channel, currentToday, now(), eligibleSince);
         const mealEvent = dailyMealText
@@ -539,6 +562,7 @@ export function createNotificationRuntime(deps: Dependencies) {
             } else {
               const latestGoal = reportEvaluator.goal(activeWeekReport(), plans, now());
               if (event.kind === "morningBriefing") {
+                const latestTomorrowNote = morningBriefingTomorrowNote(latestToday, plans);
                 const latestBriefing = channelMorningBriefingNotification(
                   latestGoal,
                   mealSummaryForToday,
@@ -547,6 +571,7 @@ export function createNotificationRuntime(deps: Dependencies) {
                   latestToday,
                   now(),
                   eligibleSince,
+                  latestTomorrowNote,
                 );
                 stillValid = Boolean(
                   latestBriefing &&

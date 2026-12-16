@@ -557,6 +557,12 @@ test("connectAnnualLeave kayıtlı bilgileri kullanır ve kaynak hatasında hat�
     // PDKS kurtarma akışı çalışmayı sürdürür ve recoverWithSession workPlanSession bilgisini döndürür
     expect(await runtime.recover()).toBe(true);
     expect(calls).toContain("POST /api/annual-leave/connect");
+
+    // Verilen AbortSignal iptal edildiğinde yıllık izin isteği düşürülür ve hatırlama kaydı korunur
+    const controller = new AbortController();
+    controller.abort();
+    await expect(runtime.connectAnnualLeave(undefined, controller.signal)).rejects.toThrow();
+    expect(await f.store.load()).toEqual(credentials);
   } finally {
     runtime.stop();
     await f.cleanup();

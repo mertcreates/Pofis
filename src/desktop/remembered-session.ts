@@ -274,14 +274,17 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       disabled = true;
       return enqueue(async () => { await store.clear(); await request("DELETE"); });
     },
-    async connectAnnualLeave(source?: "auto" | AnnualLeaveSourceId) {
+    async connectAnnualLeave(source?: "auto" | AnnualLeaveSourceId, signal?: AbortSignal) {
       if (stopped) return { connected: false as const, hasRemembered: false as const };
+      signal?.throwIfAborted();
       let credentials: Credentials | null;
       try {
         credentials = await store.load();
       } catch {
+        signal?.throwIfAborted();
         return { connected: false as const, hasRemembered: false as const };
       }
+      signal?.throwIfAborted();
       if (!credentials) return { connected: false as const, hasRemembered: false as const };
       try {
         const body =
@@ -292,6 +295,7 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body,
+          ...(signal ? { signal } : {}),
         }, (input, options) => fetch(String(input), options ?? {}));
         return { connected: true as const, hasRemembered: true as const, payload };
       } finally {

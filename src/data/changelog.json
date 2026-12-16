@@ -10,6 +10,7 @@
       "Yenilenen yemek menüsü: Ana yemek, vejetaryen, çorba, yan yemek, salata ve tatlı kategorileri 260’tan fazla özgün yerel fotoğrafla görsel kartlarda sunuluyor; çok seçenekli karolarda yemekler arasında anında geçiş yapabilir, tıklayarak büyük önizleme açabilirsin.",
       "Yemek menüsünde şehir seçimi: İstanbul’a ek olarak Ankara, İzmir, Antalya, Çukurova, Diyarbakır, Erzurum ve Trabzon menülerini seçebilirsin; seçimin Yemek menüsü, Pofi Mini ve yemek bildirimleri arasında eşzamanlı saklanır. Pofi Mini ve masaüstü bildirimleri menüyü ana yemek, çorba ve yan yemek satırlarıyla derli toplu gösterir.",
       "Canlı bildirim önizlemesi: Her hatırlatma satırındaki Örnek düğmesiyle Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre yerinde inceleyebilirsin.",
+      "Telegram /izin ve sabah özeti hatırlatması: Bağlı Telegram sohbetinden /izin yazarak kalan iznini ve sıradaki iznini görebilir; yarın planlı izin veya resmî tatil olduğunda sabah özetinde ek hatırlatma satırı alabilirsin.",
       "Güncel resmî tatiller: 2026–2028 Türkiye resmî tatilleri ve arife günleri otomatik güncellenir."
     ],
     "fixes": [

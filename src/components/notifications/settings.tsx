@@ -70,7 +70,13 @@ export function buildNotificationPreview(
     case "morningBriefing":
       return {
         title: ui.notificationMessages.morningBriefingTitle,
-        body: ui.notificationMessages.morningBriefingBody("09:00", "17:00", null, formatMealSummary(PREVIEW_MEAL_SAMPLE)),
+        body: ui.notificationMessages.morningBriefingBody(
+          "09:00",
+          "17:00",
+          null,
+          formatMealSummary(PREVIEW_MEAL_SAMPLE),
+          "Cumhuriyet Bayramı",
+        ),
         time: "09:00",
         channels: ["native", "telegram"],
       };
@@ -463,7 +469,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                 <p>{ui.notifications.telegramCommandsDescription}</p>
               </div>
               <div className="notification-command-list">
-                {["/durum", "/hafta", "/yemek"].map(command => <code key={command}>{command}</code>)}
+                {["/durum", "/hafta", "/yemek", "/izin"].map(command => <code key={command}>{command}</code>)}
               </div>
               <div className="notification-event-footer">
                 <label className="notification-channel-switch">

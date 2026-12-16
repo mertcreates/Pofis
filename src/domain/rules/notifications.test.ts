@@ -6,8 +6,10 @@ import {
   defaultNotificationPreferences,
   isValidNotificationClock,
   mesaiNotifications,
+  morningBriefingTomorrowNote,
   readNotificationPreferences,
 } from "./notifications";
+import { changeWeekPlan, emptyWorkPlans } from "./work-plan";
 
 const at = (clock: string) => Date.parse(`2026-10-21T${clock}+03:00`);
 const goal = { date: "2026-10-21", at: at("17:00:00") };
@@ -265,4 +267,104 @@ test("giriş alındığında günün özeti çıkış, açık kapatma ve varsa y
   // Günlük hedef girişten 1 saat sonraysa pencere goal.at anında kapanır.
   const shortGoal = { date: goal.date, firstEntry: at("16:00:00"), at: at("16:45:00") };
   expect(channelMorningBriefingNotification(shortGoal, null, briefingOn, "telegram", goal.date, at("16:45:00"), at("08:00:00"))).toBeNull();
+
+  // Yarın notu yalnızca yerel plan ve resmî tatil kurallarına göre üretilir.
+  expect(
+    channelMorningBriefingNotification(
+      baseGoal,
+      "Izgara Köfte",
+      briefingOn,
+      "telegram",
+      goal.date,
+      at("08:48:00"),
+      at("08:00:00"),
+      "İzinli",
+    )?.body,
+  ).toBe("08:47 giriş alındı · Çıkış 17:17 (açıkla 17:32)\nÖğle: Izgara Köfte\nYarın: İzinli");
+  expect(
+    channelMorningBriefingNotification(
+      baseGoal,
+      null,
+      briefingOn,
+      "telegram",
+      goal.date,
+      at("08:48:00"),
+      at("08:00:00"),
+      "Cumhuriyet Bayramı",
+    )?.body,
+  ).toBe("08:47 giriş alındı · Çıkış 17:17 (açıkla 17:32)\nYarın: Cumhuriyet Bayramı");
+});
+
+test("morningBriefingTomorrowNote planlı tam/yarım izinleri, resmî tatilleri ve geçersiz kılmaları doğru çözer", () => {
+  const defaults = emptyWorkPlans();
+  expect(morningBriefingTomorrowNote("2026-10-28", defaults)).toBe("Cumhuriyet Bayramı");
+  expect(morningBriefingTomorrowNote("2026-10-27", defaults)).toBe("Cumhuriyet Bayramı Arifesi (yarım gün)");
+  expect(morningBriefingTomorrowNote("2026-10-27", null)).toBe("Cumhuriyet Bayramı Arifesi (yarım gün)");
+  expect(morningBriefingTomorrowNote("2026-10-28", undefined)).toBe("Cumhuriyet Bayramı");
+  expect(morningBriefingTomorrowNote("2026-10-23", defaults)).toBeNull();
+
+  const overriddenHolidays = changeWeekPlan(
+    defaults,
+    "2026-10-26",
+    [480, 480, 480, 480, 480, 0, 0],
+    [],
+    undefined,
+    [],
+    [],
+  );
+  expect(morningBriefingTomorrowNote("2026-10-28", overriddenHolidays)).toBeNull();
+  expect(morningBriefingTomorrowNote("2026-10-27", overriddenHolidays)).toBeNull();
+
+  const fullOnArife = changeWeekPlan(
+    defaults,
+    "2026-10-26",
+    [480, 480, 0, 0, 480, 0, 0],
+    [],
+    undefined,
+    [2, 3],
+    [],
+  );
+  expect(morningBriefingTomorrowNote("2026-10-27", fullOnArife)).toBe("İzinli");
+
+  const fullLeaveWeek = changeWeekPlan(
+    defaults,
+    "2026-10-19",
+    [480, 480, 480, 0, 480, 0, 0],
+    [],
+    undefined,
+    [3],
+    [],
+  );
+  expect(morningBriefingTomorrowNote("2026-10-21", fullLeaveWeek)).toBe("İzinli");
+
+  const halfLeaveWeek = changeWeekPlan(
+    defaults,
+    "2026-10-19",
+    [480, 480, 480, 240, 480, 0, 0],
+    [],
+    undefined,
+    [],
+    [3],
+  );
+  expect(morningBriefingTomorrowNote("2026-10-21", halfLeaveWeek)).toBe("Yarım gün izin");
+
+  // Yıl geçişi (31 Ara -> 1 Oca), Pazar -> Pazartesi normal/arife günleri, weekZeroOpenDays ve tatilin kapalı şablon günleri:
+  expect(morningBriefingTomorrowNote("2026-12-31", defaults)).toBe("Yılbaşı");
+  expect(morningBriefingTomorrowNote("2026-10-25", defaults)).toBeNull();
+  expect(morningBriefingTomorrowNote("2027-03-07", defaults)).toBe("Ramazan Bayramı Arifesi (yarım gün)");
+  expect(morningBriefingTomorrowNote("bad-date", defaults)).toBeNull();
+
+  const zeroOpenOnHoliday = {
+    defaultPlan: defaults.defaultPlan,
+    weekOverrides: { "2026-10-26": [480, 480, 240, 0, 480, 0, 0] as const },
+    weekZeroOpenDays: { "2026-10-26": [3] },
+  };
+  expect(morningBriefingTomorrowNote("2026-10-28", zeroOpenOnHoliday)).toBeNull();
+
+  const thursdayOffTemplate = {
+    defaultPlan: [480, 480, 480, 0, 480, 0, 0] as const,
+    weekOverrides: {},
+  };
+  expect(morningBriefingTomorrowNote("2026-10-28", thursdayOffTemplate)).toBeNull();
+  expect(morningBriefingTomorrowNote("2026-10-28", null)).toBe("Cumhuriyet Bayramı");
 });
