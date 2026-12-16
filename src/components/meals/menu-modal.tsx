@@ -14,6 +14,10 @@ import { DishPreviewPopover } from "./dish-preview-popover";
 import { MealMenuSkeleton } from "./menu-skeleton";
 import "./menu.css";
 
+const SOURCE_HOVER_OPEN_DELAY_MS = 380;
+const SOURCE_HOVER_SKIP_DELAY_MS = 100;
+const SOURCE_HOVER_CLOSE_DELAY_MS = 200;
+
 const fullDayFormatter = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
 
 function formatMealDate(date: string) {
@@ -76,25 +80,37 @@ function DishTrigger({
 function MainFocusCard({
   name,
   isVegetarian = false,
+  isFeature = false,
+  calorie = null,
   viewProps,
 }: {
   name: string;
   isVegetarian?: boolean;
+  isFeature?: boolean;
+  calorie?: number | null;
   viewProps: Omit<MealTrayViewProps, "meal">;
 }) {
   const image = viewProps.getImage(name);
   const isActive = viewProps.activeDish === name;
   const isPinned = viewProps.pinnedDish === name;
+  const showCalorie = !isVegetarian && calorie != null;
+  const hasInlineMeta = isVegetarian || showCalorie;
+  const modifier = isVegetarian
+    ? " meal-main-focus-card--vertical meal-main-focus-card--vjt"
+    : isFeature
+      ? " meal-main-focus-card--feature"
+      : " meal-main-focus-card--vertical";
   const copy = (
-    <span className="meal-main-focus-copy">
+    <span className={`meal-main-focus-copy${hasInlineMeta ? " meal-main-focus-copy--row" : ""}`}>
       <span className="meal-main-focus-name">{name}</span>
       {isVegetarian && <span className="meal-vjt-badge">{ui.mealLabels.vegetarian}</span>}
+      {showCalorie && <span className="meal-calorie">{calorie} {ui.units.calorie}</span>}
     </span>
   );
 
   if (!image) {
     return (
-      <div className={`meal-main-focus-card meal-main-focus-card--plain${isVegetarian ? " meal-main-focus-card--vjt" : ""}`}>
+      <div className={`meal-main-focus-card meal-main-focus-card--plain${modifier}`}>
         {copy}
       </div>
     );
@@ -103,20 +119,16 @@ function MainFocusCard({
   return (
     <button
       type="button"
-      className={`meal-main-focus-card${isVegetarian ? " meal-main-focus-card--vjt" : ""}${isActive ? " is-preview-active" : ""}`}
+      className={`meal-main-focus-card${modifier}${isActive ? " is-preview-active" : ""}`}
       data-dish-preview={name}
       aria-pressed={isPinned}
       onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, "bottom")}
-      onPointerEnter={(event) => viewProps.onDishPointerEnter?.(name, event.currentTarget, "bottom", event.pointerType)}
-      onPointerLeave={(event) => viewProps.onDishPointerLeave?.(event.pointerType)}
-      onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, "bottom")}
-      onBlur={(event) => viewProps.onDishBlur?.(event)}
     >
       <img
         className="meal-main-focus-thumb"
         src={image.src}
-        width={56}
-        height={42}
+        width={isFeature ? 132 : 280}
+        height={isFeature ? 92 : 210}
         alt=""
         decoding="async"
         onError={() => viewProps.onImageError?.(image.src)}
@@ -125,6 +137,160 @@ function MainFocusCard({
     </button>
   );
 }
+
+function SideTileCard({
+  side,
+  label,
+  preferredSide,
+  layout = "vertical",
+  selectedIndex,
+  onSelectItem,
+  viewProps,
+}: {
+  side: MealSide;
+  label: string;
+  preferredSide: "top" | "bottom";
+  layout?: "vertical" | "horizontal";
+  selectedIndex: number | undefined;
+  onSelectItem: (index: number) => void;
+  viewProps: Omit<MealTrayViewProps, "meal">;
+}) {
+  const layoutClass = layout === "horizontal" ? " meal-side-tile--horizontal" : "";
+  const isSoup = side.kind === "soup";
+  const lookupOpts = isSoup ? { soup: true } : undefined;
+  const resolvedItems = side.items.map((name) => ({
+    name,
+    image: viewProps.getImage(name, lookupOpts),
+  }));
+
+  if (resolvedItems.length === 1) {
+    const entry = resolvedItems[0]!;
+    const meta = (
+      <span className="meal-side-tile-meta">
+        <span className="meal-side-label">{label}</span>
+        {side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
+      </span>
+    );
+    if (!entry.image) {
+      return (
+        <div className={`meal-side-tile meal-side-tile--${side.kind} meal-side-tile--plain${layoutClass}`}>
+          <div className="meal-side-tile-body">
+            {meta}
+            <span className="meal-side-tile-name meal-dish-plain">{entry.name}</span>
+          </div>
+        </div>
+      );
+    }
+    const isActive = viewProps.activeDish === entry.name;
+    const isPinned = viewProps.pinnedDish === entry.name;
+    return (
+      <button
+        type="button"
+        className={`meal-side-tile meal-side-tile--${side.kind} meal-side-tile--interactive meal-dish-trigger${layoutClass}${isActive ? " is-preview-active" : ""}`}
+        data-dish-preview={entry.name}
+        aria-pressed={isPinned}
+        onClick={(event) => viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide)}
+      >
+        <img
+          className="meal-side-tile-thumb"
+          src={entry.image.src}
+          width={280}
+          height={210}
+          alt=""
+          decoding="async"
+          onError={() => viewProps.onImageError?.(entry.image!.src)}
+        />
+        <span className="meal-side-tile-body">
+          {meta}
+          <span className="meal-side-tile-name">{entry.name}</span>
+        </span>
+      </button>
+    );
+  }
+
+  const firstImageIndex = resolvedItems.findIndex((entry) => entry.image !== null);
+  const matchedPreviewIndex = resolvedItems.findIndex(
+    (entry) =>
+      entry.image !== null &&
+      (viewProps.activeDish === entry.name || viewProps.pinnedDish === entry.name),
+  );
+  const activeIndex =
+    selectedIndex !== undefined && resolvedItems[selectedIndex]?.image
+      ? selectedIndex
+      : matchedPreviewIndex >= 0
+        ? matchedPreviewIndex
+        : firstImageIndex >= 0
+          ? firstImageIndex
+          : 0;
+  const activeEntry = resolvedItems[activeIndex] ?? resolvedItems[0]!;
+
+  return (
+    <div className={`meal-side-tile meal-side-tile--${side.kind}${layoutClass}${!activeEntry?.image ? " meal-side-tile--plain" : ""}`}>
+      {activeEntry?.image && (
+        <button
+          type="button"
+          className="meal-side-tile-media"
+          data-dish-tile-media="1"
+          aria-label={activeEntry.name}
+          onClick={(event) => viewProps.onDishClick?.(activeEntry.name, event.currentTarget, preferredSide)}
+        >
+          <img
+            className="meal-side-tile-thumb"
+            src={activeEntry.image.src}
+            width={280}
+            height={210}
+            alt=""
+            decoding="async"
+            onError={() => viewProps.onImageError?.(activeEntry.image!.src)}
+          />
+        </button>
+      )}
+      <div className="meal-side-tile-body">
+        <div className="meal-side-tile-meta">
+          <span className="meal-side-label">{label}</span>
+          {side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
+        </div>
+        <div className="meal-side-tile-list">
+          {resolvedItems.map((entry, entryIndex) => {
+            if (!entry.image) {
+              return (
+                <span className="meal-side-item meal-side-item--plain meal-dish-plain" key={`${entry.name}-${entryIndex}`}>
+                  <span className="meal-side-item-dot" aria-hidden="true" />
+                  <span className="meal-side-item-text">{entry.name}</span>
+                </span>
+              );
+            }
+            const isActive = viewProps.activeDish === entry.name;
+            const isPinned = viewProps.pinnedDish === entry.name;
+            const isSelected = entryIndex === activeIndex;
+            return (
+              <button
+                type="button"
+                key={`${entry.name}-${entryIndex}`}
+                className={`meal-side-item meal-dish-trigger${isSelected ? " is-tile-selected" : ""}${isActive ? " is-preview-active" : ""}`}
+                data-dish-preview={entry.name}
+                aria-pressed={isPinned}
+                onClick={(event) => {
+                  onSelectItem(entryIndex);
+                  viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide);
+                }}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") onSelectItem(entryIndex);
+                }}
+                onFocus={() => onSelectItem(entryIndex)}
+              >
+                <span className="meal-side-item-dot" aria-hidden="true" />
+                <span className="meal-side-item-text">{entry.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const PRIMARY_SIDE_KINDS = new Set<MealSide["kind"]>(["soup", "accompaniment"]);
 
 const SIDE_ORDER: readonly {
   kind: MealSide["kind"];
@@ -139,9 +305,15 @@ const SIDE_ORDER: readonly {
 ];
 
 /**
- * Pure presentation of a day's meal tray using the simplified two-region hierarchy.
+ * Pure presentation of a day's meal tray using visual hero cards and category photo tiles.
  */
 export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
+  const [selectedTileItem, setSelectedTileItem] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setSelectedTileItem({});
+  }, [meal]);
+
   if (meal.kind === "source") {
     return (
       <section className="meal-source-menu" aria-label={ui.mealLabels.list}>
@@ -178,53 +350,72 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
       .filter((item) => item.kind === entry.kind)
       .map((side) => ({ ...entry, side })),
   );
-  const singleMainGrid = meal.mains.length <= 1;
+  const primarySides = orderedSides.filter(({ side }) => PRIMARY_SIDE_KINDS.has(side.kind));
+  const secondarySides = orderedSides.filter(({ side }) => !PRIMARY_SIDE_KINDS.has(side.kind));
+  const splitSides = primarySides.length > 0 && secondarySides.length > 0 && orderedSides.length >= 4;
+  const mainCardCount = meal.mains.length + (meal.vegetarian ? 1 : 0);
+  const isSingleFeature = meal.mains.length <= 1 && !meal.vegetarian;
+  const focusGridClass =
+    mainCardCount <= 1
+      ? "meal-main-focus-grid meal-main-focus-grid--single"
+      : mainCardCount === 3
+        ? "meal-main-focus-grid meal-main-focus-grid--three"
+        : "meal-main-focus-grid";
+
+  const renderSideTile = (
+    { side, preferredSide, useAlongsideLabel }: (typeof orderedSides)[number],
+    rowIndex: number,
+    prefix: string,
+    layout: "vertical" | "horizontal",
+  ) => {
+    const label = useAlongsideLabel ? ui.mealLabels.alongside : side.label;
+    const tileKey = `${prefix}-${side.kind}-${rowIndex}`;
+    return (
+      <SideTileCard
+        key={tileKey}
+        side={side}
+        label={label}
+        preferredSide={preferredSide}
+        layout={layout}
+        selectedIndex={selectedTileItem[tileKey]}
+        onSelectItem={(index) => setSelectedTileItem((current) => ({ ...current, [tileKey]: index }))}
+        viewProps={viewProps}
+      />
+    );
+  };
 
   return (
     <section className="meal-tray" aria-label={ui.mealLabels.menu}>
       <section className="meal-main-group" aria-label={ui.mealLabels.mains}>
-        <div className="meal-main-header">
-          <div className="meal-main-heading-copy">
-            <span className="meal-main-label">{ui.mealLabels.main}</span>
-          </div>
-          {meal.mainCalorie !== null && <span className="meal-calorie">{meal.mainCalorie} {ui.units.calorie}</span>}
-        </div>
-        <div className={`meal-main-focus-grid${singleMainGrid ? " meal-main-focus-grid--single" : ""}`}>
+        <div className={focusGridClass}>
           {meal.mains.map((name, index) => (
-            <MainFocusCard key={`${name}-${index}`} name={name} viewProps={viewProps} />
+            <MainFocusCard
+              key={`${name}-${index}`}
+              name={name}
+              isFeature={isSingleFeature}
+              calorie={meal.mains.length === 1 ? meal.mainCalorie : null}
+              viewProps={viewProps}
+            />
           ))}
           {meal.vegetarian && (
             <MainFocusCard name={meal.vegetarian.name} isVegetarian viewProps={viewProps} />
           )}
         </div>
       </section>
-      <section className="meal-sides-list" aria-label={ui.mealLabels.list}>
-        {orderedSides.map(({ side, preferredSide, useAlongsideLabel }, rowIndex) => {
-          const label = useAlongsideLabel ? ui.mealLabels.alongside : side.label;
-          return (
-            <div
-              className={`meal-side-row meal-side-row--${side.kind}${side.calorie === null ? " meal-side-row--no-cal" : ""}`}
-              key={`${side.kind}-${rowIndex}`}
-            >
-              <span className="meal-side-label">{label}</span>
-              <span className="meal-side-items">
-                {side.items.map((item, index) => (
-                  <Fragment key={`${item}-${index}`}>
-                    {index > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
-                    <DishTrigger
-                      name={item}
-                      preferredSide={preferredSide}
-                      isSoup={side.kind === "soup"}
-                      viewProps={viewProps}
-                    />
-                  </Fragment>
-                ))}
-              </span>
-              {side.calorie !== null && <span className="meal-calorie">{side.calorie} {ui.units.calorie}</span>}
-            </div>
-          );
-        })}
-      </section>
+      {splitSides ? (
+        <div className="meal-sides-stack">
+          <section className="meal-sides-grid meal-sides-grid--primary" data-count={primarySides.length} aria-label={ui.mealLabels.alongside}>
+            {primarySides.map((entry, rowIndex) => renderSideTile(entry, rowIndex, "primary", "horizontal"))}
+          </section>
+          <section className="meal-sides-grid meal-sides-grid--secondary" data-count={secondarySides.length} aria-label={ui.mealLabels.list}>
+            {secondarySides.map((entry, rowIndex) => renderSideTile(entry, rowIndex, "secondary", "vertical"))}
+          </section>
+        </div>
+      ) : (
+        <section className="meal-sides-grid" data-count={orderedSides.length} aria-label={ui.mealLabels.list}>
+          {orderedSides.map((entry, rowIndex) => renderSideTile(entry, rowIndex, "all", "vertical"))}
+        </section>
+      )}
     </section>
   );
 }
@@ -251,6 +442,8 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
   const pointerInPopoverRef = useRef(false);
   const pinnedRef = useRef<PreviewTarget | null>(null);
   pinnedRef.current = pinnedPreview;
+  const hoverPreviewRef = useRef<PreviewTarget | null>(null);
+  hoverPreviewRef.current = hoverPreview;
 
   const clearHoverTimers = useCallback(() => {
     if (hoverOpenTimerRef.current !== null) {
@@ -311,7 +504,7 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(".meal-dish-popover") || target.closest("[data-dish-preview]")) return;
+      if (target.closest(".meal-dish-popover") || target.closest("[data-dish-preview]") || target.closest("[data-dish-tile-media]")) return;
       closePreview();
     };
 
@@ -344,9 +537,10 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     const currentPin = pinnedRef.current;
     if (currentPin && (currentPin.dish !== dish || currentPin.anchor !== anchor)) return;
     clearHoverTimers();
+    const delay = hoverPreviewRef.current ? SOURCE_HOVER_SKIP_DELAY_MS : SOURCE_HOVER_OPEN_DELAY_MS;
     hoverOpenTimerRef.current = setTimeout(() => {
       setHoverPreview({ dish, anchor, preferredSide });
-    }, 160);
+    }, delay);
   }, [clearHoverTimers]);
 
   const handleDishPointerLeave = useCallback((pointerType: string) => {
@@ -354,7 +548,7 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     clearHoverTimers();
     hoverCloseTimerRef.current = setTimeout(() => {
       if (!pointerInPopoverRef.current) setHoverPreview(null);
-    }, 140);
+    }, SOURCE_HOVER_CLOSE_DELAY_MS);
   }, [clearHoverTimers]);
 
   const handleDishFocus = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => {
@@ -384,7 +578,7 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     clearHoverTimers();
     hoverCloseTimerRef.current = setTimeout(() => {
       if (!pointerInPopoverRef.current) setHoverPreview(null);
-    }, 140);
+    }, SOURCE_HOVER_CLOSE_DELAY_MS);
   }, [clearHoverTimers]);
 
   const busy = state.kind === "loading";

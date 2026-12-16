@@ -51,7 +51,7 @@ test("collectMenuSoupNames yapılandırılmış menüdeki çorba adlarını topl
   expect([...collectMenuSoupNames(null)]).toEqual([]);
 });
 
-test("MealTrayView gerçek menüde iki bölgeli düzeni, noktalı tetikleyicileri, kısaltmaları ve genel öğe sade metnini korur", () => {
+test("MealTrayView gerçek menüde görsel odak kartlarını, kategori karolarını, kısaltmaları ve genel öğe sade metnini korur", () => {
   const oct19 = presentMeal(sampleOct19);
   const html19 = load(renderToStaticMarkup(
     <MealTrayView
@@ -70,44 +70,72 @@ test("MealTrayView gerçek menüde iki bölgeli düzeni, noktalı tetikleyiciler
     "/meals/bafra-pidesi.webp",
     "/meals/bezelye.webp",
   ]);
+  expect(html19(".meal-main-header")).toHaveLength(0);
+  expect(html19(".meal-main-group .meal-calorie")).toHaveLength(0);
+  expect(html19(".meal-main-focus-grid--three")).toHaveLength(1);
+  expect(html19(".meal-main-focus-card--vertical")).toHaveLength(3);
   expect(html19(".meal-main-focus-card--vjt .meal-vjt-badge").text()).toBe("Vejetaryen");
 
-  // Yan yemekler tekdüzen listede akar; tekrarlanan kamera ikonu yoktur.
-  expect(html19(".meal-sides-list .meal-side-row")).toHaveLength(5);
+  // Yan yemekler 2 yatay (Çorba + Yanında) ve 3 dikey (Diğer, Salata, Tatlı/içecek) karoda akar; eski pill ve tekrarlanan kamera ikonu yoktur.
+  expect(html19('.meal-sides-grid--primary[data-count="2"] .meal-side-tile--horizontal')).toHaveLength(2);
+  expect(html19('.meal-sides-grid--secondary[data-count="3"] .meal-side-tile')).toHaveLength(3);
+  expect(html19('.meal-sides-grid--secondary .meal-side-tile--horizontal')).toHaveLength(0);
+  expect(html19(".meal-side-pill")).toHaveLength(0);
+  expect(html19(".meal-side-tile-list .meal-side-item")).toHaveLength(7);
   expect(html19(".meal-dish-cam-icon")).toHaveLength(0);
 
   const activeSoup = html19('button.meal-dish-trigger[data-dish-preview="Ezogelin Çorba"]');
   expect(activeSoup).toHaveLength(1);
+  expect(activeSoup.hasClass("meal-side-tile--interactive")).toBe(true);
+  expect(activeSoup.find("img.meal-side-tile-thumb").attr("src")).toBe("/meals/ezogelin-corba.webp");
   expect(activeSoup.attr("aria-pressed")).toBe("true");
   expect(activeSoup.hasClass("is-preview-active")).toBe(true);
 
-  for (const dish of ["Bulgur Pilavı", "Zeytinyağlı Yaprak Sarma", "Tiramisu", "K.Lahana Salata", "Limon"]) {
-    const trigger = html19(`.meal-sides-list button.meal-dish-trigger[data-dish-preview="${dish}"]`);
+  for (const dish of ["Bulgur Pilavı", "Zeytinyağlı Yaprak Sarma", "Tiramisu", "İçecek", "K.Lahana Salata", "Limon"]) {
+    const trigger = html19(`.meal-sides-grid button.meal-dish-trigger[data-dish-preview="${dish}"]`);
     expect(trigger).toHaveLength(1);
   }
 
-  // K.Lahana kısaltması bozulmamalı, İçecek sade metin kalmalı.
+  // K.Lahana kısaltması bozulmamalı, İçecek etkileşimli önizleme açmalıdır.
   expect(html19('button.meal-dish-trigger[data-dish-preview="K.Lahana Salata"]').text()).toBe("K.Lahana Salata");
-  expect(html19('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(0);
-  expect(html19(".meal-side-row--dessert .meal-dish-plain").text()).toBe("İçecek");
+  expect(html19('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(1);
 
-  // 20 Ekim menüsünde Meyve ve İçecek sade metin, Cacık/Enginar/Göbek etkileşimli olmalı.
+  // 20 Ekim menüsünde Meyve ve İçecek etkileşimli önizlemeye sahip olmalı, Cacık/Enginar/Göbek korunmalıdır.
   const oct20 = presentMeal(sampleOct20);
   const html20 = load(renderToStaticMarkup(
     <MealTrayView meal={oct20} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
   ));
-  expect(html20(".meal-side-row--dessert .meal-dish-plain").map((_, el) => html20(el).text()).get()).toEqual([
-    "Meyve",
-    "İçecek",
-  ]);
+  expect(html20('button.meal-dish-trigger[data-dish-preview="Meyve"]')).toHaveLength(1);
+  expect(html20('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(1);
   expect(html20('button.meal-dish-trigger[data-dish-preview="Zeytinyağlı Enginar"]')).toHaveLength(1);
 
-  // Görseli çözülemeyen ana yemek bozuk img veya buton olmadan sade karta düşer.
+  // Katalogda yer almayan genel kalemler (Tatlı, Karışık Yeşillik) buton olmadan sade metin kalır; Salata Büfe yerel görseline çözülür.
+  const genericSourceMenu = presentMeal({
+    date: "2026-12-16",
+    city: "ANKARA",
+    dishes: [
+      { name: "TATLI", calorie: null },
+      { name: "KARIŞIK YEŞİLLİK", calorie: null },
+      { name: "SALATA BÜFE", calorie: null },
+    ],
+  });
+  const genericHtml = load(renderToStaticMarkup(
+    <MealTrayView meal={genericSourceMenu} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
+  ));
+  expect(genericHtml(".meal-dish-plain").map((_, el) => genericHtml(el).text()).get()).toEqual([
+    "Tatlı",
+    "Karışık Yeşillik",
+  ]);
+  expect(genericHtml("button[data-dish-preview]")).toHaveLength(1);
+  expect(genericHtml('button.meal-dish-trigger[data-dish-preview="Salata Büfe"]')).toHaveLength(1);
+
+  // Görseli çözülemeyen ana yemek ve yan kategoriler bozuk img veya buton olmadan sade karta düşer.
   const plainMainsHtml = load(renderToStaticMarkup(
     <MealTrayView meal={oct19} getImage={() => null} activeDish={null} pinnedDish={null} />,
   ));
   expect(plainMainsHtml(".meal-main-focus-card--plain")).toHaveLength(3);
-  expect(plainMainsHtml(".meal-main-focus-card img")).toHaveLength(0);
+  expect(plainMainsHtml(".meal-side-tile--plain")).toHaveLength(5);
+  expect(plainMainsHtml("img")).toHaveLength(0);
   expect(plainMainsHtml("button[data-dish-preview]")).toHaveLength(0);
 });
 
@@ -129,6 +157,9 @@ test("MealMenuModal tarih seçici ve haftalık anahtar olmadan yalnızca bugün�
   expect(html(".meal-view-switch")).toHaveLength(0);
   expect(html(".meal-week-days")).toHaveLength(0);
   expect(html(".meal-menu-skeleton")).toHaveLength(1);
+  expect(html(".meal-menu-skeleton .meal-main-header")).toHaveLength(0);
+  expect(html('.meal-menu-skeleton .meal-sides-grid--primary[data-count="2"] .meal-side-tile--horizontal')).toHaveLength(2);
+  expect(html('.meal-menu-skeleton .meal-sides-grid--secondary[data-count="3"] .meal-side-tile')).toHaveLength(3);
 });
 
 test("MealTrayView diğer şehir menülerinde bölünmüş yemek tetikleyicileri, ayrıştırılmış kalori ve seçim satırı üretir", () => {
@@ -182,11 +213,11 @@ test("MealTrayView çorba satırında Çorba sözcüğü olmayan adları yerel �
       pinnedDish={null}
     />,
   ));
-  expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
-  expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Kremalı Mantar"]')).toHaveLength(1);
+  expect(html('.meal-side-tile--soup button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
+  expect(html('.meal-side-tile--soup button.meal-dish-trigger[data-dish-preview="Kremalı Mantar"]')).toHaveLength(1);
 });
 
-test("MealTrayView bölge menüsünü odak kartı ve yan yemek satırlarıyla sunar ve aynı türde birden çok satırı korur", () => {
+test("MealTrayView tek ana yemekli bölge menüsünü yatay öne çıkan kart ve kategori karolarıyla sunar", () => {
   const ankara = presentMeal({
     date: "2026-12-16",
     city: "ANKARA",
@@ -206,15 +237,43 @@ test("MealTrayView bölge menüsünü odak kartı ve yan yemek satırlarıyla su
       pinnedDish={null}
     />,
   ));
-  expect(ankaraHtml(".meal-main-focus-card img.meal-main-focus-thumb").attr("src")).toBe("/meals/tavuk-doner.webp");
-  expect(ankaraHtml(".meal-main-header .meal-calorie").text()).toBe("365 kcal");
-  expect(ankaraHtml(".meal-sides-list .meal-side-label").map((_, el) => ankaraHtml(el).text()).get()).toEqual([
+  expect(ankaraHtml(".meal-main-header")).toHaveLength(0);
+  expect(ankaraHtml(".meal-main-focus-card--feature img.meal-main-focus-thumb").attr("src")).toBe("/meals/tavuk-doner.webp");
+  expect(ankaraHtml(".meal-main-focus-card--feature .meal-calorie").text()).toBe("365 kcal");
+  expect(ankaraHtml('.meal-sides-grid--primary[data-count="2"] .meal-side-tile--horizontal')).toHaveLength(2);
+  expect(ankaraHtml('.meal-sides-grid--secondary[data-count="2"] .meal-side-tile')).toHaveLength(2);
+  expect(ankaraHtml(".meal-sides-stack .meal-side-label").map((_, el) => ankaraHtml(el).text()).get()).toEqual([
     "Çorba",
     "Yanında",
     "Salata",
     "Tatlı / içecek",
   ]);
-  expect(ankaraHtml('.meal-side-row--dessert button.meal-dish-trigger[data-dish-preview="Ayran"]')).toHaveLength(1);
+  expect(ankaraHtml('.meal-side-tile--dessert.meal-dish-trigger[data-dish-preview="Ayran"]')).toHaveLength(1);
+  expect(ankaraHtml('.meal-side-tile--accompaniment button.meal-dish-trigger[data-dish-preview="Lavaş"]')).toHaveLength(1);
+  expect(ankaraHtml('.meal-side-tile--accompaniment button.meal-dish-trigger[data-dish-preview="Patates"]')).toHaveLength(1);
+  expect(ankaraHtml(".meal-side-tile--accompaniment .meal-side-item--plain")).toHaveLength(0);
+
+  const threeSideMenu = presentMeal({
+    date: "2026-12-16",
+    city: "TRABZON",
+    dishes: [
+      { name: "EZOGELİN ÇORBA", calorie: 95 },
+      { name: "ET SOTE", calorie: 390 },
+      { name: "PİRİNÇ PİLAVI", calorie: 260 },
+      { name: "SÜTLAÇ", calorie: 240 },
+    ],
+  });
+  const threeSideHtml = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={threeSideMenu}
+      getImage={findLocalMealImage}
+      activeDish={null}
+      pinnedDish={null}
+    />,
+  ));
+  expect(threeSideHtml(".meal-sides-grid--primary")).toHaveLength(0);
+  expect(threeSideHtml('.meal-sides-grid[data-count="3"] .meal-side-tile')).toHaveLength(3);
+  expect(threeSideHtml(".meal-sides-grid .meal-side-tile--horizontal")).toHaveLength(0);
 
   const multiExtrasHtml = load(renderToStaticMarkup(
     <MealTrayView
@@ -226,7 +285,7 @@ test("MealTrayView bölge menüsünü odak kartı ve yan yemek satırlarıyla su
         sharedCalorie: null,
         sides: [
           { kind: "extras", label: "Diğer seçenekler", name: "Haydari", items: ["Haydari"], calorie: 90 },
-          { kind: "extras", label: "Diğer seçenekler", name: "Cacık", items: ["Cacık"], calorie: 70 },
+          { kind: "extras", label: "Diğer seçenekler", name: "Cacık - Tatlı", items: ["Cacık", "Tatlı"], calorie: 70 },
         ],
       }}
       getImage={findLocalMealImage}
@@ -234,5 +293,6 @@ test("MealTrayView bölge menüsünü odak kartı ve yan yemek satırlarıyla su
       pinnedDish={null}
     />,
   ));
-  expect(multiExtrasHtml(".meal-sides-list .meal-side-row--extras")).toHaveLength(2);
+  expect(multiExtrasHtml(".meal-sides-grid .meal-side-tile--extras")).toHaveLength(2);
+  expect(multiExtrasHtml(".meal-side-tile--extras .meal-side-item--plain").text()).toBe("Tatlı");
 });

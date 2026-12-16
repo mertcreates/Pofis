@@ -25,6 +25,7 @@ interface DishCatalogManifest {
   insetPct: number;
   webpQuality: number;
   grids: GridDef[];
+  standalone?: string[];
   assets: Record<string, AssetDef>;
 }
 
@@ -117,10 +118,17 @@ function validateManifestData(manifest: DishCatalogManifest): {
     }
   }
 
+  for (const id of manifest.standalone ?? []) {
+    if (!manifest.assets[id]) {
+      issues.push(`standalone: tanımsız asset "${id}"`);
+    }
+    assigned.set(id, [...(assigned.get(id) ?? []), "standalone"]);
+  }
+
   for (const id of assetIds) {
     const grids = assigned.get(id) ?? [];
     if (grids.length === 0) issues.push(`Hiçbir grid'e atanmamış asset: ${id}`);
-    if (grids.length > 1) issues.push(`Birden fazla grid'de yinelenen asset (${id}): ${grids.join(", ")}`);
+    if (grids.length > 1) issues.push(`Birden fazla konumda yinelenen asset (${id}): ${grids.join(", ")}`);
 
     const def = manifest.assets[id];
     if (!def.dishes.length) issues.push(`${id}: dishes listesi boş`);
@@ -217,6 +225,7 @@ async function runValidate(flags: Map<string, string | true>) {
         assets: Object.keys(manifest.assets).length,
         dishes: dishToAsset.size,
         grids: manifest.grids.length,
+        standalone: (manifest.standalone ?? []).length,
         issuesCount: issues.length,
         issues: issues.slice(0, 30),
       },
@@ -250,8 +259,32 @@ function buildGridPrompt(manifest: DishCatalogManifest, grid: GridDef): string {
   ].join("\n");
 }
 
+function buildSinglePrompt(manifest: DishCatalogManifest, assetId: string): string {
+  const def = manifest.assets[assetId];
+  if (!def) throw new Error(`Tanımsız asset: ${assetId}`);
+  return [
+    `SINGLE ${assetId} — ${def.title}`,
+    `Create a single 4:3 photograph (NOT a grid, zero divider lines, zero outer border).`,
+    ``,
+    `VISUAL STYLE (LOCKED — Style A: Warm Turkish Lokanta Studio Photography):`,
+    `- Consistent 35-degree high-angle editorial Turkish food photography in soft, diffused natural window daylight coming from upper-left.`,
+    `- Matching matte warm off-white stoneware plate/bowl (#f6f2eb) resting on a uniform matte warm-beige/stone tabletop (#e7e1d9), with soft natural shadows and rich authentic food textures.`,
+    `- Clean warm-beige tabletop breathing room (~10-12%) around all outer edges.`,
+    `- STRICTLY FORBIDDEN: ZERO text, ZERO numbers, ZERO dish names, ZERO labels, ZERO watermarks, ZERO logos, ZERO hands, ZERO menus, ZERO extra clutter.`,
+    ``,
+    `DISH: ${def.prompt}`,
+  ].join("\n");
+}
+
 async function runPrompts(flags: Map<string, string | true>) {
   const manifest = await readManifest();
+  const singleId = getStringFlag(flags, "single");
+  if (singleId) {
+    console.log("=================================================================");
+    console.log(buildSinglePrompt(manifest, singleId));
+    console.log();
+    return;
+  }
   const gridFilter = getStringFlag(flags, "grid");
   const targets = gridFilter
     ? manifest.grids.filter((g) => g.id === gridFilter)
@@ -455,14 +488,24 @@ async function runPublish() {
   }
 
   const assetIds = Object.keys(manifest.assets);
+  const sourcePaths = new Map<string, string>();
   const missingTiles: string[] = [];
   for (const id of assetIds) {
-    try {
-      const st = await stat(resolve(TILES_DIR, `${id}.webp`));
-      if (st.size <= 0) missingTiles.push(id);
-    } catch {
-      missingTiles.push(id);
+    const fileName = `${id}.webp`;
+    let resolvedPath: string | null = null;
+    for (const candidate of [resolve(TILES_DIR, fileName), resolve(PUBLIC_MEALS_DIR, fileName)]) {
+      try {
+        const st = await stat(candidate);
+        if (st.size > 0) {
+          resolvedPath = candidate;
+          break;
+        }
+      } catch {
+        // Ignore missing candidate so incremental publishes reuse existing public WebPs.
+      }
     }
+    if (resolvedPath) sourcePaths.set(id, resolvedPath);
+    else missingTiles.push(id);
   }
   if (missingTiles.length > 0) {
     throw new Error(`Eksik veya boş tile var (${missingTiles.length}): ${missingTiles.slice(0, 15).join(", ")}`);
@@ -480,9 +523,11 @@ async function runPublish() {
   let totalBytes = 0;
   for (const id of assetIds) {
     const fileName = `${id}.webp`;
-    const srcTile = resolve(TILES_DIR, fileName);
+    const srcTile = sourcePaths.get(id)!;
     const dstTile = resolve(PUBLIC_MEALS_DIR, fileName);
-    await copyFile(srcTile, dstTile);
+    if (srcTile !== dstTile) {
+      await copyFile(srcTile, dstTile);
+    }
     const st = await stat(dstTile);
     totalBytes += st.size;
     assets[id] = {
@@ -543,7 +588,7 @@ async function main() {
     default:
       console.log("Kullanım: bun scripts/meal-images.ts <validate|prompts|slice|sheets|publish> [seçenekler]");
       console.log("  validate [--manifest-only]");
-      console.log("  prompts  [--grid <id>]");
+      console.log("  prompts  [--grid <id> | --single <assetId>]");
       console.log("  slice    --grid <id> [--file <yol>] [--only <id1,id2>] [--inset <oran>]");
       console.log("  slice    --single <assetId> --file <yol>");
       console.log("  sheets   [--grid <id>]");

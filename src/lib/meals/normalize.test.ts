@@ -5,7 +5,6 @@ import {
   isGenericMealKey,
   normalizeMealLookupKey,
   stripLeadingQualifierChain,
-  toMealSlug,
 } from "./normalize";
 
 test("catering kısaltmalarını ve VJT./SEÇ. işaretlerini ortak anahtara açar", () => {
@@ -58,12 +57,6 @@ test("gözlenen yazım hatalarını ve Türkçe İ/ı dönüşümünü düzeltir
   expect(normalizeMealLookupKey("İÇECEK / ISPANAK")).toBe("içecek/ıspanak");
 });
 
-test("dosya adı için ASCII slug üretir", () => {
-  expect(toMealSlug("hünkar beğendi")).toBe("hunkar-begendi");
-  expect(toMealSlug("kırmızı lahana salata")).toBe("kirmizi-lahana-salata");
-  expect(toMealSlug("şehriyeli pirinç pilavı")).toBe("sehriyeli-pirinc-pilavi");
-});
-
 test("stripLeadingQualifierChain baştaki niteleyicileri aşamalı olarak düşürür", () => {
   expect(stripLeadingQualifierChain("kremalı domates çorba")).toEqual(["domates çorba"]);
   expect(stripLeadingQualifierChain("zeytinyağlı portakallı kereviz")).toEqual([
@@ -97,12 +90,12 @@ test("identifyFood yeni kısaltma ve yazım normalizasyonuyla tutarlı çalış�
 
 test("isGenericMealKey genel kalemleri ayırır ve normalizeMealLookupKey tekrarlı çağrılarda tutarlı kalır", () => {
   expect(isGenericMealKey("")).toBe(true);
-  expect(isGenericMealKey("içecek")).toBe(true);
-  expect(isGenericMealKey("meşrubat")).toBe(true);
-  expect(isGenericMealKey("meyve")).toBe(true);
   expect(isGenericMealKey("tatlı")).toBe(true);
   expect(isGenericMealKey("karışık yeşillik")).toBe(true);
-  expect(isGenericMealKey("salata büfe")).toBe(true);
+  expect(isGenericMealKey("salata büfe")).toBe(false);
+  expect(isGenericMealKey("içecek")).toBe(false);
+  expect(isGenericMealKey("meşrubat")).toBe(false);
+  expect(isGenericMealKey("meyve")).toBe(false);
   expect(isGenericMealKey("lahmacun")).toBe(false);
 
   for (let i = 0; i < 3; i++) {

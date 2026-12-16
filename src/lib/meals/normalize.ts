@@ -1,12 +1,8 @@
 const TURKISH_LOCALE = "tr-TR";
 
 const GENERIC_MEAL_KEYS = new Set([
-  "içecek",
-  "meşrubat",
-  "meyve",
   "tatlı",
   "karışık yeşillik",
-  "salata büfe",
 ]);
 
 const ABBREVIATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
@@ -110,6 +106,10 @@ const TURKISH_SUFFIX_PAIRS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const NON_STEW_STEMS = new Set([
+  "içecek",
+  "meşrubat",
+  "meyve",
+  "patates",
   "havuç",
   "göbek",
   "roka",
@@ -164,31 +164,6 @@ export function normalizeMealLookupKey(name: string): string {
   }
   normalizeCache.set(name, normalized);
   return normalized;
-}
-
-/**
- * Converts a canonical meal key to an ASCII, filename-safe slug.
- */
-export function toMealSlug(canonicalKey: string): string {
-  const ascii = canonicalKey
-    .normalize("NFC")
-    .toLocaleLowerCase(TURKISH_LOCALE)
-    .replace(/ç/gu, "c")
-    .replace(/ğ/gu, "g")
-    .replace(/ı/gu, "i")
-    .replace(/i̇/gu, "i")
-    .replace(/ö/gu, "o")
-    .replace(/ş/gu, "s")
-    .replace(/ü/gu, "u")
-    .replace(/â/gu, "a")
-    .replace(/î/gu, "i")
-    .replace(/û/gu, "u")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "");
-
-  return ascii
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "") || "meal";
 }
 
 /**

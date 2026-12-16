@@ -3,12 +3,11 @@ export function MealMenuSkeleton() {
     <div className="meal-menu-skeleton" aria-hidden="true">
       <div className="meal-tray">
         <div className="meal-main-group">
-          <div className="meal-main-header"><span className="meal-skeleton-line meal-skeleton-label" /></div>
-          <div className="meal-main-focus-grid">
+          <div className="meal-main-focus-grid meal-main-focus-grid--three">
             {[0, 1, 2].map((index) => (
               <div
                 key={index}
-                className={`meal-main-focus-card meal-main-focus-card--skeleton${index === 2 ? " meal-main-focus-card--vjt" : ""}`}
+                className={`meal-main-focus-card meal-main-focus-card--skeleton meal-main-focus-card--vertical${index === 2 ? " meal-main-focus-card--vjt" : ""}`}
               >
                 <span className="meal-skeleton-line meal-main-focus-thumb-skeleton" />
                 <div className="meal-main-focus-copy">
@@ -19,13 +18,29 @@ export function MealMenuSkeleton() {
             ))}
           </div>
         </div>
-        <div className="meal-sides-list">
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div key={row} className="meal-side-row meal-side-row--no-cal">
-              <span className="meal-skeleton-line meal-skeleton-label" />
-              <span className="meal-side-items meal-skeleton-line" />
-            </div>
-          ))}
+        <div className="meal-sides-stack">
+          <div className="meal-sides-grid meal-sides-grid--primary" data-count={2}>
+            {[0, 1].map((tile) => (
+              <div key={tile} className="meal-side-tile meal-side-tile--horizontal meal-side-tile--skeleton">
+                <span className="meal-skeleton-line meal-side-tile-thumb-skeleton" />
+                <div className="meal-side-tile-body">
+                  <span className="meal-skeleton-line meal-skeleton-label" />
+                  <span className="meal-skeleton-line meal-skeleton-main-title" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="meal-sides-grid meal-sides-grid--secondary" data-count={3}>
+            {[0, 1, 2].map((tile) => (
+              <div key={tile} className="meal-side-tile meal-side-tile--skeleton">
+                <span className="meal-skeleton-line meal-side-tile-thumb-skeleton" />
+                <div className="meal-side-tile-body">
+                  <span className="meal-skeleton-line meal-skeleton-label" />
+                  <span className="meal-skeleton-line meal-skeleton-main-title" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
       <div className="meal-pofi-note">

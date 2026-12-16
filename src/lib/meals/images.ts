@@ -29,6 +29,7 @@ export interface MealImageLookupOptions {
 }
 
 const catalog = rawCatalog as MealImageCatalog;
+const DIRECT_ONLY_KEYS = new Set(["patates"]);
 
 function resolveCatalogAsset(assetId: string): ResolvedMealImage | null {
   const asset = catalog.assets[assetId];
@@ -71,7 +72,9 @@ export function findLocalMealImage(
     return null;
   }
 
-  const strippedKeys = stripLeadingQualifierChain(key).filter((strippedKey) => !isGenericMealKey(strippedKey));
+  const strippedKeys = stripLeadingQualifierChain(key).filter(
+    (strippedKey) => !isGenericMealKey(strippedKey) && !DIRECT_ONLY_KEYS.has(strippedKey)
+  );
   if (isSoupRowWithoutSuffix) {
     for (const strippedKey of strippedKeys) {
       const soupFallback = lookupCatalogKey(`${strippedKey} çorba`);

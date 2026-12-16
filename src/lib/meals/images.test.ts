@@ -89,6 +89,35 @@ test("parantez içi üretim notları, Türkçe iyelik ekleri ve Yemeği son eki 
     ["İzmir Köftesi", "izmir-kofte"],
     ["Yaprak Sarması", "zeytinyagli-yaprak-sarma"],
     ["Pancar Turşusu", "pancar-tursusu"],
+    ["İçecek", "icecek"],
+    ["Meşrubat", "icecek"],
+    ["Maden Suyu", "icecek"],
+    ["Soda", "icecek"],
+    ["Meyve", "meyve"],
+    ["Mevsim Meyvesi", "meyve"],
+    ["Mevsim Meyve", "meyve"],
+    ["Et Haşlama", "et-haslama"],
+    ["Dana Haşlama", "et-haslama"],
+    ["Kadayıf Dolması", "kadayif-dolmasi"],
+    ["Etli Bamya", "etli-bamya"],
+    ["Bamya", "etli-bamya"],
+    ["Etli Güveç", "etli-guvec"],
+    ["Güveç", "etli-guvec"],
+    ["Akçaabat Köfte", "akcaabat-kofte"],
+    ["Akçaabat Köftesi", "akcaabat-kofte"],
+    ["Laz Böreği", "laz-boregi"],
+    ["Laz Börek", "laz-boregi"],
+    ["Komposto", "komposto"],
+    ["Hoşaf", "komposto"],
+    ["Patates", "patates-kizartmasi"],
+    ["Patates Kızartması", "patates-kizartmasi"],
+    ["Patates Yemeği", "patates-yemegi"],
+    ["Etli Patates Yemeği", "patates-yemegi"],
+    ["Etli Patates", "patates-yemegi"],
+    ["Salata Büfe", "salata-bufe"],
+    ["Salata Büfesi", "salata-bufe"],
+    ["Salata Bar", "salata-bufe"],
+    ["Salata Barı", "salata-bufe"],
   ];
 
   const resolvedPairs = expected.map(([name]) => {
@@ -97,8 +126,8 @@ test("parantez içi üretim notları, Türkçe iyelik ekleri ve Yemeği son eki 
   });
   expect(resolvedPairs).toEqual(expected);
 
-  expect(["Havuç Yemeği", "Limon Yemeği", "Meşrubat", "Salata Büfe"].map((name) => findLocalMealImage(name)))
-    .toEqual([null, null, null, null]);
+  expect(["Havuç Yemeği", "Limon Yemeği", "Meyve Yemeği", "Tatlı", "Karışık Yeşillik", "Kremalı Patates"].map((name) => findLocalMealImage(name)))
+    .toEqual([null, null, null, null, null, null]);
 });
 
 test("çorba satırı kısa adları ve bölge ekleri yerel görsellere çözülür", () => {
@@ -133,14 +162,14 @@ test("foods.ts ve frequencies.json içindeki tüm genel dışı yemek adları ye
 });
 
 test("genel kalemler ve katalog dışı yemekler yerel görsel döndürmez", () => {
-  expect(["İçecek", "Meşrubat", "Meyve", "Tatlı", "Salata Büfe", "   ", "Bilinmeyen Özel Yemek Denemesi"].map((name) => findLocalMealImage(name)))
-    .toEqual([null, null, null, null, null, null, null]);
+  expect(["Tatlı", "Karışık Yeşillik", "   ", "Bilinmeyen Özel Yemek Denemesi"].map((name) => findLocalMealImage(name)))
+    .toEqual([null, null, null, null]);
 });
 
 test("yerel katalog Stil A varlıklarıyla eksiksiz ve yetimsiz eşleşir", () => {
   expect(catalog.style).toBe("style-a-editorial-studio");
-  expect(Object.keys(catalog.assets).length).toBeGreaterThanOrEqual(250);
-  expect(Object.keys(catalog.dishes).length).toBeGreaterThanOrEqual(420);
+  expect(Object.keys(catalog.assets).length).toBeGreaterThanOrEqual(261);
+  expect(Object.keys(catalog.dishes).length).toBeGreaterThanOrEqual(459);
 
   const issues: string[] = [];
   const expectedFiles = new Set<string>();

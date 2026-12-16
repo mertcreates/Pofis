@@ -427,7 +427,25 @@
         "ayran",
         "salgam"
       ]
+    },
+    {
+      "id": "grid-28-bolge-genel",
+      "category": "Bölge Yemekleri, İçecek ve Meyve",
+      "slots": [
+        "icecek",
+        "meyve",
+        "et-haslama",
+        "kadayif-dolmasi",
+        "etli-bamya",
+        "etli-guvec",
+        "akcaabat-kofte",
+        "laz-boregi",
+        "komposto"
+      ]
     }
+  ],
+  "standalone": [
+    "salata-bufe"
   ],
   "assets": {
     "mercimek-corba": {
@@ -1394,6 +1412,7 @@
     "patates-kizartmasi": {
       "title": "Patates Kızartması",
       "dishes": [
+        "patates",
         "patates kızartması"
       ],
       "prompt": "Crisp golden-yellow thick-cut French fry potato batons arranged neatly in a tidy portion without paper clutter on a warm off-white stoneware plate"
@@ -1408,6 +1427,7 @@
     "patates-yemegi": {
       "title": "Etli Patates Yemeği",
       "dishes": [
+        "etli patates",
         "patates yemeği"
       ],
       "prompt": "Homestyle Turkish stewed diced potato cubes with tender beef bits in warm crimson tomato paste broth in a warm off-white stoneware shallow bowl"
@@ -2360,6 +2380,98 @@
         "şalgam suyu"
       ],
       "prompt": "Clear tall glass of deep dark crimson-purple fermented Turkish şalgam turnip-carrot juice showing crisp slices of purple carrot resting upright inside, set on a clean warm stone tabletop"
+    },
+    "icecek": {
+      "title": "İçecek / Meşrubat",
+      "dishes": [
+        "içecek",
+        "meşrubat",
+        "maden suyu",
+        "soda"
+      ],
+      "prompt": "Chilled clear glass of frothy white Turkish ayran yogurt drink beside an unbranded plain dark-green glass bottle and small clear sparkling glass of Turkish mineral water (maden suyu) with fine effervescent bubbles and a thin lemon slice, completely plain unlabelled glass bottle with zero text or brand logo, resting neatly on a warm off-white stoneware coaster plate"
+    },
+    "meyve": {
+      "title": "Meyve",
+      "dishes": [
+        "meyve",
+        "mevsim meyvesi"
+      ],
+      "prompt": "Neatly arranged fresh Turkish seasonal fruit quartet featuring one bright yellow banana, one halved vibrant green kiwi showing its speckled center, one crisp red apple, and one bright orange tangerine with a small green leaf resting cleanly on a warm off-white stoneware plate"
+    },
+    "et-haslama": {
+      "title": "Et Haşlama",
+      "dishes": [
+        "et haşlama",
+        "dana haşlama",
+        "kuzu haşlama"
+      ],
+      "prompt": "Traditional Turkish et haşlama comforting clear-broth stew with tender slow-simmered cubed beef chunks, golden potato quarters, thick carrot rounds, and pearl onion floating in light golden broth garnished with fresh parsley in a warm off-white stoneware soup bowl"
+    },
+    "kadayif-dolmasi": {
+      "title": "Kadayıf Dolması",
+      "dishes": [
+        "kadayıf dolması",
+        "erzurum kadayıf dolması"
+      ],
+      "prompt": "Two crisp golden-brown deep-fried Erzurum kadayıf dolması shredded pastry rolls soaked lightly in glossy amber syrup with chopped walnuts peeking from the ends and a light dusting of emerald pistachio on a warm off-white stoneware dessert plate"
+    },
+    "etli-bamya": {
+      "title": "Etli Bamya",
+      "dishes": [
+        "bamya",
+        "etli bamya",
+        "zeytinyağlı bamya"
+      ],
+      "prompt": "Traditional Turkish lokanta etli bamya stew of small whole tender green okra pods simmered with diced braised beef cubes in bright tangy tomato-olive oil sauce with diced tomato pieces, strictly zero chickpeas or beans, in a warm off-white stoneware shallow bowl"
+    },
+    "etli-guvec": {
+      "title": "Etli Güveç",
+      "dishes": [
+        "etli güveç",
+        "güveç",
+        "kuzu güveç",
+        "sebze güveç",
+        "türlü güveç"
+      ],
+      "prompt": "Rustic Turkish etli güveç oven-baked stew of tender cubed lamb, charred eggplant chunks, red tomatoes, green peppers, and garlic in rich caramelized tomato juices served inside a warm off-white stoneware ceramic bowl"
+    },
+    "akcaabat-kofte": {
+      "title": "Akçaabat Köfte",
+      "dishes": [
+        "akçaabat köfte"
+      ],
+      "prompt": "Four juicy char-grilled flat oval Trabzon Akçaabat garlic beef meatballs with crisp sear marks served beside roasted green pepper, charred tomato wedge, and toasted bread triangle on a warm off-white stoneware plate"
+    },
+    "laz-boregi": {
+      "title": "Laz Böreği",
+      "dishes": [
+        "laz böreği"
+      ],
+      "prompt": "Two clean square slices of Black Sea Trabzon laz böreği crisp flaky golden phyllo pastry filled with thick pale-yellow vanilla custard layer, lightly glazed with syrup and dusted with powdered sugar on a warm off-white stoneware dessert plate"
+    },
+    "komposto": {
+      "title": "Komposto",
+      "dishes": [
+        "komposto",
+        "hoşaf",
+        "kayısı komposto",
+        "kayısı kompostosu",
+        "vişne komposto",
+        "vişne kompostosu",
+        "üzüm hoşafı"
+      ],
+      "prompt": "Chilled Turkish lokanta fruit komposto in a warm off-white stoneware dessert bowl filled with translucent amber-ruby syrup, plump poached dried apricots, sour cherries, and golden raisins"
+    },
+    "salata-bufe": {
+      "title": "Salata Büfe",
+      "dishes": [
+        "salata bar",
+        "salata barı",
+        "salata büfe",
+        "salata büfesi"
+      ],
+      "prompt": "Turkish cafeteria selectable salad buffet spread in four matching small matte warm off-white stoneware bowls arranged in a neat 2x2 cluster: crisp chopped bright green iceberg lettuce, finely shredded deep purple red cabbage, vibrant grated orange carrot, and diced red tomato with green cucumber, accompanied by fresh lemon wedges on a tiny stoneware saucer and small clean stainless steel buffet serving tongs resting neatly beside the bowls on a warm beige stone tabletop"
     }
   }
 }
