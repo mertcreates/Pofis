@@ -11,6 +11,7 @@ import { prepareReport, type Report } from "@/domain/report";
 import { addDays, dateKey, weekDates, weekday, weekStart } from "@/domain/rules/calendar";
 import type { AnnualLeaveDemoLoader } from "@/data/use-annual-leave";
 import { discoverMomentsFromPassages, mergePofiMoments, type PofiMomentRecord } from "@/domain/rules/pofi-moments";
+import type { LeavePlanDateMode } from "@/domain/rules/annual-leave";
 import { lockedDays, markLeaveDays, missingPastWorkdays, planProtectionMarkers, setDayLeaveMode, weekBaselineLeaves, weekBaselinePlan, weeklyTarget } from "@/domain/rules/work-plan";
 import type { createDemoMealLoader } from "@/demo/meals";
 import type { createDemoCampaignLoader } from "@/demo/campaigns";
@@ -364,7 +365,7 @@ export function DashboardView({
       planSaving: workPlans.saving,
       planError: workPlans.error,
       lockedDates: activeCurrentWeekGuard?.lockedDates,
-      onApplyLeaveDates: (dates: readonly string[]) =>
+      onApplyLeaveDates: (dates: readonly string[], leaveMode?: LeavePlanDateMode) =>
         markAnnualLeaveDates(
           dates,
           activeCurrentWeekGuard
@@ -374,6 +375,7 @@ export function DashboardView({
                 locked: activeCurrentWeekGuard.locked,
               }
             : undefined,
+          leaveMode,
         ),
       onRemoveLeaveDates: (dates: readonly string[]) =>
         removeAnnualLeaveDates(

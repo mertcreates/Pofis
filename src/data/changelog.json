@@ -1,14 +1,14 @@
 [
   {
     "version": "1.5.0",
-    "publishedOn": "2026-12-15",
-    "summary": "KKYS’den yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi ve çalışma hızı iyileştirmeleri.",
+    "publishedOn": "2026-12-16",
+    "summary": "Yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi ve çalışma hızı iyileştirmeleri.",
     "features": [
-      "Yıllık izin: KKYS’den kalan iznini (varsa sendikal izinle birlikte), sonraki hakediş tarihini ve izin geçmişini tek ekranda görebilir, geçmişi yıl ve aya göre süzebilirsin. KKYS bağlantısı yalnızca bu sayfayı açtığında kurulur ve PDKS oturumundan ayrı çalışır.",
+      "Yıllık izin: ÖHT (KKYS) veya AA (Yeni Medya Portalı) hesabındaki kalan iznini, varsa sendikal veya diğer izin bakiyelerini ve izin geçmişini tek ekranda görebilir, geçmişi yıl ve aya göre süzebilirsin. Hesabına uygun kaynak ilk açılışta otomatik bağlanır.",
       "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini görebilir; yaklaşan uzun tatil fırsatlarını tek tıkla deneyebilirsin.",
       "Mesai planı eşitlemesi: Onaylı ve onay yolundaki izinlerini Mesai planına tek tıkla ekleyip çıkarabilir, ekleme sonrası geri alabilirsin. İptal edilen bir izin planda kalırsa veya izinli günde giriş-çıkış kaydı oluşursa uyarı görürsün.",
       "Canlı bildirim önizlemesi: Bildirim ayarlarında hatırlatmaların Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre canlı inceleyebilirsin.",
-      "Güncel resmî tatiller: Türkiye resmî tatilleri ve arife günleri yeni sürüm beklemeden otomatik güncellenir."
+      "Güncel resmî tatiller: Türkiye resmî tatilleri ve arife günleri otomatik güncellenir."
     ],
     "fixes": [
       "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve kaldığı yerden devam desteğiyle düzeltildi."

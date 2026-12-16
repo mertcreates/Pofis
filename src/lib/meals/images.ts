@@ -34,6 +34,10 @@ export interface ResolvedMealImage {
   attributionUrl: string | null;
 }
 
+export interface MealImageLookupOptions {
+  soup?: boolean;
+}
+
 const catalog = rawCatalog as MealImageCatalog;
 
 function resolveCatalogAsset(assetId: string): ResolvedMealImage | null {
@@ -51,26 +55,46 @@ function resolveCatalogAsset(assetId: string): ResolvedMealImage | null {
   };
 }
 
+function lookupCatalogKey(key: string): ResolvedMealImage | null {
+  const assetId = catalog.dishes[key];
+  return assetId ? resolveCatalogAsset(assetId) : null;
+}
+
 /**
  * Resolves a meal name synchronously against the curated local WebP catalog
  * under `public/meals/` without performing any network request.
  */
-export function findLocalMealImage(dishName: string): ResolvedMealImage | null {
+export function findLocalMealImage(
+  dishName: string,
+  options?: MealImageLookupOptions,
+): ResolvedMealImage | null {
   const key = normalizeMealLookupKey(dishName);
   if (!key) return null;
-  const directId = catalog.dishes[key];
-  if (directId) {
-    return resolveCatalogAsset(directId);
+
+  const isSoupRowWithoutSuffix = Boolean(options?.soup) && !/çorba/u.test(key);
+  if (isSoupRowWithoutSuffix) {
+    const directSoup = lookupCatalogKey(`${key} çorba`);
+    if (directSoup) return directSoup;
   }
+
+  const direct = lookupCatalogKey(key);
+  if (direct) return direct;
+
   if (isGenericMealKey(key)) {
     return null;
   }
-  for (const strippedKey of stripLeadingQualifierChain(key)) {
-    if (isGenericMealKey(strippedKey)) continue;
-    const fallbackId = catalog.dishes[strippedKey];
-    if (fallbackId) {
-      return resolveCatalogAsset(fallbackId);
+
+  const strippedKeys = stripLeadingQualifierChain(key).filter((strippedKey) => !isGenericMealKey(strippedKey));
+  if (isSoupRowWithoutSuffix) {
+    for (const strippedKey of strippedKeys) {
+      const soupFallback = lookupCatalogKey(`${strippedKey} çorba`);
+      if (soupFallback) return soupFallback;
     }
+  }
+
+  for (const strippedKey of strippedKeys) {
+    const fallback = lookupCatalogKey(strippedKey);
+    if (fallback) return fallback;
   }
   return null;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { KkysClient, KkysError, parseDevExpressCallback, parseLeaveGridHtml, parseLeaveStatusHtml } from "./kkys";
+import { AnnualLeaveError, type FetchLike } from "./contract";
+import { KkysProvider, parseDevExpressCallback, parseLeaveGridHtml, parseLeaveStatusHtml } from "./kkys";
 
 const LOGIN_HTML = `
 <html><body>
@@ -19,6 +20,8 @@ const HOME_HTML = `
 
 function buildLeaveStatusHtml({
   register = "22807",
+  name = "MERT",
+  surname = "ERCAN",
   earned = "68,00",
   used = "54,00",
   pending = "2,00",
@@ -32,8 +35,8 @@ function buildLeaveStatusHtml({
 }: Record<string, string> = {}) {
   return `<html><body><form>
     <input id="TPnControl_bte_RegisterCode_I" name="TPnControl$bte_RegisterCode" value="${register}" />
-    <input id="TPnControl_txt_RegisterName_I" name="TPnControl$txt_RegisterName" value="MERT" />
-    <input id="TPnControl_txt_RegisterSurname_I" name="TPnControl$txt_RegisterSurname" value="ERCAN" />
+    <input id="TPnControl_txt_RegisterName_I" name="TPnControl$txt_RegisterName" value="${name}" />
+    <input id="TPnControl_txt_RegisterSurname_I" name="TPnControl$txt_RegisterSurname" value="${surname}" />
     <input id="TPnControl_dte_AstartDate_I" name="TPnControl$dte_AstartDate" value="8.11.2023" />
     <input id="TPnControl_spn_SvrYearCount_I" name="TPnControl$spn_SvrYearCount" value="3,00" />
     <input id="TPnControl_spn_Earned_I" name="TPnControl$spn_Earned" value="${earned}" />
@@ -119,8 +122,39 @@ test("parseLeaveStatusHtml Sicil bilgisini yalnız sunucu içi döndürür ve ö
       status: "0 Gün Fazla Çalışma var",
       lastUseDate: null,
     },
+    balanceMissing: false,
+    balanceBreakdown: null,
+    otherBalances: [],
   });
   expect(JSON.stringify(parsed.summary)).not.toContain("22807");
+});
+
+test("parseLeaveStatusHtml boş kimlik alanlarında aa-portal öneren LEAVE_WRONG_SOURCE üretir", () => {
+  let emptyError: unknown = null;
+  try {
+    parseLeaveStatusHtml(buildLeaveStatusHtml({ register: "", name: "", surname: "" }));
+  } catch (error) {
+    emptyError = error;
+  }
+  expect(emptyError).toBeInstanceOf(AnnualLeaveError);
+  expect(emptyError).toMatchObject({
+    code: "LEAVE_WRONG_SOURCE",
+    status: 409,
+    details: { suggestedSource: "aa-portal", diagnostic: "empty-leave-status-identity" },
+  });
+
+  let missingError: unknown = null;
+  try {
+    parseLeaveStatusHtml(`<form><input id="TPnControl_bte_RegisterCode_I" value="22807" /></form>`);
+  } catch (error) {
+    missingError = error;
+  }
+  expect(missingError).toBeInstanceOf(AnnualLeaveError);
+  expect(missingError).toMatchObject({
+    code: "LEAVE_SOURCE_CHANGED",
+    status: 502,
+    details: { diagnostic: "missing-leave-status-identity" },
+  });
 });
 
 test("parseDevExpressCallback ve parseLeaveGridHtml boş, çoklu satırlı ve çapraz sicilli yanıtları denetler", () => {
@@ -234,11 +268,11 @@ ASPx.createControl(ASPxClientGridView,'myListPage','',{'stateObject':{'focusedRo
   } catch (error) {
     thrown = error;
   }
-  expect(thrown).toBeInstanceOf(KkysError);
-  expect(thrown).toMatchObject({ code: "KKYS_SESSION_EXPIRED", status: 401 });
+  expect(thrown).toBeInstanceOf(AnnualLeaveError);
+  expect(thrown).toMatchObject({ code: "LEAVE_SESSION_EXPIRED", status: 401 });
 });
 
-test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişimi ve hata durumunda önbelleksizliği doğrular", async () => {
+test("KkysProvider login, çok sayfalı izin okuma, 15 dk önbellek, gün değişimi ve hata durumunda önbelleksizliği doğrular", async () => {
   let now = Date.parse("2026-12-15T07:00:00Z"); // 10:00 Istanbul
   let statusCalls = 0;
   let loggedIn = false;
@@ -247,9 +281,7 @@ test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişi
   let capturedLoginBody: unknown = null;
   const callbackParams: string[] = [];
 
-  const client = new KkysClient({
-    clock: () => now,
-    fetchImpl: async (input, init) => {
+  const fetchImpl: FetchLike = async (input, init) => {
       const url = new URL(String(input));
       if (url.pathname === "/login.aspx" && init?.method !== "POST") {
         return new Response(LOGIN_HTML, {
@@ -320,11 +352,15 @@ test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişi
         }
       }
       return new Response("not found", { status: 404 });
-    },
+  };
+
+  const client = new KkysProvider({
+    clock: () => now,
+    fetchImpl,
   });
 
   await expect(client.login("mert.ercan@trt.net.tr", "wrong")).rejects.toMatchObject({
-    code: "KKYS_AUTH_FAILED",
+    code: "LEAVE_AUTH_FAILED",
     status: 401,
   });
 
@@ -337,6 +373,7 @@ test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişi
   });
 
   const first = await client.fetchAnnualLeave();
+  expect(first.source).toBe("kkys");
   expect(statusCalls).toBe(1);
   expect(callbackParams).toEqual([
     "c0:GB|20;12|CUSTOMCALLBACK0|;",
@@ -353,7 +390,7 @@ test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişi
   // bypassCache yeni istek atar; hata önbelleğe girmez
   failNextStatus = true;
   await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({
-    code: "KKYS_UNAVAILABLE",
+    code: "LEAVE_UNAVAILABLE",
   });
 
   // Hata sonrası eski geçerli önbellek korunabilir, ancak 15 dk dolunca tekrar çeker
@@ -366,56 +403,55 @@ test("KkysClient login, çok sayfalı izin okuma, 15 dk önbellek, gün değişi
   await client.fetchAnnualLeave();
   expect(statusCalls).toBe(4);
 
-  // Oturum 302 /login.aspx?SessionState=End ile düştüğünde KKYS_SESSION_EXPIRED döner
+  // Oturum 302 /login.aspx?SessionState=End ile düştüğünde LEAVE_SESSION_EXPIRED döner
   sessionExpired = true;
   await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({
-    code: "KKYS_SESSION_EXPIRED",
+    code: "LEAVE_SESSION_EXPIRED",
     status: 401,
   });
 });
 
-test("KkysClient captcha, MFA veya farklı kullanıcı adı döndüren kaynak değişikliklerini reddeder", async () => {
+test("KkysProvider captcha, MFA veya farklı kullanıcı adı döndüren kaynak değişikliklerini reddeder", async () => {
   for (const mode of ["captcha", "mfa", "mismatch"] as const) {
-    const client = new KkysClient({
-      fetchImpl: async (input) => {
-        const path = new URL(String(input)).pathname;
-        if (path === "/login.aspx") {
-          return new Response(
-            mode === "captcha"
-              ? `${LOGIN_HTML}<input id="txtCaptchaCode" name="txtCaptchaCode" />`
-              : LOGIN_HTML,
-            { status: 200 },
-          );
-        }
-        if (path === "/login.aspx/LogIn") {
-          return Response.json({
-            d: JSON.stringify(
-              mode === "mfa"
-                ? { LoggedIn: false, SMSLoggedIn: true, RedirectURL: "sms.aspx" }
-                : { LoggedIn: true, SMSLoggedIn: false, RedirectURL: "home.aspx" },
-            ),
-          });
-        }
-        if (path === "/home.aspx") {
-          return new Response(
-            mode === "mismatch"
-              ? `<span id="ctl20_lblHUserName">baska.kullanici</span><span id="ctl20_lblHUser">BAŞKA KİŞİ</span>`
-              : HOME_HTML,
-            { status: 200 },
-          );
-        }
-        return new Response("", { status: 404 });
-      },
-    });
+    const fetchImpl: FetchLike = async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/login.aspx") {
+        return new Response(
+          mode === "captcha"
+            ? `${LOGIN_HTML}<input id="txtCaptchaCode" name="txtCaptchaCode" />`
+            : LOGIN_HTML,
+          { status: 200 },
+        );
+      }
+      if (path === "/login.aspx/LogIn") {
+        return Response.json({
+          d: JSON.stringify(
+            mode === "mfa"
+              ? { LoggedIn: false, SMSLoggedIn: true, RedirectURL: "sms.aspx" }
+              : { LoggedIn: true, SMSLoggedIn: false, RedirectURL: "home.aspx" },
+          ),
+        });
+      }
+      if (path === "/home.aspx") {
+        return new Response(
+          mode === "mismatch"
+            ? `<span id="ctl20_lblHUserName">baska.kullanici</span><span id="ctl20_lblHUser">BAŞKA KİŞİ</span>`
+            : HOME_HTML,
+          { status: 200 },
+        );
+      }
+      return new Response("", { status: 404 });
+    };
+    const client = new KkysProvider({ fetchImpl });
 
     await expect(client.login("mert.ercan", "secret")).rejects.toMatchObject({
-      code: "KKYS_SOURCE_CHANGED",
+      code: "LEAVE_SOURCE_CHANGED",
       status: 502,
     });
   }
 });
 
-test("KkysClient XMLCard ve MainList GET isteklerini paralel başlatır, hatada eşini iptal eder ve clone seçeneğini uygular", async () => {
+test("KkysProvider XMLCard ve MainList GET isteklerini paralel başlatır, hatada eşini iptal eder ve clone seçeneğini uygular", async () => {
   let loggedIn = false;
   let releaseStatus!: () => void;
   let releaseList!: () => void;
@@ -423,41 +459,41 @@ test("KkysClient XMLCard ve MainList GET isteklerini paralel başlatır, hatada 
   let failStatus = false;
   const started: string[] = [];
 
-  const client = new KkysClient({
-    fetchImpl: async (input, init) => {
-      const path = new URL(String(input)).pathname;
-      if (path === "/login.aspx") return new Response(LOGIN_HTML, { status: 200 });
-      if (path === "/login.aspx/LogIn") {
-        loggedIn = true;
-        return Response.json({ d: JSON.stringify({ LoggedIn: true, SMSLoggedIn: false, RedirectURL: "home.aspx" }) });
-      }
-      if (!loggedIn) return new Response("", { status: 302, headers: { location: "/login.aspx" } });
-      if (path === "/home.aspx") return new Response(HOME_HTML, { status: 200 });
-      if (path === "/XMLCard.aspx") {
-        started.push("status");
-        if (failStatus) return new Response("fail", { status: 500 });
-        await new Promise<void>((resolve) => { releaseStatus = resolve; });
-        return new Response(buildLeaveStatusHtml(), { status: 200 });
-      }
-      if (path === "/MainList.aspx" && init?.method !== "POST") {
-        started.push("list");
-        return await new Promise<Response>((resolve, reject) => {
-          releaseList = () => resolve(new Response(LIST_SHELL_HTML, { status: 200 }));
-          init?.signal?.addEventListener("abort", () => {
-            listAborted = true;
-            reject(init.signal?.reason);
-          }, { once: true });
-        });
-      }
-      if (path === "/MainList.aspx" && init?.method === "POST") {
-        return new Response(
-          wrapDx(buildGridHtml([["10", "22807", "ÖHT YILLIK İZİN", "1.03.2026", "10.03.2026", "11.03.2026", "2,00", "Onaylandı"]], "Sayfa 1 of 1 ( 1 ) Adet")),
-          { status: 200 },
-        );
-      }
-      return new Response("", { status: 404 });
-    },
-  });
+  const fetchImpl: FetchLike = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/login.aspx") return new Response(LOGIN_HTML, { status: 200 });
+    if (path === "/login.aspx/LogIn") {
+      loggedIn = true;
+      return Response.json({ d: JSON.stringify({ LoggedIn: true, SMSLoggedIn: false, RedirectURL: "home.aspx" }) });
+    }
+    if (!loggedIn) return new Response("", { status: 302, headers: { location: "/login.aspx" } });
+    if (path === "/home.aspx") return new Response(HOME_HTML, { status: 200 });
+    if (path === "/XMLCard.aspx") {
+      started.push("status");
+      if (failStatus) return new Response("fail", { status: 500 });
+      await new Promise<void>((resolve) => { releaseStatus = resolve; });
+      return new Response(buildLeaveStatusHtml(), { status: 200 });
+    }
+    if (path === "/MainList.aspx" && init?.method !== "POST") {
+      started.push("list");
+      return await new Promise<Response>((resolve, reject) => {
+        releaseList = () => resolve(new Response(LIST_SHELL_HTML, { status: 200 }));
+        init?.signal?.addEventListener("abort", () => {
+          listAborted = true;
+          reject(init.signal?.reason);
+        }, { once: true });
+      });
+    }
+    if (path === "/MainList.aspx" && init?.method === "POST") {
+      return new Response(
+        wrapDx(buildGridHtml([["10", "22807", "ÖHT YILLIK İZİN", "1.03.2026", "10.03.2026", "11.03.2026", "2,00", "Onaylandı"]], "Sayfa 1 of 1 ( 1 ) Adet")),
+        { status: 200 },
+      );
+    }
+    return new Response("", { status: 404 });
+  };
+
+  const client = new KkysProvider({ fetchImpl });
 
   await client.login("mert.ercan", "secret");
   const pending = client.fetchAnnualLeave();
@@ -475,6 +511,6 @@ test("KkysClient XMLCard ve MainList GET isteklerini paralel başlatır, hatada 
   expect(directA).toBe(directB);
 
   failStatus = true;
-  await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({ code: "KKYS_UNAVAILABLE" });
+  await expect(client.fetchAnnualLeave({ bypassCache: true })).rejects.toMatchObject({ code: "LEAVE_UNAVAILABLE" });
   expect(listAborted).toBe(true);
 });

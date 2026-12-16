@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/pro
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { SafeStorage } from "electron";
+import type { AnnualLeaveSourceId } from "@/domain/rules/annual-leave";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
 import { ApiError, api } from "@/lib/api-client.js";
 import { readSessionResponse } from "@/lib/session-response.js";
@@ -273,7 +274,7 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       disabled = true;
       return enqueue(async () => { await store.clear(); await request("DELETE"); });
     },
-    async connectAnnualLeave() {
+    async connectAnnualLeave(source?: "auto" | AnnualLeaveSourceId) {
       if (stopped) return { connected: false as const, hasRemembered: false as const };
       let credentials: Credentials | null;
       try {
@@ -283,10 +284,14 @@ export function createRememberedSession({ store, fetch, onRecovered, onInvalid, 
       }
       if (!credentials) return { connected: false as const, hasRemembered: false as const };
       try {
+        const body =
+          source !== undefined
+            ? JSON.stringify({ ...credentials, source })
+            : JSON.stringify(credentials);
         const payload = await api("/api/annual-leave/connect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(credentials),
+          body,
         }, (input, options) => fetch(String(input), options ?? {}));
         return { connected: true as const, hasRemembered: true as const, payload };
       } finally {

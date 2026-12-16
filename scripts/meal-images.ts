@@ -131,6 +131,20 @@ const SUPPLEMENTAL_DISHES: readonly string[] = [
   "Patates Püresi",
   "Ayran",
   "Şalgam",
+  "Süzme Mercimek",
+  "Ezogelin",
+  "Tarhana",
+  "Yayla",
+  "Çeşminigar",
+  "İşkembe",
+  "Kelle Paça",
+  "Lebeniye",
+  "Tutmaç",
+  "Tavuk Suyu",
+  "Ayran Aşı",
+  "Yuvalama",
+  "Lahana Turşusu",
+  "Musakka",
 ];
 
 interface WikiPageResult {

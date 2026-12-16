@@ -76,14 +76,14 @@ Mesai planında giriş ve çıkış saatleriyle haftalık süreyi deneme sekmesi
 **Manuel gün kilidi**:
 Kullanıcının haftalık planda günün gereken süresini korumak için koyduğu kilit. Otomatik devir ve toplu düzenlemeler o günü korur; Planı sıfırla kilidi kaldırır. Tamamlanmış günün PDKS kaydı nedeniyle oluşan kilidi kayıt sahibine bağlıdır.
 
-## Yıllık izin (KKYS)
+## Yıllık izin
 
 **Yıllık izin durumu**:
-KKYS’den salt okunur okunan kişisel resmî yıllık izin özeti ve izin kayıtları; yerel mesai planındaki **İzinli gün** tercihinden ayrıdır.
+Kurumsal izin kaynağından (ÖHT/Memur için KKYS, AA için Yeni Medya Portalı) salt okunur okunan kişisel resmî yıllık izin özeti ve izin kayıtları; yerel mesai planındaki **İzinli gün** tercihinden ayrıdır.
 _Kaçın_: İzin bakiyesi, resmî izin durumu
 
 **Planlanan yıllık izin**:
-**Yıllık izin durumu** içinde KKYS’de ileri tarihe planlanmış yıllık izin günleri; haftalık saat denemesindeki **Planlama** sekmesinden ayrıdır.
+**Yıllık izin durumu** içinde KKYS’nin sunduğu ileri tarihe planlanmış yıllık izin günleri; haftalık saat denemesindeki **Planlama** sekmesinden ayrıdır.
 _Kaçın_: Planlanan, planlanan izin
 
 ## Pofi içeriği

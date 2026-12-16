@@ -2,10 +2,10 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Modal from "@/components/modal.js";
-import { collectMenuDishNames, useMealImages } from "@/data/use-meal-images";
+import { collectMenuDishNames, collectMenuSoupNames, useMealImages } from "@/data/use-meal-images";
 import { useMealMenu, type MealDemoLoader } from "@/data/use-meal-menu";
 import { TIME_ZONE } from "@/domain/rules/calendar";
-import type { ResolvedMealImage } from "@/lib/meals/images";
+import type { MealImageLookupOptions, ResolvedMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealPresentation, type MealSide } from "@/lib/meals/presentation";
 import { ui } from "@/lib/ui-text.js";
 import { DishPreviewPopover } from "./dish-preview-popover";
@@ -30,7 +30,7 @@ interface PreviewTarget {
 
 export interface MealTrayViewProps {
   meal: MealPresentation;
-  getImage: (dishName: string) => ResolvedMealImage | null;
+  getImage: (dishName: string, options?: MealImageLookupOptions) => ResolvedMealImage | null;
   activeDish: string | null;
   pinnedDish: string | null;
   onDishClick?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => void;
@@ -44,13 +44,15 @@ export interface MealTrayViewProps {
 function DishTrigger({
   name,
   preferredSide,
+  isSoup = false,
   viewProps,
 }: {
   name: string;
   preferredSide: "top" | "bottom";
+  isSoup?: boolean;
   viewProps: Omit<MealTrayViewProps, "meal">;
 }) {
-  const image = viewProps.getImage(name);
+  const image = viewProps.getImage(name, isSoup ? { soup: true } : undefined);
   if (!image) {
     return <span className="meal-dish-plain">{name}</span>;
   }
@@ -196,7 +198,12 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
                 {side.items.map((item, index) => (
                   <Fragment key={`${item}-${index}`}>
                     {index > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
-                    <DishTrigger name={item} preferredSide={preferredSide} viewProps={viewProps} />
+                    <DishTrigger
+                      name={item}
+                      preferredSide={preferredSide}
+                      isSoup={side.kind === "soup"}
+                      viewProps={viewProps}
+                    />
                   </Fragment>
                 ))}
               </span>
@@ -253,10 +260,13 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
   const meal = useMemo(() => (menu ? presentMeal(menu) : null), [menu]);
   const pofiCommentary = state.kind === "loaded" ? state.commentary : null;
   const dishNames = useMemo(() => collectMenuDishNames(meal), [meal]);
-  const { getImage, markBroken } = useMealImages(dishNames, { allowWebFallback: !loader });
+  const soupNames = useMemo(() => collectMenuSoupNames(meal), [meal]);
+  const { getImage, markBroken } = useMealImages(dishNames, { allowWebFallback: !loader, soupNames });
 
   const candidatePreview = pinnedPreview ?? hoverPreview;
-  const activePreviewImage = candidatePreview ? getImage(candidatePreview.dish) : null;
+  const activePreviewImage = candidatePreview
+    ? getImage(candidatePreview.dish, soupNames.has(candidatePreview.dish) ? { soup: true } : undefined)
+    : null;
   const activePreview = candidatePreview && activePreviewImage && candidatePreview.anchor.isConnected
     ? { ...candidatePreview, image: activePreviewImage }
     : null;

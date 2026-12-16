@@ -50,7 +50,7 @@ Senaryolar canlı ekranlarla aynı [hata bileşenini](../src/components/request-
 | Plan süre sınırları | “Planı aç” gerçek PlanEditor'ü açar; serbest süre girişi, 30 dakikalık +/- çizgileri, manuel kilit, İzin/Aç, kilitli günden açık günlere uygulama, iki Tamamla seçeneği ve manuel kilidi kaldıran Sıfırla denenir. Günlük sınır 0–16 saattir. |
 | Plan kayıt hatası | Yazma reddedilir, son örnek plan korunur |
 | Haftalık izin uyarısı | Güncel haftada PDKS geçişiyle çakışan izin uyarısını (**İzni kaldır** / **Mesai planı** ile açılan gerçek `PlanEditor`), kapatılabilir hafta hatırlatmasını ve bugün izinli durumunu dener |
-| Yıllık izin · durumlar | Birleşik yıllık + sendikal bakiye, koşullu telafi izni, planda kalmış iptal/red uyarısı, **Plana ekle** / **Plandan çıkar** + **Geri al** etkileşimini ve yükleme/bağlantı/hata durumlarını dener; ağ isteği göndermez |
+| Yıllık izin · durumlar | ÖHT/KKYS (yıllık + sendikal, telafi, **Planlanan**) ve **AA Portalı** (**Devir** kırılımı, **Mazeret İzni**, **İptal onayı bekliyor**) önizlemeleriyle planda kalmış iptal/red uyarısı, **Plana ekle** / **Plandan çıkar** + **Geri al** etkileşimi ve yükleme/bağlantı/hata durumları |
 | Yemek menüsü · durumlar | Yalnızca bugünün menüsünü gösteren `MealMenuModal`’ı dolu menü, boş menü ve bağlantı hatası durumlarında açar |
 | Eksik Pofi notu | “Not defterini aç” gerçek Notebook/Modal'ı açar; ilk seçilecek günün notu önizleme girdisinden çıkarılır, tarih ve gezinme korunur |
 

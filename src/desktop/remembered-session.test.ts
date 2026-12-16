@@ -500,24 +500,26 @@ test("eşzamanlı yenileme paylaşılır; çıkış yarışı eski girişi ve pa
   }
 });
 
-test("connectAnnualLeave kayıtlı bilgileri kullanır ve KKYS hatasında hatırlama kaydını ya da PDKS yenilemesini bozmaz", async () => {
+test("connectAnnualLeave kayıtlı bilgileri kullanır ve kaynak hatasında hatırlama kaydını ya da PDKS yenilemesini bozmaz", async () => {
   const f = await fixture();
-  let kkysOutcome: "ok" | "auth-failed" | "mismatch" = "ok";
+  let outcome: "ok" | "auth-failed" | "mismatch" = "ok";
   const calls: string[] = [];
+  const bodies: unknown[] = [];
   const runtime = createRememberedSession({
     store: f.store,
     onRecovered: () => {},
-    onInvalid: () => { throw new Error("KKYS hatası PDKS onInvalid tetiklememeli"); },
+    onInvalid: () => { throw new Error("Kaynak hatası PDKS onInvalid tetiklememeli"); },
     async fetch(path, options) {
       calls.push(`${options.method} ${path}`);
       if (path === "/api/session") return Response.json({ connected: true });
       expect(path).toBe("/api/annual-leave/connect");
-      expect(JSON.parse(options.body as string)).toEqual(credentials);
-      if (kkysOutcome === "auth-failed") {
-        return Response.json({ error: "KKYS reddetti", code: "KKYS_AUTH_FAILED" }, { status: 401 });
+      const parsed = JSON.parse(options.body as string);
+      bodies.push(parsed);
+      if (outcome === "auth-failed") {
+        return Response.json({ error: "Kimlik reddetti", code: "LEAVE_AUTH_FAILED" }, { status: 401 });
       }
-      if (kkysOutcome === "mismatch") {
-        return Response.json({ error: "Hesap uyuşmuyor", code: "KKYS_ACCOUNT_MISMATCH" }, { status: 403 });
+      if (outcome === "mismatch") {
+        return Response.json({ error: "Hesap uyuşmuyor", code: "LEAVE_ACCOUNT_MISMATCH" }, { status: 403 });
       }
       return Response.json({ connected: true, data: { ok: true } });
     },
@@ -535,11 +537,19 @@ test("connectAnnualLeave kayıtlı bilgileri kullanır ve KKYS hatasında hatır
       payload: { connected: true, data: { ok: true } },
     });
 
-    // KKYS_AUTH_FAILED ve KKYS_ACCOUNT_MISMATCH hatırlama kaydını silmez
+    // Açık kaynak parametresi verildiğinde gövdeye eklenir
+    expect(await runtime.connectAnnualLeave("aa-portal")).toEqual({
+      connected: true,
+      hasRemembered: true,
+      payload: { connected: true, data: { ok: true } },
+    });
+    expect(bodies.at(-1)).toEqual({ ...credentials, source: "aa-portal" });
+
+    // LEAVE_AUTH_FAILED ve LEAVE_ACCOUNT_MISMATCH hatırlama kaydını silmez
     for (const next of ["auth-failed", "mismatch"] as const) {
-      kkysOutcome = next;
+      outcome = next;
       await expect(runtime.connectAnnualLeave()).rejects.toMatchObject({
-        code: next === "auth-failed" ? "KKYS_AUTH_FAILED" : "KKYS_ACCOUNT_MISMATCH",
+        code: next === "auth-failed" ? "LEAVE_AUTH_FAILED" : "LEAVE_ACCOUNT_MISMATCH",
       });
       expect(await f.store.load()).toEqual(credentials);
     }

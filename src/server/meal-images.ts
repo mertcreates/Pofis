@@ -21,6 +21,12 @@ const CULINARY_CONTEXT_PATTERN =
   /yemek|mutfak|çorba|salata|tatlı|meze|kebap|köfte|pilav|makarna|börek|pide|hamur|sebze|meyve|baklagil|(?<![\p{L}\p{N}])et(?![\p{L}\p{N}])|kuzu|dana|tavuk|balık|sütlü|şerbet|zeytinyağ|turşu|kızartma|haşlama|fırın|pişir|kahvaltı|aperatif|garnitür|(?<![\p{L}\p{N}])sos(?![\p{L}\p{N}])|içecek|bitki|baharat|tarif|gıda|yiyecek|besin|pirinç|bulgur|fasulye|nohut|mercimek|patlıcan|kabak|ıspanak|brokoli|enginar|kereviz|karnabahar|lahana|marul|havuç|roka|domates|salatalık|biber|mantar|muhallebi|helva|keşkül|sütlaç|tiramisu|pasta|dondurma|kuskus|mantı|sarma|dolma|musakka|oturtma|borani|tarator|cacık|haydari|yoğurt|humus|babagannuş|şakşuka|mücver|ezme|piyaz|kısır|trileçe|revani|profiterol|supangle|limon|şekerpare|kemalpaşa|ekmek|lavaş|tantuni|döner|lahmacun|rosto|kavurma|sote|tirit|keşkek|aşure|ciğer|semizotu|börülce|pırasa|bezelye|patates|sığır|zeytin|mısır/iu;
 const NON_FOOD_ARTICLE_PATTERN =
   /futbolcu|oyuncu|şarkıcı|müzisyen|albüm|stüdyo albümü|film|dizi|ilçesi|belediyesi|siyasetçi|milletvekili|yazar|tarihçi|padişah|imparator|krallık|gezegen|takımyıldız|kimyasal|element|mitoloji|roman|tiyatro|rotifer/iu;
+const RAW_BOTANICAL_EXTRACT_PATTERN =
+  /familyasından|familyasına ait|cinsinden|cinsine ait|bitki türü|otsu bitki|tek yıllık|çok yıllık|kültür bitkisi|tarım bitkisi|botanik|tohumlu bitki|çiçekli bitki|baklagiller/iu;
+const PREPARED_DISH_CONTEXT_PATTERN =
+  /yemektir|yemeğidir|yemek|çorba|salata|tatlı|meze|kebap|köfte|pilav|makarna|börek|pide|dolma|sarma|musakka|oturtma|borani|tarator|cacık|haydari|humus|babagannuş|şakşuka|mücver|ezme|piyaz|kısır|trileçe|revani|profiterol|supangle|şekerpare|kemalpaşa|tantuni|döner|lahmacun|kavurma|sote|tirit|keşkek|aşure|baklava|künefe|güllaç|sütlaç|muhallebi|helva|keşkül|kazandibi|dondurma|turşu|içecek|pişirilerek|haşlanarak|kızartılarak|fırınlanarak|mutfağ/iu;
+const PREPARED_DISH_TITLE_PATTERN =
+  /çorba|salata|tatlı|yemeği|yemek|kebap|kebabı|köfte|pilav|börek|böreği|pide|dolma|sarma|meze|turşu|helva|pasta|kek|ezme|tarator|borani/iu;
 const FREE_LICENSE_PATTERN =
   /^(?:CC0|CC-Zero|Public domain|PD[- ]|CC BY(?:-SA)?(?:\s*\d|\b)|Attribution|GFDL)/iu;
 
@@ -85,6 +91,12 @@ function isValidWikiPage(page: WikiPageResult | undefined, itemKey: string): pag
   if (LIST_OR_REGIONAL_TITLE_PATTERN.test(normalizedTitle)) return false;
   const context = `${page.title} ${page.extract ?? ""}`;
   if (NON_FOOD_ARTICLE_PATTERN.test(context) && !CULINARY_CONTEXT_PATTERN.test(context)) return false;
+  if (
+    RAW_BOTANICAL_EXTRACT_PATTERN.test(context) &&
+    (!PREPARED_DISH_CONTEXT_PATTERN.test(context) || !PREPARED_DISH_TITLE_PATTERN.test(page.title))
+  ) {
+    return false;
+  }
   return CULINARY_CONTEXT_PATTERN.test(context);
 }
 

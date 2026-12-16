@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  AnnualLeaveApiResponse,
-  AnnualLeaveData,
-  AnnualLeaveDisconnectReason,
+import {
+  isAnnualLeaveSourceId,
+  type AnnualLeaveApiResponse,
+  type AnnualLeaveData,
+  type AnnualLeaveDisconnectReason,
+  type AnnualLeaveSourceId,
 } from "@/domain/rules/annual-leave";
 import { api } from "@/lib/api-client.js";
 import { readAnnualLeaveApiResponse } from "@/lib/annual-leave/response";
@@ -21,9 +23,16 @@ export type AnnualLeaveState =
       requiresUsername: boolean;
       errorCode?: string;
       errorMessage?: string;
+      suggestedSource?: AnnualLeaveSourceId;
+      preferredSource?: AnnualLeaveSourceId;
     }
   | { kind: "loaded"; data: AnnualLeaveData }
-  | { kind: "error"; code?: string; message: string };
+  | {
+      kind: "error";
+      code?: string;
+      message: string;
+      suggestedSource?: AnnualLeaveSourceId;
+    };
 
 export type AnnualLeaveDemoLoader = () => Promise<AnnualLeaveApiResponse>;
 
@@ -40,17 +49,85 @@ function resolveLoadedDay(
   return fallbackToday;
 }
 
-function readErrorInfo(error: unknown, fallback: string): { code?: string; message: string } {
+function readSuggestedSource(details: unknown): AnnualLeaveSourceId | undefined {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+  const value = (details as Record<string, unknown>).suggestedSource;
+  return isAnnualLeaveSourceId(value) ? value : undefined;
+}
+
+function readErrorInfo(
+  error: unknown,
+  fallback: string,
+): { code?: string; message: string; suggestedSource?: AnnualLeaveSourceId } {
   if (error && typeof error === "object") {
-    const record = error as { code?: unknown; message?: unknown };
+    const record = error as { code?: unknown; message?: unknown; details?: unknown };
     const code = typeof record.code === "string" ? record.code : undefined;
     const message =
       typeof record.message === "string" && record.message.trim()
         ? record.message
         : fallback;
-    return { code, message };
+    const suggestedSource = readSuggestedSource(record.details);
+    return { code, message, suggestedSource };
   }
   return { message: fallback };
+}
+
+function mapRememberedErrorToState(
+  reason: AnnualLeaveDisconnectReason,
+  requiresUsername: boolean,
+  error: { code: string; details?: Record<string, string | number> },
+): AnnualLeaveState {
+  const suggestedSource = readSuggestedSource(error.details);
+  if (error.code === "LEAVE_AUTH_FAILED") {
+    return {
+      kind: "connect",
+      reason,
+      requiresUsername,
+      errorCode: error.code,
+      errorMessage: ui.annualLeaveErrors.authFailed,
+    };
+  }
+  if (error.code === "LEAVE_ACCOUNT_MISMATCH") {
+    return {
+      kind: "connect",
+      reason,
+      requiresUsername,
+      errorCode: error.code,
+      errorMessage: ui.annualLeaveErrors.accountMismatch,
+    };
+  }
+  if (error.code === "LEAVE_WRONG_SOURCE") {
+    return {
+      kind: "error",
+      code: error.code,
+      message: suggestedSource
+        ? ui.annualLeaveErrors.wrongSource(ui.annualLeave.sourceLabel[suggestedSource])
+        : ui.annualLeaveErrors.sourceChanged,
+      suggestedSource,
+    };
+  }
+  if (error.code === "LEAVE_UNASSIGNED_ORGANIZATION") {
+    return {
+      kind: "error",
+      code: error.code,
+      message: ui.annualLeaveErrors.unassignedOrganization,
+    };
+  }
+  if (error.code === "LEAVE_MAINTENANCE") {
+    return {
+      kind: "error",
+      code: error.code,
+      message: ui.annualLeaveErrors.maintenance,
+    };
+  }
+  return {
+    kind: "error",
+    code: error.code,
+    message:
+      error.code === "LEAVE_SOURCE_CHANGED"
+        ? ui.annualLeaveErrors.sourceChanged
+        : ui.annualLeave.unavailable,
+  };
 }
 
 export function useAnnualLeave(
@@ -70,6 +147,7 @@ export function useAnnualLeave(
   const lastAttemptRef = useRef(-1);
   const lastLoaderRef = useRef<AnnualLeaveDemoLoader | undefined>(loadDemo);
   const connectInFlightRef = useRef(false);
+  const requiresUsernameRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -84,47 +162,33 @@ export function useAnnualLeave(
       reason: AnnualLeaveDisconnectReason,
       requiresUsername: boolean,
       signal: AbortSignal,
+      source?: AnnualLeaveSourceId,
     ): Promise<AnnualLeaveState | null> => {
       const bridge = window.pofisRememberedSession;
       if (!bridge?.connectAnnualLeave) {
-        return { kind: "connect", reason, requiresUsername };
+        return {
+          kind: "connect",
+          reason,
+          requiresUsername,
+          ...(source ? { preferredSource: source } : {}),
+        };
       }
-      const result = await bridge.connectAnnualLeave();
+      const result = await bridge.connectAnnualLeave(source);
       if (signal.aborted || !mountedRef.current) return null;
       if (!result.ok) {
         if (isSessionExpired(result.error)) {
           await onSessionExpired(result.error);
           return null;
         }
-        if (result.error.code === "KKYS_AUTH_FAILED") {
-          return {
-            kind: "connect",
-            reason,
-            requiresUsername,
-            errorCode: result.error.code,
-            errorMessage: ui.annualLeaveErrors.authFailed,
-          };
-        }
-        if (result.error.code === "KKYS_ACCOUNT_MISMATCH") {
-          return {
-            kind: "connect",
-            reason,
-            requiresUsername,
-            errorCode: result.error.code,
-            errorMessage: ui.annualLeaveErrors.accountMismatch,
-          };
-        }
-        return {
-          kind: "error",
-          code: result.error.code,
-          message:
-            result.error.code === "KKYS_SOURCE_CHANGED"
-              ? ui.annualLeaveErrors.sourceChanged
-              : ui.annualLeave.unavailable,
-        };
+        return mapRememberedErrorToState(reason, requiresUsername, result.error);
       }
       if (!result.value.connected) {
-        return { kind: "connect", reason, requiresUsername };
+        return {
+          kind: "connect",
+          reason,
+          requiresUsername,
+          ...(source ? { preferredSource: source } : {}),
+        };
       }
       const parsed = readAnnualLeaveApiResponse(result.value.payload);
       if (!parsed.connected) {
@@ -132,6 +196,7 @@ export function useAnnualLeave(
           kind: "connect",
           reason: parsed.reason,
           requiresUsername: parsed.requiresUsername,
+          ...(source ? { preferredSource: source } : {}),
         };
       }
       return { kind: "loaded", data: parsed.data };
@@ -196,6 +261,7 @@ export function useAnnualLeave(
           return;
         }
 
+        requiresUsernameRef.current = parsed.requiresUsername;
         const nextState = await tryRememberedAutoConnect(parsed.reason, parsed.requiresUsername, controller.signal);
         if (controller.signal.aborted || !mountedRef.current || !nextState) return;
         if (nextState.kind === "loaded") {
@@ -229,7 +295,12 @@ export function useAnnualLeave(
         if (isBackgroundRefresh) {
           setRefreshError(info.message);
         } else {
-          setState({ kind: "error", code: info.code, message: info.message });
+          setState({
+            kind: "error",
+            code: info.code,
+            message: info.message,
+            suggestedSource: info.suggestedSource,
+          });
         }
       }
     })();
@@ -242,13 +313,13 @@ export function useAnnualLeave(
   }, [enabled, attempt, onSessionExpired, loadDemo, today, tryRememberedAutoConnect]);
 
   const connect = useCallback(
-    async (input: { username?: string; password: string }) => {
+    async (input: { username?: string; password: string; source?: "auto" | AnnualLeaveSourceId }) => {
       if (connectInFlightRef.current) return;
       connectInFlightRef.current = true;
       setConnecting(true);
       setState((current) =>
         current.kind === "connect"
-          ? { ...current, errorCode: undefined, errorMessage: undefined }
+          ? { ...current, errorCode: undefined, errorMessage: undefined, suggestedSource: undefined }
           : current,
       );
       try {
@@ -259,12 +330,14 @@ export function useAnnualLeave(
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 ...(input.username ? { username: input.username } : {}),
+                ...(input.source ? { source: input.source } : {}),
                 password: input.password,
               }),
             });
         if (!mountedRef.current) return;
         const parsed = readAnnualLeaveApiResponse(raw);
         if (!parsed.connected) {
+          requiresUsernameRef.current = parsed.requiresUsername;
           setState({
             kind: "connect",
             reason: parsed.reason,
@@ -289,8 +362,14 @@ export function useAnnualLeave(
                 ...current,
                 errorCode: info.code,
                 errorMessage: info.message,
+                suggestedSource: info.suggestedSource,
               }
-            : { kind: "error", code: info.code, message: info.message },
+            : {
+                kind: "error",
+                code: info.code,
+                message: info.message,
+                suggestedSource: info.suggestedSource,
+              },
         );
       } finally {
         connectInFlightRef.current = false;
@@ -300,12 +379,59 @@ export function useAnnualLeave(
     [loadDemo, onSessionExpired, today],
   );
 
+  const retryWithSource = useCallback(
+    async (source: AnnualLeaveSourceId) => {
+      if (connectInFlightRef.current) return;
+      const bridge = window.pofisRememberedSession;
+      if (!bridge?.connectAnnualLeave) {
+        hasLoadedRef.current = false;
+        setRefreshError("");
+        setState({
+          kind: "connect",
+          reason: "not-connected",
+          requiresUsername: requiresUsernameRef.current,
+          preferredSource: source,
+        });
+        return;
+      }
+
+      connectInFlightRef.current = true;
+      setConnecting(true);
+      setRefreshError("");
+      setState({ kind: "loading" });
+      const controller = new AbortController();
+      try {
+        const nextState = await tryRememberedAutoConnect(
+          "not-connected",
+          requiresUsernameRef.current,
+          controller.signal,
+          source,
+        );
+        if (!mountedRef.current || !nextState) return;
+        if (nextState.kind === "loaded") {
+          hasLoadedRef.current = true;
+          loadedDayRef.current = resolveLoadedDay(nextState.data, Boolean(loadDemo), today);
+        } else {
+          hasLoadedRef.current = false;
+          loadedDayRef.current = undefined;
+        }
+        setState(nextState);
+      } finally {
+        controller.abort();
+        connectInFlightRef.current = false;
+        if (mountedRef.current) setConnecting(false);
+      }
+    },
+    [loadDemo, today, tryRememberedAutoConnect],
+  );
+
   return {
     state,
     refreshing,
     refreshError,
     connecting,
     connect,
+    retryWithSource,
     retry: () => {
       hasLoadedRef.current = false;
       setRefreshError("");

@@ -1,9 +1,15 @@
 import { SESSION_POLICY } from "../domain/rules/session-policy";
 import { isAccountKey, loginUsername } from "../domain/rules/account-identity";
+import { isAnnualLeaveSourceId } from "../domain/rules/annual-leave";
 import { randomBytes } from "node:crypto";
 import { CookieJar } from "tough-cookie";
 import { PdksClient, PdksError, PDKS_ORIGIN, deriveAccountKey } from "./pdks.js";
-import { KkysClient, KkysError } from "./kkys";
+import { AnnualLeaveError } from "./annual-leave/contract";
+import {
+  createAnnualLeaveProvider as defaultCreateAnnualLeaveProvider,
+  resolveAndConnectAnnualLeave,
+} from "./annual-leave/resolver";
+import { createAnnualLeaveSourceStore } from "./annual-leave/source-store";
 import { createSessionStorage, validSessionId } from "./session-storage.js";
 import { ui } from "../lib/ui-text.js";
 import { isSessionExpired } from "../lib/pdks-failure";
@@ -16,7 +22,8 @@ const LEASE_MS = SESSION_POLICY.leaseMs;
 // Dependencies are explicit so authentication can be proved without a real PDKS session.
 export function createSessionManager({
   createClient = () => new PdksClient(),
-  createKkysClient = () => new KkysClient(),
+  createAnnualLeaveProvider = defaultCreateAnnualLeaveProvider,
+  annualLeaveSourceStore = createAnnualLeaveSourceStore(null),
   storage = createSessionStorage(null),
   clock = Date.now,
   sessions = new Map(),
@@ -24,7 +31,7 @@ export function createSessionManager({
 } = {}) {
   const loading = new Map();
   const commits = new WeakMap();
-  const kkysLoginNames = new WeakMap();
+  const annualLeaveLoginNames = new WeakMap();
   let nextDiskCleanup = clock() + SESSION_POLICY.diskCleanupMs;
   let maintenance;
   function saveSession(id, session) {
@@ -128,10 +135,10 @@ export function createSessionManager({
     const session = sessions.get(id);
     session?.controller?.abort();
     session?.keepAlive?.controller?.abort();
-    session?.kkys?.controller?.abort();
+    session?.annualLeave?.controller?.abort();
     if (session) {
-      session.kkys = null;
-      kkysLoginNames.delete(session);
+      session.annualLeave = null;
+      annualLeaveLoginNames.delete(session);
       session.client.onRequest = undefined;
       session.client.onStateChange = undefined;
     }
@@ -350,7 +357,7 @@ export function createSessionManager({
     const session = { id, client, expiresAt: clock() + SESSION_SECONDS * 1000 };
     await saveSession(id, session);
     sessions.set(id, session);
-    if (verifiedLoginName) kkysLoginNames.set(session, verifiedLoginName);
+    if (verifiedLoginName) annualLeaveLoginNames.set(session, verifiedLoginName);
     verifiedLoginName = undefined;
     attachStorage(id, session);
     startTimer();
@@ -399,21 +406,21 @@ export function createSessionManager({
 
   async function getAnnualLeave(session, { signal, bypassCache = false } = {}) {
     assertActive(session);
-    const loginName = kkysLoginNames.get(session);
+    const loginName = annualLeaveLoginNames.get(session);
     const requiresUsername = !(typeof loginName === "string" && loginName);
-    if (!session.kkys) {
+    if (!session.annualLeave) {
       return { connected: false, reason: "not-connected", requiresUsername };
     }
     try {
-      const data = await session.kkys.client.fetchAnnualLeave({ signal, bypassCache, clone: false });
+      const data = await session.annualLeave.client.fetchAnnualLeave({ signal, bypassCache, clone: false });
       assertActive(session);
       return { connected: true, data };
     } catch (error) {
       assertActive(session);
-      if (error instanceof KkysError && error.code === "KKYS_SESSION_EXPIRED") {
-        session.kkys?.controller?.abort();
-        session.kkys = null;
-        return { connected: false, reason: "kkys-session-expired", requiresUsername };
+      if (error instanceof AnnualLeaveError && error.code === "LEAVE_SESSION_EXPIRED") {
+        session.annualLeave?.controller?.abort();
+        session.annualLeave = null;
+        return { connected: false, reason: "source-session-expired", requiresUsername };
       }
       throw error;
     }
@@ -422,57 +429,76 @@ export function createSessionManager({
   async function connectAnnualLeave(session, body, { signal } = {}) {
     assertActive(session);
     const rawUsername = body && typeof body === "object" ? body.username : undefined;
+    const rawSource = body && typeof body === "object" ? body.source : undefined;
     let password = body && typeof body === "object" ? body.password : undefined;
     if (body && typeof body === "object") {
       delete body.username;
       delete body.password;
+      delete body.source;
     }
 
     let username;
-    let controller;
+    let result;
     try {
+      if (
+        rawSource !== undefined &&
+        rawSource !== "auto" &&
+        !isAnnualLeaveSourceId(rawSource)
+      ) {
+        throw new AnnualLeaveError(ui.apiErrors.requestUnreadable, "INVALID_INPUT", 400);
+      }
       if (typeof password !== "string" || !password || password.length > SESSION_POLICY.maxPasswordLength) {
-        throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+        throw new AnnualLeaveError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
       }
 
       if (typeof rawUsername === "string" && rawUsername.trim()) {
         if (rawUsername.length > SESSION_POLICY.maxUsernameLength) {
-          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+          throw new AnnualLeaveError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
         }
         const normalized = loginUsername(rawUsername);
         if (!normalized) {
-          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+          throw new AnnualLeaveError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
         }
         const origin = session.client.origin || PDKS_ORIGIN;
         if (deriveAccountKey(origin, normalized) !== session.client.self?.accountKey) {
-          throw new KkysError(ui.annualLeaveErrors.accountMismatch, "KKYS_ACCOUNT_MISMATCH", 403);
+          throw new AnnualLeaveError(ui.annualLeaveErrors.accountMismatch, "LEAVE_ACCOUNT_MISMATCH", 403);
         }
         username = normalized;
       } else {
-        const storedLoginName = kkysLoginNames.get(session);
+        const storedLoginName = annualLeaveLoginNames.get(session);
         if (typeof storedLoginName === "string" && storedLoginName) {
           username = storedLoginName;
         } else {
-          throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+          throw new AnnualLeaveError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
         }
       }
 
-      const client = createKkysClient();
-      controller = new AbortController();
-      client.signal = session.controller
-        ? AbortSignal.any([controller.signal, session.controller.signal])
-        : controller.signal;
+      const accountKey = session.client.self?.accountKey;
+      if (!isAccountKey(accountKey)) {
+        throw new AnnualLeaveError(ui.apiErrors.sessionRequired, "INVALID_INPUT", 400);
+      }
 
-      await client.login(username, password, { signal });
-      assertActive(session);
-      const data = await client.fetchAnnualLeave({ signal, bypassCache: true, clone: false });
+      result = await resolveAndConnectAnnualLeave({
+        accountKey,
+        username,
+        password,
+        requestedSource: rawSource ?? "auto",
+        sourceStore: annualLeaveSourceStore,
+        createProvider: createAnnualLeaveProvider,
+        signal,
+        sessionSignal: session.controller?.signal,
+      });
       assertActive(session);
 
-      session.kkys?.controller?.abort();
-      session.kkys = { client, controller };
-      return { connected: true, data };
+      session.annualLeave?.controller?.abort();
+      session.annualLeave = {
+        source: result.source,
+        client: result.client,
+        controller: result.controller,
+      };
+      return { connected: true, data: result.data };
     } catch (error) {
-      controller?.abort();
+      result?.controller?.abort();
       throw error;
     } finally {
       username = undefined;

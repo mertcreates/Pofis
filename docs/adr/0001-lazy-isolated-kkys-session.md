@@ -1,5 +1,7 @@
 # KKYS oturumunun tembel ve PDKS'den yalıtılmış yönetimi
 
+> **Güncelleme ([ADR 0002](0002-multi-source-annual-leave-providers.md)):** Çok kaynaklı yıllık izin yapısı eklendikten sonra buradaki tembel oturum ve PDKS yalıtımı kuralları hem **KKYS** (ÖHT/Memur) hem **AA Portalı** (AA) için ortak `LEAVE_*` hata sözleşmesiyle uygulanır.
+
 Pofis, KKYS'den (`https://kkys.trt.net.tr`) salt okunur **Yıllık izin durumu** okumak için PDKS'den ayrı bir oturum açar; ancak bu oturumu PDKS giriş anında değil, yalnız kullanıcı **Yıllık izin** sayfasını açtığında tembel (istek anında) kurar ve PDKS oturumundan yalıtık yönetir. Böylece PDKS giriş hızı, kararlılığı ve Active Directory hesap güvenliği KKYS'ye bağımlı hâle gelmez.
 
 ## Değerlendirilen seçenekler
@@ -11,7 +13,7 @@ Pofis, KKYS'den (`https://kkys.trt.net.tr`) salt okunur **Yıllık izin durumu**
 ## Sonuçlar
 
 - **PDKS yalıtımı:** KKYS ağ hatası, kesintisi veya `AUTH_FAILED` yanıtı hiçbir koşulda aktif PDKS oturumunu kapatmaz ve masaüstündeki şifreli `remembered-session.bin` kaydını silmez.
-- **Masaüstü (Beni hatırla açık):** Menüden **Yıllık izin** sayfasını açmak açık kullanıcı niyeti sayılır; kayıtlı kurumsal bilgilerle arka planda KKYS oturumu açılır ve oturum düştüğünde yeniden bağlanılır. Giriş ekranındaki **Beni hatırla** açıklaması PDKS ve KKYS kapsamını açıkça belirtir.
+- **Masaüstü (Beni hatırla açık):** Menüden **Yıllık izin** sayfasını açmak açık kullanıcı niyeti sayılır; kayıtlı kurumsal bilgilerle arka planda yıllık izin oturumu açılır ve oturum düştüğünde yeniden bağlanılır. Giriş ekranındaki **Beni hatırla** açıklaması PDKS ve yıllık izin kapsamını açıkça belirtir.
 - **Web ve hatırlamasız masaüstü:** **Yıllık izin** ilk açıldığında tek seferlik parola onayı istenir. Etkin süreç belleğindeki oturumlarda uzantısız kullanıcı adı yalnız sunucu belleğinde (`WeakMap`) tutulup diske veya `PdksClient` nesnesine yazılmaz; böylece bu oturumlarda yalnız parola istenirken diskten geri yüklenen oturumlarda kullanıcı adı ve parola birlikte istenir. Her durumda aktif PDKS oturumunun **Hesap anahtarı** (`accountKey`) ile eşleşme zorunludur.
 - **Önbellek ve tazelik:** KKYS için arka plan keepalive çalıştırılmaz; veri sayfa açılışında ve **Yenile** eyleminde çekilir, oturum içinde 15 dakika veya İstanbul gün değişimine kadar önbelleklenir.
 - **Kapsam sınırı:** Yalnız oturumu açan kullanıcının kendi verisi okunur (`Sicil` yalnız sunucu doğrulamasında tutulur, arayüzde gösterilmez; sendikal izin yalnız `0`'dan büyükse yıllık izin toplamı ve kırılımıyla birlikte gösterilir). Onaylı ve **Onay Yolunda** izin tarihleri yerel mesai planına otomatik yazılmaz; yalnızca kullanıcı onayıyla **İzinli gün** önerisi olarak sunulur.

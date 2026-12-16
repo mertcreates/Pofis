@@ -50,7 +50,7 @@ if (!process.argv.includes("--pofis-scenarios")) {
     connect: input => invokeRemembered("connect", input),
     disconnect: () => invokeRemembered("disconnect"),
     recover: force => invokeRemembered("recover", force),
-    connectAnnualLeave: () => invokeRemembered("connectAnnualLeave"),
+    connectAnnualLeave: source => invokeRemembered("connectAnnualLeave", source),
     onRecovered: callback => subscribeRemembered("recovered", callback),
     onInvalid: callback => subscribeRemembered("invalid", callback),
   });

@@ -36,12 +36,16 @@ const attendancePresets = {
   missingDays: { date: "2026-10-15", minutes: 0, omittedDates: ["2026-10-12", "2026-10-14"] as readonly string[] },
 };
 
+const demoMealLoader = createDemoMealLoader();
+const demoCampaignLoader = createDemoCampaignLoader();
+
 export function DemoDashboard({
   now: capturedAt,
   firstWeek,
   reports,
 }: ReturnType<typeof demoData>) {
-  const [date, setDate] = useState(() => dateKey(capturedAt));
+  const capturedDate = dateKey(capturedAt);
+  const [date, setDate] = useState(capturedDate);
   const [extraMinutes, setExtraMinutes] = useState(0);
   const [omittedDates, setOmittedDates] = useState<readonly string[]>([]);
   const [promptReset, setPromptReset] = useState(0);
@@ -61,7 +65,7 @@ export function DemoDashboard({
   const selectWeek = useCallback(
     (next: string) => {
       if (!reports.some((report) => report.from === next)) return;
-      if (next === weekStart(dateKey(capturedAt))) setHistorical(false);
+      if (next === weekStart(capturedDate)) setHistorical(false);
       const available = demoDays(next, capturedAt);
       const matchingDay = addDays(next, weekday(date));
       const nextDate = available.includes(matchingDay)
@@ -71,7 +75,7 @@ export function DemoDashboard({
       setOmittedDates([]);
       setDate(nextDate);
     },
-    [reports, capturedAt, date],
+    [reports, capturedAt, capturedDate, date],
   );
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const workPlans = useWorkPlans(week, "demo");
@@ -90,10 +94,22 @@ export function DemoDashboard({
       },
     };
   }, [reports, week, date, capturedAt, extraMinutes, omittedDates, revision, historical]);
-  const now = useDemoClock(report.now, !historical && extraMinutes > 0);
+  const now = useDemoClock(
+    report.now,
+    !historical && extraMinutes > 0 && (view === "attendance" || view === "mini"),
+  );
+  const todayDate = dateKey(now);
   const miniMealLine = useMemo(
-    () => (miniShowMeal ? formatMiniMealLine(findDemoMealMenu(dateKey(now))) : null),
-    [miniShowMeal, now],
+    () => (miniShowMeal ? formatMiniMealLine(findDemoMealMenu(todayDate)) : null),
+    [miniShowMeal, todayDate],
+  );
+  const demoAnnualLeaveLoader = useMemo(
+    () => createDemoAnnualLeaveLoader(capturedDate),
+    [capturedDate],
+  );
+  const demoRhythmLoader = useMemo(
+    () => (reports.length ? createDemoRhythmLoader(reports, capturedDate) : undefined),
+    [reports, capturedDate],
   );
   function selectDate(next: string) {
     const nextWeek = weekStart(next);
@@ -108,7 +124,7 @@ export function DemoDashboard({
   }
 
   function resetPreview() {
-    setDate(dateKey(capturedAt));
+    setDate(capturedDate);
     setExtraMinutes(0);
     setOmittedDates([]);
     clearPromptedMissingDates("demo");
@@ -147,7 +163,7 @@ export function DemoDashboard({
           const past = event.currentTarget.value === "historical";
           setHistorical(past);
           if (past) {
-            setDate(addDays(weekStart(dateKey(capturedAt)), -7));
+            setDate(addDays(weekStart(capturedDate), -7));
             setExtraMinutes(0);
             setOmittedDates([]);
             return;
@@ -186,15 +202,6 @@ export function DemoDashboard({
     />}
   </>);
 
-  const capturedDate = dateKey(capturedAt);
-  const demoMealLoader = useMemo(() => createDemoMealLoader(), []);
-  const demoCampaignLoader = useMemo(() => createDemoCampaignLoader(), []);
-  const demoAnnualLeaveLoader = useMemo(() => createDemoAnnualLeaveLoader(capturedDate), [capturedDate]);
-  const demoRhythmLoader = useMemo(
-    () => (reports.length ? createDemoRhythmLoader(reports, capturedDate) : undefined),
-    [reports, capturedDate],
-  );
-
   return (
     <DashboardView
       now={now}
@@ -223,7 +230,7 @@ export function DemoDashboard({
           <div className="demo-mini-frame">
             <MiniDashboardCard
               now={now}
-              today={dateKey(now)}
+              today={todayDate}
               week={week}
               report={report.report}
               connected={true}

@@ -4,7 +4,8 @@ import { CookieJar } from "tough-cookie";
 import { GET } from "@/app/api/annual-leave/route";
 import { POST } from "@/app/api/annual-leave/connect/route";
 import { createDemoAnnualLeaveData } from "@/demo/annual-leave";
-import { KkysError } from "./kkys";
+import { AnnualLeaveError } from "./annual-leave/contract";
+import { createAnnualLeaveSourceStore } from "./annual-leave/source-store";
 import { deriveAccountKey, PDKS_ORIGIN } from "./pdks.js";
 import { createSessionManager, SESSION_COOKIE } from "./session-manager.js";
 
@@ -64,24 +65,26 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
 
   const manager = createSessionManager({
     createClient: makePdksClientFactory(),
-    createKkysClient: () => {
-      const kkysClient = {
+    annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
+    createAnnualLeaveProvider: (source) => {
+      const provider = {
+        source,
         signal: undefined as AbortSignal | undefined,
         async login(_username: string, password: string) {
           if (kkysPasswordReject || password !== "kkys-secret") {
-            throw new KkysError("KKYS reddetti", "KKYS_AUTH_FAILED", 401);
+            throw new AnnualLeaveError("Kimlik doğrulanamadı", "LEAVE_AUTH_FAILED", 401);
           }
           kkysExpired = false;
         },
         async fetchAnnualLeave() {
-          lastSignal = kkysClient.signal;
+          lastSignal = provider.signal;
           if (kkysExpired) {
-            throw new KkysError("KKYS süresi doldu", "KKYS_SESSION_EXPIRED", 401);
+            throw new AnnualLeaveError("Oturum süresi doldu", "LEAVE_SESSION_EXPIRED", 401);
           }
           return sample;
         },
       };
-      return kkysClient as never;
+      return provider;
     },
   });
 
@@ -106,7 +109,7 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
       requiresUsername: false,
     });
 
-    // Farklı kullanıcı adı verilirse 403 KKYS_ACCOUNT_MISMATCH döner ve PDKS oturumu korunur
+    // Farklı kullanıcı adı verilirse 403 LEAVE_ACCOUNT_MISMATCH döner ve PDKS oturumu korunur
     const mismatch = await POST(
       new NextRequest("http://localhost/api/annual-leave/connect", {
         method: "POST",
@@ -115,9 +118,9 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
       }),
     );
     expect(mismatch.status).toBe(403);
-    expect(await mismatch.json()).toMatchObject({ code: "KKYS_ACCOUNT_MISMATCH" });
+    expect(await mismatch.json()).toMatchObject({ code: "LEAVE_ACCOUNT_MISMATCH" });
 
-    // Yanlış KKYS parolası 401 KKYS_AUTH_FAILED döner ve PDKS oturumunu kapatmaz
+    // Yanlış parola 401 LEAVE_AUTH_FAILED döner ve PDKS oturumunu kapatmaz
     kkysPasswordReject = true;
     const wrongPass = await POST(
       new NextRequest("http://localhost/api/annual-leave/connect", {
@@ -127,7 +130,7 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
       }),
     );
     expect(wrongPass.status).toBe(401);
-    expect(await wrongPass.json()).toMatchObject({ code: "KKYS_AUTH_FAILED" });
+    expect(await wrongPass.json()).toMatchObject({ code: "LEAVE_AUTH_FAILED" });
     expect(
       await manager.sessionFor({
         cookies: { get: (name: string) => (name === SESSION_COOKIE ? { value: sessionId } : undefined) },
@@ -146,7 +149,7 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
     expect(okConnect.status).toBe(200);
     expect(await okConnect.json()).toEqual({ connected: true, data: sample });
 
-    // KKYS oturumu düşerse GET 200 { connected: false, reason: "kkys-session-expired" } döner ve PDKS yaşar
+    // Kaynak oturumu düşerse GET 200 { connected: false, reason: "source-session-expired" } döner ve PDKS yaşar
     kkysExpired = true;
     const expiredGet = await GET(
       new NextRequest("http://localhost/api/annual-leave", {
@@ -156,7 +159,7 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
     expect(expiredGet.status).toBe(200);
     expect(await expiredGet.json()).toEqual({
       connected: false,
-      reason: "kkys-session-expired",
+      reason: "source-session-expired",
       requiresUsername: false,
     });
     expect(
@@ -206,14 +209,15 @@ test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz v
   const restoredManager = createSessionManager({
     storage,
     createClient: makePdksClientFactory(),
-    createKkysClient: () =>
-      ({
-        signal: undefined as AbortSignal | undefined,
-        async login() {},
-        async fetchAnnualLeave() {
-          return sample;
-        },
-      }) as never,
+    annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
+    createAnnualLeaveProvider: (source) => ({
+      source,
+      signal: undefined as AbortSignal | undefined,
+      async login() {},
+      async fetchAnnualLeave() {
+        return sample;
+      },
+    }),
   });
 
   await withGlobalManager(restoredManager, async () => {
@@ -241,5 +245,90 @@ test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz v
     );
     expect(connectRes.status).toBe(200);
     expect(await connectRes.json()).toEqual({ connected: true, data: sample });
+  });
+});
+
+test("POST /api/annual-leave/connect AA çalışanını otomatik algılar ve LEAVE_WRONG_SOURCE suggestedSource bilgisini döndürür", async () => {
+  const aaSample = { ...createDemoAnnualLeaveData("2026-12-15"), source: "aa-portal" as const };
+  const sourceStore = createAnnualLeaveSourceStore(null);
+  const calls: string[] = [];
+
+  const manager = createSessionManager({
+    createClient: makePdksClientFactory(),
+    annualLeaveSourceStore: sourceStore,
+    createAnnualLeaveProvider: (source) => ({
+      source,
+      async login() {
+        calls.push(source);
+        if (source === "kkys") {
+          throw new AnnualLeaveError("KKYS reddetti", "LEAVE_AUTH_FAILED", 401);
+        }
+      },
+      async fetchAnnualLeave() {
+        if (source === "kkys") {
+          throw new AnnualLeaveError("AA kullanıcısı", "LEAVE_WRONG_SOURCE", 409, {
+            suggestedSource: "aa-portal",
+          });
+        }
+        return aaSample;
+      },
+    }),
+  });
+
+  await withGlobalManager(manager, async () => {
+    const sessionId = await manager.connect({ username: "mert.ercan", password: "pw" });
+    const cookieHeader = `${SESSION_COOKIE}=${sessionId}`;
+
+    // İlk otomatik bağlantıda KKYS reddedince AA Portalına geçer
+    const autoConnect = await POST(
+      new NextRequest("http://localhost/api/annual-leave/connect", {
+        method: "POST",
+        headers: { Cookie: cookieHeader, "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "secret" }),
+      }),
+    );
+    expect(autoConnect.status).toBe(200);
+    expect(await autoConnect.json()).toEqual({ connected: true, data: aaSample });
+    expect(calls).toEqual(["kkys", "aa-portal"]);
+
+    // Açık kaynak seçimi wrong-source döndürürse HTTP 409 + details.suggestedSource korunur
+    const explicitKkys = await POST(
+      new NextRequest("http://localhost/api/annual-leave/connect", {
+        method: "POST",
+        headers: { Cookie: cookieHeader, "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "secret", source: "kkys" }),
+      }),
+    );
+    expect(explicitKkys.status).toBe(401);
+
+    // Farklı senaryo: fetch aşamasında LEAVE_WRONG_SOURCE details.suggestedSource döner
+    const wrongSourceManager = createSessionManager({
+      createClient: makePdksClientFactory(),
+      annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
+      createAnnualLeaveProvider: (source) => ({
+        source,
+        async login() {},
+        async fetchAnnualLeave() {
+          throw new AnnualLeaveError("AA Portalında görünüyor", "LEAVE_WRONG_SOURCE", 409, {
+            suggestedSource: "aa-portal",
+          });
+        },
+      }),
+    });
+    await withGlobalManager(wrongSourceManager, async () => {
+      const wsSession = await wrongSourceManager.connect({ username: "mert.ercan", password: "pw" });
+      const res = await POST(
+        new NextRequest("http://localhost/api/annual-leave/connect", {
+          method: "POST",
+          headers: { Cookie: `${SESSION_COOKIE}=${wsSession}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ password: "secret", source: "kkys" }),
+        }),
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        code: "LEAVE_WRONG_SOURCE",
+        details: { suggestedSource: "aa-portal" },
+      });
+    });
   });
 });

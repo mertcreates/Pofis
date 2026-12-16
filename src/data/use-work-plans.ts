@@ -8,7 +8,11 @@ import {
   emptyWorkPlans, hasSpecialWeek, resolveStoredPlan, resolveStoredTarget, resolveLeaveDays, resolveHalfLeaveDays, resolveZeroOpenDays, resolveUserLockedDays, resolveWeekTimes, applyWeekSchedule, changeWeekTime, changeWeekLockedDays, changeWeekPlan, changeDefaultPlan,
   changeIndependentWeek, clearConflictingLeaveDays, type IndependentWeekPlan, type WorkPlan, type WorkPlans, type PlanTime, type WeekTimes,
 } from "@/domain/rules/work-plan";
-import { applyLeaveDatesToPlans, removeLeaveDatesFromPlans } from "@/domain/rules/annual-leave";
+import {
+  applyLeaveDatesToPlans,
+  removeLeaveDatesFromPlans,
+  type LeavePlanDateMode,
+} from "@/domain/rules/annual-leave";
 import { ui } from "@/lib/ui-text.js";
 
 type PlanSession = {
@@ -189,7 +193,8 @@ export function useWorkPlans(week: string, scope: PlanScope = "live", session?: 
     markAnnualLeaveDates: (
       dates: readonly string[],
       currentWeekProtection?: { week: string; completed: readonly (number | null)[]; locked: readonly boolean[] },
-    ) => persist(current => applyLeaveDatesToPlans(current, dates, currentWeekProtection)),
+      leaveMode?: LeavePlanDateMode,
+    ) => persist(current => applyLeaveDatesToPlans(current, dates, currentWeekProtection, leaveMode)),
     removeAnnualLeaveDates: (
       dates: readonly string[],
       currentWeekProtection?: { week: string; completed: readonly (number | null)[] },

@@ -996,10 +996,7 @@ body {
   font-size: 12px;
 }
 .daily-report-table .today-row {
-  background: transparent;
-}
-.daily-report-table .today-row > th {
-  box-shadow: inset 3px 0 var(--accent-visual);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 .daily-report-table .report-detail-row[hidden] {
   display: none;
@@ -1090,12 +1087,6 @@ body {
   .daily-report-table .report-day small {
     display: block;
     margin-left: 0;
-  }
-  .daily-report-table .today-row > th {
-    box-shadow: none;
-  }
-  .daily-report-table .today-row {
-    box-shadow: inset 3px 0 var(--accent-visual);
   }
   .daily-report-table .report-detail-row {
     display: block;

@@ -17,20 +17,54 @@ import {
   resolveStoredPlan,
   resolveStoredTarget,
   resolveUserLockedDays,
+  setDayLeaveMode,
+  weekBaselineLeaves,
+  type DayLeaveMode,
   type WorkPlans,
 } from "./work-plan";
 
-export const KKYS_POLICY = Object.freeze({
-  origin: "https://kkys.trt.net.tr",
-  requestTimeoutMs: 30_000,
-  cacheMs: 15 * 60_000,
-  maxPages: 20,
-  maxRedirectHops: 6,
+export type AnnualLeaveSourceId = "kkys" | "aa-portal";
+
+export const ANNUAL_LEAVE_SOURCES = Object.freeze({
+  kkys: Object.freeze({
+    id: "kkys" as const,
+    origin: "https://kkys.trt.net.tr",
+    portalUrl: "https://kkys.trt.net.tr/home.aspx",
+    requestTimeoutMs: 30_000,
+    cacheMs: 15 * 60_000,
+    maxPages: 20,
+    maxRedirectHops: 6,
+  }),
+  "aa-portal": Object.freeze({
+    id: "aa-portal" as const,
+    origin: "https://yenimedya.trt.net.tr",
+    portalUrl: "https://yenimedya.trt.net.tr/leaves",
+    requestTimeoutMs: 20_000,
+    cacheMs: 15 * 60_000,
+    maxPages: 20,
+    maxRedirectHops: 4,
+  }),
 });
+
+export function isAnnualLeaveSourceId(value: unknown): value is AnnualLeaveSourceId {
+  return value === "kkys" || value === "aa-portal";
+}
+
+export type AnnualLeaveErrorCode =
+  | "INVALID_INPUT"
+  | "LEAVE_AUTH_FAILED"
+  | "LEAVE_ACCOUNT_MISMATCH"
+  | "LEAVE_WRONG_SOURCE"
+  | "LEAVE_UNASSIGNED_ORGANIZATION"
+  | "LEAVE_SESSION_EXPIRED"
+  | "LEAVE_MAINTENANCE"
+  | "LEAVE_UNAVAILABLE"
+  | "LEAVE_SOURCE_CHANGED";
 
 export type AnnualLeaveStatusKind =
   | "approved"
   | "pending"
+  | "cancel-pending"
   | "cancelled"
   | "rejected"
   | "other";
@@ -42,23 +76,42 @@ export type AnnualLeaveCompTime = {
   lastUseDate: string | null;
 };
 
+export type AnnualLeaveBalanceBreakdown = {
+  entitlement: number;
+  carryOver: number;
+  adjustment: number;
+};
+
+export type AnnualLeaveOtherBalance = {
+  code: string;
+  name: string;
+  totalDays: number;
+  usedDays: number;
+  pendingDays: number;
+  remainingDays: number;
+};
+
 export type AnnualLeaveSummary = {
   entitlementBasisDate: string | null;
-  seniorityYears: number;
+  seniorityYears: number | null;
   earnedDays: number;
   usedDays: number;
   pendingApprovalDays: number;
   remainingDays: number;
-  plannedDays: number;
+  plannedDays: number | null;
   remainingAfterPlannedDays: number;
   nextEarnDate: string | null;
   unionLeaveRemainingDays: number;
   compTime: AnnualLeaveCompTime;
+  balanceMissing?: boolean;
+  balanceBreakdown?: AnnualLeaveBalanceBreakdown | null;
+  otherBalances?: readonly AnnualLeaveOtherBalance[];
 };
 
 export type AnnualLeaveRecord = {
   id: string;
   leaveType: string;
+  leaveTypeCode?: string | null;
   requestedDate: string | null;
   startDate: string;
   endDate: string;
@@ -69,12 +122,13 @@ export type AnnualLeaveRecord = {
 };
 
 export type AnnualLeaveData = {
+  source: AnnualLeaveSourceId;
   fetchedAt: string;
   summary: AnnualLeaveSummary;
   records: AnnualLeaveRecord[];
 };
 
-export type AnnualLeaveDisconnectReason = "not-connected" | "kkys-session-expired";
+export type AnnualLeaveDisconnectReason = "not-connected" | "source-session-expired";
 
 export type AnnualLeaveApiResponse =
   | { connected: true; data: AnnualLeaveData }
@@ -83,6 +137,8 @@ export type AnnualLeaveApiResponse =
       reason: AnnualLeaveDisconnectReason;
       requiresUsername: boolean;
     };
+
+export type LeavePlanDateMode = "full" | "half";
 
 export type LeavePlanSuggestion = {
   recordId: string;
@@ -93,6 +149,7 @@ export type LeavePlanSuggestion = {
   endDate: string;
   days: number;
   dates: string[];
+  leaveMode: LeavePlanDateMode;
 };
 
 export type SimulatedBreakDayKind = "leave" | "half-leave" | "holiday" | "weekend";
@@ -154,9 +211,9 @@ export type StaleLeavePlanEntry = {
 
 export type RecordPlanState =
   | { kind: "none" }
-  | { kind: "in-plan"; removableDates: string[] }
-  | { kind: "can-apply"; dates: string[]; removableDates: string[] }
-  | { kind: "stale-in-plan"; removableDates: string[] };
+  | { kind: "in-plan"; removableDates: string[]; leaveMode: LeavePlanDateMode }
+  | { kind: "can-apply"; dates: string[]; removableDates: string[]; leaveMode: LeavePlanDateMode }
+  | { kind: "stale-in-plan"; removableDates: string[]; leaveMode: LeavePlanDateMode };
 
 const KKYS_DATE_RE = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 
@@ -203,12 +260,16 @@ export function parseKkysNumber(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Classifies raw KKYS approval status text using Turkish case rules. */
+/** Classifies raw approval status text using Turkish case rules. */
 export function classifyLeaveStatus(raw: string): AnnualLeaveStatusKind {
   const normalized = typeof raw === "string" ? raw.trim().toLocaleLowerCase("tr-TR") : "";
   if (!normalized) return "other";
   // Check cancellation before approval because phrases like "İptal Onayı Bekliyor" contain "onay".
-  if (normalized.includes("iptal")) return "cancelled";
+  if (normalized.includes("iptal")) {
+    return normalized.includes("onay") || normalized.includes("bekl")
+      ? "cancel-pending"
+      : "cancelled";
+  }
   if (normalized.includes("red")) return "rejected";
   if (normalized.includes("onayland")) return "approved";
   if (normalized.includes("onay") || normalized.includes("bekl")) return "pending";
@@ -241,6 +302,18 @@ export function shouldShowCompTime(summary: AnnualLeaveSummary): boolean {
   return summary.compTime.earnedDays > 0 || summary.compTime.usedDays > 0;
 }
 
+export function hasEntitlementMilestone(summary: AnnualLeaveSummary): boolean {
+  return (
+    summary.nextEarnDate !== null ||
+    summary.seniorityYears !== null ||
+    summary.entitlementBasisDate !== null
+  );
+}
+
+export function shouldShowOtherBalances(summary: AnnualLeaveSummary): boolean {
+  return Boolean(summary.otherBalances && summary.otherBalances.length > 0);
+}
+
 function roundDays(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -253,7 +326,10 @@ export function totalRemainingAfterPlannedDays(summary: AnnualLeaveSummary): num
   return roundDays(summary.remainingAfterPlannedDays + Math.max(0, summary.unionLeaveRemainingDays));
 }
 
-export function isAnnualLeaveType(leaveType: string): boolean {
+export function isAnnualLeaveType(leaveType: string, leaveTypeCode?: string | null): boolean {
+  if (typeof leaveTypeCode === "string" && leaveTypeCode.trim()) {
+    return leaveTypeCode.trim().toUpperCase() === "ANNUAL";
+  }
   const normalized = typeof leaveType === "string" ? leaveType.trim().toLocaleLowerCase("tr-TR") : "";
   return normalized.includes("yıllık") || normalized.includes("yillik");
 }
@@ -389,8 +465,9 @@ function cleanBridgeTitle(rawName: string): string {
 }
 
 /**
- * Finds the highest-leverage upcoming holiday bridge windows requiring 0.5-3 leave days
- * and producing at least 4 contiguous calendar days off within the next year.
+ * Finds the highest-leverage upcoming true two-sided holiday bridges and 0.5-day arife
+ * completions requiring 0.5-3 leave days and producing at least 4 contiguous calendar days off
+ * within the next year, deduplicated across adjacent holiday clusters.
  */
 export function findUpcomingBridgeOpportunities({
   today,
@@ -425,7 +502,10 @@ export function findUpcomingBridgeOpportunities({
     }
   }
 
-  const opportunities: LeaveBridgeOpportunity[] = [];
+  const byId = new Map<
+    string,
+    { opportunity: LeaveBridgeOpportunity; clusterSize: number }
+  >();
   for (const cluster of clusters) {
     const clusterStart = cluster[0].date;
     const clusterEnd = cluster[cluster.length - 1].date;
@@ -451,6 +531,11 @@ export function findUpcomingBridgeOpportunities({
         if (!sim) continue;
         if (sim.leaveDaysUsed <= 0 || sim.leaveDaysUsed > 3) continue;
         if (sim.totalBreakDays < 4 || sim.totalBreakDays - sim.leaveDaysUsed < 3) continue;
+
+        const isTwoSidedBridge = sim.breakStart < start && sim.breakEnd > end;
+        const isHalfDayArifeCompletion =
+          sim.leaveDaysUsed === 0.5 && sim.halfHolidayDays === 1 && sim.workdays === 0;
+        if (!isTwoSidedBridge && !isHalfDayArifeCompletion) continue;
 
         const ratio = sim.totalBreakDays / sim.leaveDaysUsed;
         if (ratio < 3 - 0.001) continue;
@@ -489,10 +574,14 @@ export function findUpcomingBridgeOpportunities({
 
     if (best) {
       const { ratio: _ratio, extended: _extended, ...opportunity } = best;
-      opportunities.push(opportunity);
+      const existing = byId.get(opportunity.id);
+      if (!existing || cluster.length > existing.clusterSize) {
+        byId.set(opportunity.id, { opportunity, clusterSize: cluster.length });
+      }
     }
   }
 
+  const opportunities = [...byId.values()].map((entry) => entry.opportunity);
   opportunities.sort((left, right) => left.leaveStart.localeCompare(right.leaveStart));
   return opportunities.slice(0, limit);
 }
@@ -547,7 +636,7 @@ export function summarizeAnnualLeaveYear(
       yearDays = roundDays(yearDays);
     }
 
-    if (isAnnualLeaveType(record.leaveType)) {
+    if (isAnnualLeaveType(record.leaveType, record.leaveTypeCode)) {
       annualDays = roundDays(annualDays + yearDays);
     } else {
       otherDays = roundDays(otherDays + yearDays);
@@ -582,7 +671,7 @@ export function recordMatchesMonth(
   return record.startDate <= `${monthPrefix}-31` && record.endDate >= `${monthPrefix}-01`;
 }
 
-/** Returns the earliest ongoing or upcoming approved/pending non-bulk leave relative to `today`. */
+/** Returns the earliest ongoing or upcoming active non-bulk leave relative to `today`. */
 export function findNextUpcomingLeave(
   records: readonly AnnualLeaveRecord[],
   today: string,
@@ -590,7 +679,9 @@ export function findNextUpcomingLeave(
   if (!isDateKey(today)) return null;
   const upcoming = records.filter(
     (record) =>
-      (record.status === "approved" || record.status === "pending") &&
+      (record.status === "approved" ||
+        record.status === "pending" ||
+        record.status === "cancel-pending") &&
       !record.isBulkAdjustment &&
       isDateKey(record.startDate) &&
       isDateKey(record.endDate) &&
@@ -606,21 +697,24 @@ export function findNextUpcomingLeave(
   return upcoming[0];
 }
 
-function isEligibleFullDayLeaveRecord(
+function isEligibleLeaveRecord(
   record: AnnualLeaveRecord,
   today: string,
-): { spanStart: string; endDate: string } | null {
+): { spanStart: string; endDate: string; singleHalfDay: boolean } | null {
   if (!isDateKey(today)) return null;
-  if (record.isBulkAdjustment || record.days < 0.99) return null;
+  if (record.isBulkAdjustment) return null;
   if (!isDateKey(record.startDate) || !isDateKey(record.endDate)) return null;
   const minDate = weekStart(today);
   if (record.endDate < minDate || record.endDate < record.startDate) return null;
+  const isFull = record.days >= 0.99;
+  const isSingleHalf = !isFull && record.days >= 0.49 && record.startDate === record.endDate;
+  if (!isFull && !isSingleHalf) return null;
   const spanStart = record.startDate > minDate ? record.startDate : minDate;
   if (calendarSpanDays(spanStart, record.endDate) > 366) return null;
-  return { spanStart, endDate: record.endDate };
+  return { spanStart, endDate: record.endDate, singleHalfDay: isSingleHalf };
 }
 
-/** Collects `YYYY-MM-DD` dates from current/upcoming active non-bulk full-day leave records. */
+/** Collects `YYYY-MM-DD` dates from current/upcoming active non-bulk full-day and single half-day leave records. */
 export function collectActiveRecordDates(
   records: readonly AnnualLeaveRecord[],
   today: string,
@@ -628,8 +722,14 @@ export function collectActiveRecordDates(
   const active = new Set<string>();
   if (!isDateKey(today)) return active;
   for (const record of records) {
-    if (record.status !== "approved" && record.status !== "pending") continue;
-    const span = isEligibleFullDayLeaveRecord(record, today);
+    if (
+      record.status !== "approved" &&
+      record.status !== "pending" &&
+      record.status !== "cancel-pending"
+    ) {
+      continue;
+    }
+    const span = isEligibleLeaveRecord(record, today);
     if (!span) continue;
     for (let cursor = span.spanStart; cursor <= span.endDate; cursor = addDays(cursor, 1)) {
       active.add(cursor);
@@ -638,7 +738,7 @@ export function collectActiveRecordDates(
   return active;
 }
 
-/** Reports whether a KKYS leave record aligns with Mesai planı, still has days to add, or left stale days behind. */
+/** Reports whether a leave record aligns with Mesai planı, still has days to add, or left stale days behind. */
 export function getRecordPlanState({
   record,
   plans,
@@ -652,8 +752,51 @@ export function getRecordPlanState({
   lockedDates?: ReadonlySet<string>;
   activeDates?: ReadonlySet<string>;
 }): RecordPlanState {
-  const span = isEligibleFullDayLeaveRecord(record, today);
+  const span = isEligibleLeaveRecord(record, today);
   if (!span) return { kind: "none" };
+
+  if (span.singleHalfDay) {
+    const date = span.spanStart;
+    const wd = weekday(date);
+    if (wd >= WORKING_DAY_COUNT) return { kind: "none" };
+    const week = weekStart(date);
+    const holidays = weekHolidayLeaveDays(week);
+    if (holidays.full.includes(wd)) return { kind: "none" };
+
+    const isArife = holidays.half.includes(wd);
+    const leaveMode: LeavePlanDateMode = isArife ? "full" : "half";
+    const userLocked = resolveUserLockedDays(plans, week).includes(wd);
+    const isFullInPlan = resolveLeaveDays(plans, week).includes(wd);
+    const isHalfInPlan = resolveHalfLeaveDays(plans, week).includes(wd);
+    const isAlreadyMarked = isArife ? isFullInPlan : isHalfInPlan;
+
+    if (record.status === "approved" || record.status === "pending") {
+      if (isAlreadyMarked) {
+        return userLocked
+          ? { kind: "none" }
+          : { kind: "in-plan", removableDates: [date], leaveMode };
+      }
+      if (!isArife && isFullInPlan) return { kind: "none" };
+      if (plans.defaultPlan[wd] <= 0 || userLocked || lockedDates?.has(date)) {
+        return { kind: "none" };
+      }
+      return { kind: "can-apply", dates: [date], removableDates: [], leaveMode };
+    }
+
+    if (record.status === "cancel-pending") {
+      return !userLocked && isAlreadyMarked
+        ? { kind: "in-plan", removableDates: [date], leaveMode }
+        : { kind: "none" };
+    }
+
+    if (record.status === "cancelled" || record.status === "rejected") {
+      if (!activeDates?.has(date) && !userLocked && isAlreadyMarked) {
+        return { kind: "stale-in-plan", removableDates: [date], leaveMode };
+      }
+    }
+
+    return { kind: "none" };
+  }
 
   if (record.status === "approved" || record.status === "pending") {
     const unmarkedDates: string[] = [];
@@ -676,12 +819,29 @@ export function getRecordPlanState({
     }
 
     if (unmarkedDates.length > 0) {
-      return { kind: "can-apply", dates: unmarkedDates, removableDates };
+      return { kind: "can-apply", dates: unmarkedDates, removableDates, leaveMode: "full" };
     }
     if (removableDates.length > 0) {
-      return { kind: "in-plan", removableDates };
+      return { kind: "in-plan", removableDates, leaveMode: "full" };
     }
     return { kind: "none" };
+  }
+
+  if (record.status === "cancel-pending") {
+    const removableDates: string[] = [];
+    for (let cursor = span.spanStart; cursor <= span.endDate; cursor = addDays(cursor, 1)) {
+      const wd = weekday(cursor);
+      if (wd >= WORKING_DAY_COUNT) continue;
+      const week = weekStart(cursor);
+      if (weekHolidayLeaveDays(week).full.includes(wd)) continue;
+      if (resolveUserLockedDays(plans, week).includes(wd)) continue;
+      if (resolveLeaveDays(plans, week).includes(wd)) {
+        removableDates.push(cursor);
+      }
+    }
+    return removableDates.length > 0
+      ? { kind: "in-plan", removableDates, leaveMode: "full" }
+      : { kind: "none" };
   }
 
   if (record.status === "cancelled" || record.status === "rejected") {
@@ -698,7 +858,7 @@ export function getRecordPlanState({
       }
     }
     if (removableDates.length > 0) {
-      return { kind: "stale-in-plan", removableDates };
+      return { kind: "stale-in-plan", removableDates, leaveMode: "full" };
     }
   }
 
@@ -707,7 +867,7 @@ export function getRecordPlanState({
 
 /**
  * Derives Mesai planı leave suggestions for current and upcoming weeks from
- * approved or pending full-day KKYS records without modifying persisted plans.
+ * approved or pending full-day and single half-day leave records without modifying persisted plans.
  */
 export function buildLeavePlanSuggestions({
   records,
@@ -739,6 +899,7 @@ export function buildLeavePlanSuggestions({
       endDate: record.endDate,
       days: record.days,
       dates: planState.dates,
+      leaveMode: planState.leaveMode,
     });
   }
 
@@ -752,8 +913,8 @@ export function buildLeavePlanSuggestions({
 }
 
 /**
- * Finds cancelled or rejected KKYS leave records whose dates remain marked as leave in
- * `Mesai planı` (excluding dates covered by another active KKYS leave record).
+ * Finds cancelled or rejected leave records whose dates remain marked as leave in
+ * `Mesai planı` (excluding dates covered by another active leave record).
  */
 export function findStalePlanLeaves({
   records,
@@ -824,14 +985,67 @@ export function applyLeaveDatesToPlans(
     completed: readonly (number | null)[];
     locked: readonly boolean[];
   },
+  leaveMode: LeavePlanDateMode = "full",
 ): WorkPlans {
   let updated = plans;
   for (const [week, requested] of groupWorkdaysByWeek(dates)) {
     const existingLeaves = resolveLeaveDays(updated, week);
+    const existingHalfLeaves = resolveHalfLeaveDays(updated, week);
     const userLocked = resolveUserLockedDays(updated, week);
     const isProtectedWeek = currentWeekProtection?.week === week;
     const locked = isProtectedWeek ? currentWeekProtection.locked : [];
     const completed = isProtectedWeek ? currentWeekProtection.completed : [];
+
+    if (leaveMode === "half") {
+      const baselineHalf = weekBaselineLeaves(updated.defaultPlan, week).half;
+      let currentPlan = resolveStoredPlan(updated, week);
+      let currentTarget = resolveStoredTarget(updated, week);
+      let leaves: number[] = [...existingLeaves];
+      let halfLeaves: number[] = [...existingHalfLeaves];
+      let changed = false;
+
+      for (const day of requested) {
+        if (
+          leaves.includes(day) ||
+          locked[day] ||
+          userLocked.includes(day) ||
+          updated.defaultPlan[day] <= 0
+        ) {
+          continue;
+        }
+        const nextMode: DayLeaveMode = baselineHalf.includes(day) ? "full" : "half";
+        if (nextMode === "half" && halfLeaves.includes(day)) continue;
+        const marked = setDayLeaveMode(
+          currentPlan,
+          currentTarget,
+          day,
+          nextMode,
+          updated.defaultPlan,
+          leaves,
+          halfLeaves,
+          locked,
+          userLocked,
+        );
+        currentPlan = marked.plan;
+        currentTarget = marked.targetSeconds;
+        leaves = marked.leaveDays;
+        halfLeaves = marked.halfLeaveDays;
+        changed = true;
+      }
+
+      if (changed) {
+        updated = changeWeekPlan(
+          updated,
+          week,
+          currentPlan,
+          completed,
+          currentTarget,
+          leaves,
+          halfLeaves,
+        );
+      }
+      continue;
+    }
 
     const daysToMark = requested.filter(
       (day) =>
@@ -843,7 +1057,6 @@ export function applyLeaveDatesToPlans(
 
     const currentPlan = resolveStoredPlan(updated, week);
     const currentTarget = resolveStoredTarget(updated, week);
-    const currentHalfLeaves = resolveHalfLeaveDays(updated, week);
     const marked = markLeaveDays(
       currentPlan,
       currentTarget,
@@ -852,7 +1065,7 @@ export function applyLeaveDatesToPlans(
       existingLeaves,
       locked,
       userLocked,
-      currentHalfLeaves,
+      existingHalfLeaves,
     );
     updated = changeWeekPlan(
       updated,
@@ -869,8 +1082,8 @@ export function applyLeaveDatesToPlans(
 }
 
 /**
- * Removes personal leave markings for the given `YYYY-MM-DD` dates across their weeks,
- * restoring Arife half-holidays to `"half"` and reopening workdays cleanly.
+ * Removes personal full-day and half-day leave markings for the given `YYYY-MM-DD` dates across
+ * their weeks, restoring Arife half-holidays to `"half"` and reopening workdays cleanly.
  */
 export function removeLeaveDatesFromPlans(
   plans: WorkPlans,
@@ -885,6 +1098,52 @@ export function removeLeaveDatesFromPlans(
     const completed =
       currentWeekProtection?.week === week ? currentWeekProtection.completed : [];
     updated = clearConflictingLeaveDays(updated, week, days, completed);
+
+    const currentHalfLeaves = resolveHalfLeaveDays(updated, week);
+    const baselineHalf = weekBaselineLeaves(updated.defaultPlan, week).half;
+    const userLocked = resolveUserLockedDays(updated, week);
+    const removableHalf = days.filter(
+      (day) =>
+        currentHalfLeaves.includes(day) &&
+        !baselineHalf.includes(day) &&
+        !userLocked.includes(day),
+    );
+    if (removableHalf.length === 0) continue;
+
+    let currentPlan = resolveStoredPlan(updated, week);
+    let currentTarget = resolveStoredTarget(updated, week);
+    let leaves: number[] = [...resolveLeaveDays(updated, week)];
+    let halfLeaves: number[] = [...currentHalfLeaves];
+    for (const day of removableHalf) {
+      const next = setDayLeaveMode(
+        currentPlan,
+        currentTarget,
+        day,
+        "work",
+        updated.defaultPlan,
+        leaves,
+        halfLeaves,
+        [],
+        userLocked,
+      );
+      currentPlan = next.plan;
+      currentTarget = next.targetSeconds;
+      leaves = next.leaveDays;
+      halfLeaves = next.halfLeaveDays;
+    }
+
+    const sanitizedCompleted = completed.map((value, idx) =>
+      removableHalf.includes(idx) ? null : value,
+    );
+    updated = changeWeekPlan(
+      updated,
+      week,
+      currentPlan,
+      sanitizedCompleted,
+      currentTarget,
+      leaves,
+      halfLeaves,
+    );
   }
   return updated;
 }

@@ -56,14 +56,35 @@ function displayItems(items: string[]) {
   return items.join(" · ");
 }
 
+const SOUP_PATTERN =
+  /çorba|tavuk\s+suyu|mercimek|ezogelin|tarhana|yayla|şehriye|ayran\s*aşı|ayranaşı|düğün|kremalı|işkembe|kelle\s+paça|beyran|analı\s+kızlı|yuvalama|lebeniye|tutmaç/iu;
+const SALAD_PATTERN = /salata|limon|göbek|k\.?\s*lahana|roka|turşu|yeşillik/iu;
+const MAIN_CHOICE_PATTERN = /\(\s*SEÇ\.?\s*\)/iu;
+const VEGETARIAN_PREFIX_PATTERN = /^VJT\.\s*/iu;
+
+function isLikelySoup(name: string) {
+  return !/köfte/iu.test(name) && SOUP_PATTERN.test(name);
+}
+
 // Gözlenen altı satırlı TRT formatı. Tanınmayan düzeni kaynak haliyle göster.
 export function presentMeal(menu: MealMenu): MealPresentation {
   const [soup, main, third, dessert, cold, salad] = menu.dishes;
   const source: MealPresentation = { kind: "source", dishes: menu.dishes };
-  if (menu.dishes.length !== 6 || menu.dishes.some((dish) => !dish.name.trim())
-    || !/çorba/iu.test(soup.name)
-    || !dessert.name.toLocaleLowerCase("tr-TR").includes("içecek")
-    || !/salata|limon/iu.test(salad.name)) return source;
+  if (menu.dishes.length !== 6 || menu.dishes.some((dish) => !dish.name.trim())) return source;
+
+  const hasMainChoice = MAIN_CHOICE_PATTERN.test(main.name);
+  const hasVegetarianPrefix = VEGETARIAN_PREFIX_PATTERN.test(third.name.trim());
+  const hasSoupRow =
+    isLikelySoup(soup.name) ||
+    (hasMainChoice && hasVegetarianPrefix && !/köfte/iu.test(soup.name) && !/\s+-\s*|\s*-\s+/u.test(soup.name));
+
+  if (
+    !hasSoupRow ||
+    !dessert.name.toLocaleLowerCase("tr-TR").includes("içecek") ||
+    !SALAD_PATTERN.test(salad.name)
+  ) {
+    return source;
+  }
 
   // İşaretler beklenen satırda değilse sıra üzerinden kategori atama.
   if (/VJT\./iu.test(main.name) || /SEÇ/iu.test(third.name)
@@ -75,13 +96,13 @@ export function presentMeal(menu: MealMenu): MealPresentation {
   const saladItems = parseMenuItems(salad.name);
   if (soupItems === null || dessertItems === null || coldItems === null || saladItems === null) return source;
 
-  const mains = main.name.trim().split(/\(\s*SEÇ\.?\s*\)/iu).map((name) => name.trim());
+  const mains = main.name.trim().split(MAIN_CHOICE_PATTERN).map((name) => name.trim());
   if (mains.length > 2 || mains.some((name) => !name)) return source;
 
   const thirdName = third.name.trim();
-  const isVegetarian = /^VJT\.\s*/iu.test(thirdName);
+  const isVegetarian = VEGETARIAN_PREFIX_PATTERN.test(thirdName);
   if (/VJT\./iu.test(thirdName) && !isVegetarian) return source;
-  const thirdNames = parseMenuItems(thirdName.replace(/^VJT\.\s*/iu, ""));
+  const thirdNames = parseMenuItems(thirdName.replace(VEGETARIAN_PREFIX_PATTERN, ""));
   if (!thirdNames || (isVegetarian && thirdNames.length > 2)) return source;
 
   const vegetarian = isVegetarian ? {

@@ -177,14 +177,15 @@ export function LeaveDatePicker({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         closeCalendar(true);
       }
     };
     document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
 
@@ -340,7 +341,7 @@ export function LeaveDatePicker({
               </span>
             </div>
           </div>,
-          document.body,
+          triggerRef.current?.closest("dialog") ?? document.body,
         )}
     </>
   );

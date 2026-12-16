@@ -6,7 +6,7 @@ export type FailureKind =
 const diagnosticFields = [
   "apiPath", "apiMethod", "sourceStatus", "sessionCheck", "sessionCheckStatus",
   "sessionCheckCode", "recoveryAttempts", "retryAfterMs", "stage", "method",
-  "path", "type", "diagnostic", "causeCode", "occurredAt",
+  "path", "type", "diagnostic", "causeCode", "occurredAt", "suggestedSource",
 ] as const;
 export type DiagnosticDetails = Partial<Record<typeof diagnosticFields[number], string | number>>;
 

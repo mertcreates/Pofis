@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { findLocalMealImage, type ResolvedMealImage } from "@/lib/meals/images";
+import {
+  findLocalMealImage,
+  type MealImageLookupOptions,
+  type ResolvedMealImage,
+} from "@/lib/meals/images";
 import { isGenericMealKey, normalizeMealLookupKey } from "@/lib/meals/normalize";
 import type { MealPresentation } from "@/lib/meals/presentation";
 
@@ -103,6 +107,23 @@ export function collectMenuDishNames(meal: MealPresentation | null): string[] {
 }
 
 /**
+ * Collects item names from the soup row of a structured menu so soup-only
+ * aliases without "Çorba" resolve against soup assets first.
+ */
+export function collectMenuSoupNames(meal: MealPresentation | null): Set<string> {
+  const names = new Set<string>();
+  if (!meal || meal.kind !== "structured") return names;
+  for (const side of meal.sides) {
+    if (side.kind === "soup") {
+      for (const item of side.items) {
+        names.add(item);
+      }
+    }
+  }
+  return names;
+}
+
+/**
  * Resolves an unseen non-generic dish image via `/api/meals/image`, keeping local hits 0-fetch
  * and silently degrading transient errors without triggering session expiration flows.
  */
@@ -179,25 +200,27 @@ export function clearWebMealImageCacheForTests() {
  */
 export function useMealImages(
   dishNames: readonly string[],
-  options: { allowWebFallback: boolean },
+  options: { allowWebFallback: boolean; soupNames?: ReadonlySet<string> },
 ) {
-  const { allowWebFallback } = options;
+  const { allowWebFallback, soupNames } = options;
   const [webImages, setWebImages] = useState<Record<string, ResolvedMealImage>>({});
   const [brokenSrcs, setBrokenSrcs] = useState<Record<string, true>>({});
 
   const { unresolvedCandidates, unresolvedSignature } = useMemo(() => {
     const candidates = new Map<string, string>();
     for (const name of dishNames) {
-      if (findLocalMealImage(name)) continue;
+      const isSoup = soupNames?.has(name) ?? false;
+      if (findLocalMealImage(name, isSoup ? { soup: true } : undefined)) continue;
       const key = normalizeMealLookupKey(name);
       if (isGenericMealKey(key)) continue;
-      if (!candidates.has(key)) candidates.set(key, name);
+      const queryName = isSoup && !/çorba/iu.test(name) ? `${name} Çorba` : name;
+      if (!candidates.has(key)) candidates.set(key, queryName);
     }
     return {
       unresolvedCandidates: candidates,
       unresolvedSignature: Array.from(candidates.keys()).join("\n"),
     };
-  }, [dishNames]);
+  }, [dishNames, soupNames]);
   const unresolvedCandidatesRef = useRef(unresolvedCandidates);
   unresolvedCandidatesRef.current = unresolvedCandidates;
 
@@ -239,8 +262,12 @@ export function useMealImages(
     };
   }, [allowWebFallback, unresolvedSignature]);
 
-  const getImage = useCallback((dishName: string): ResolvedMealImage | null => {
-    const local = findLocalMealImage(dishName);
+  const getImage = useCallback((
+    dishName: string,
+    lookupOptions?: MealImageLookupOptions,
+  ): ResolvedMealImage | null => {
+    const effectiveOptions = lookupOptions ?? (soupNames?.has(dishName) ? { soup: true } : undefined);
+    const local = findLocalMealImage(dishName, effectiveOptions);
     let candidate = local;
     if (!candidate) {
       const key = normalizeMealLookupKey(dishName);
@@ -248,7 +275,7 @@ export function useMealImages(
     }
     if (!candidate || brokenSrcs[candidate.src]) return null;
     return candidate;
-  }, [webImages, brokenSrcs]);
+  }, [soupNames, webImages, brokenSrcs]);
 
   const markBroken = useCallback((src: string) => {
     setBrokenSrcs((current) => (current[src] ? current : { ...current, [src]: true }));

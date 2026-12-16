@@ -4,10 +4,12 @@ import {
   buildLeavePlanSuggestions,
   calendarSpanDays,
   classifyLeaveStatus,
+  collectActiveRecordDates,
   findNextUpcomingLeave,
   findStalePlanLeaves,
   findUpcomingBridgeOpportunities,
   getRecordPlanState,
+  hasEntitlementMilestone,
   isAnnualLeaveType,
   isBulkLeaveAdjustment,
   parseKkysDate,
@@ -15,6 +17,7 @@ import {
   recordMatchesMonth,
   removeLeaveDatesFromPlans,
   shouldShowCompTime,
+  shouldShowOtherBalances,
   shouldShowUnionLeave,
   simulateAnnualLeaveRange,
   summarizeAnnualLeaveYear,
@@ -52,6 +55,9 @@ function makeSummary(overrides: Partial<AnnualLeaveSummary> = {}): AnnualLeaveSu
       status: "0 Gün Fazla Çalışma var",
       lastUseDate: null,
     },
+    balanceMissing: false,
+    balanceBreakdown: null,
+    otherBalances: [],
     ...overrides,
   };
 }
@@ -92,7 +98,7 @@ test("classifyLeaveStatus ve isBulkLeaveAdjustment KKYS kayıtlarını doğru s�
   expect(classifyLeaveStatus("Onay Yolunda")).toBe("pending");
   expect(classifyLeaveStatus("Onay Bekliyor")).toBe("pending");
   expect(classifyLeaveStatus("İptal Edildi")).toBe("cancelled");
-  expect(classifyLeaveStatus("İptal Onayı Bekliyor")).toBe("cancelled");
+  expect(classifyLeaveStatus("İptal Onayı Bekliyor")).toBe("cancel-pending");
   expect(classifyLeaveStatus("Reddedildi")).toBe("rejected");
   expect(classifyLeaveStatus("Taslak")).toBe("other");
 
@@ -132,7 +138,7 @@ test("ikincil sendikal izin ve telafi izni yalnızca aktif değer varsa görün�
   ).toBe(10);
 });
 
-test("buildLeavePlanSuggestions onaylı ve onay yolundaki tam gün izinleri süzer; hafta sonu, tatil, kilitli, işaretli, yarım gün, devir ve gizli kayıtları atlar", () => {
+test("buildLeavePlanSuggestions onaylı ve onay yolundaki tam gün ve tek günlük yarım gün izinleri süzer; hafta sonu, tatil, kilitli, işaretli, çok günlü/belirsiz kesir, devir ve gizli kayıtları atlar", () => {
   const today = "2026-04-15"; // 2026-04-13 haftası (Çarşamba)
   let plans = emptyWorkPlans();
   // 2026-04-20 haftasında Pazartesi (0) zaten izinli, Salı (1) manuel kilitli
@@ -158,11 +164,28 @@ test("buildLeavePlanSuggestions onaylı ve onay yolundaki tam gün izinleri süz
       status: "pending",
       statusLabel: "Onay Yolunda",
     }),
-    // Yarım gün izin -> önerilmez
+    // Tek günlük yarım gün izin -> half modunda önerilir
     makeRecord({
       id: "half-day",
       startDate: "2026-04-27",
       endDate: "2026-04-27",
+      days: 0.5,
+      status: "approved",
+      statusLabel: "Onaylandı",
+    }),
+    // 0,5 gün altı kesirli veya çok günlü 0,5 izinler -> belirsiz olduğu için önerilmez
+    makeRecord({
+      id: "quarter-day",
+      startDate: "2026-04-30",
+      endDate: "2026-04-30",
+      days: 0.25,
+      status: "approved",
+      statusLabel: "Onaylandı",
+    }),
+    makeRecord({
+      id: "multi-half",
+      startDate: "2026-05-06",
+      endDate: "2026-05-07",
       days: 0.5,
       status: "approved",
       statusLabel: "Onaylandı",
@@ -224,6 +247,7 @@ test("buildLeavePlanSuggestions onaylı ve onay yolundaki tam gün izinleri süz
       endDate: "2026-04-15",
       days: 3,
       dates: ["2026-04-14", "2026-04-15"],
+      leaveMode: "full",
     },
     {
       recordId: "approved-span",
@@ -234,11 +258,23 @@ test("buildLeavePlanSuggestions onaylı ve onay yolundaki tam gün izinleri süz
       endDate: "2026-04-26",
       days: 4,
       dates: ["2026-04-22", "2026-04-24"],
+      leaveMode: "full",
+    },
+    {
+      recordId: "half-day",
+      leaveType: "ÖHT YILLIK İZİN",
+      status: "approved",
+      statusLabel: "Onaylandı",
+      startDate: "2026-04-27",
+      endDate: "2026-04-27",
+      days: 0.5,
+      dates: ["2026-04-27"],
+      leaveMode: "half",
     },
   ]);
 });
 
-test("applyLeaveDatesToPlans çok haftalı izin tarihlerini ilgili haftaların hedef ve izin günlerine uygular", () => {
+test("applyLeaveDatesToPlans çok haftalı tam ve yarım gün izin tarihlerini ilgili haftaların hedef ve izin günlerine uygular", () => {
   // 2026-04-17 (Cuma) + 2026-04-20 (Pazartesi) iki ayrı haftaya düşer
   let initial = emptyWorkPlans();
   // İlk haftada Salı (1) yarım gün izinli olsun; Cuma'yı eklerken yarım gün izni korunmalı
@@ -263,6 +299,30 @@ test("applyLeaveDatesToPlans çok haftalı izin tarihlerini ilgili haftaların h
   // 2026-04-20 haftasında Pzt (0), Sal (1) eklendi ve 23 Nisan (3) resmî tatili de baseline izin olarak korundu
   expect(resolveLeaveDays(updated, "2026-04-20")).toEqual([0, 1, 3]);
   expect(resolveStoredTarget(updated, "2026-04-20")).toBe(16 * 3600);
+
+  // Resmî tatilli haftada (2026-04-27, 1 Mayıs Cuma tatil) ve normal haftada (2026-05-04) 0,5 gün izin: halfLeaveDays işaretlenir, hedef 4 sa azalır
+  const withHalfHolidayWeek = applyLeaveDatesToPlans(updated, ["2026-04-27"], undefined, "half");
+  expect(resolveHalfLeaveDays(withHalfHolidayWeek, "2026-04-27")).toEqual([0]);
+  expect(resolveLeaveDays(withHalfHolidayWeek, "2026-04-27")).toEqual([4]);
+  expect(resolveStoredPlan(withHalfHolidayWeek, "2026-04-27")).toEqual([240, 480, 480, 480, 0, 0, 0]);
+  expect(resolveStoredTarget(withHalfHolidayWeek, "2026-04-27")).toBe(28 * 3600);
+
+  const withHalf = applyLeaveDatesToPlans(withHalfHolidayWeek, ["2026-05-04"], undefined, "half");
+  expect(resolveHalfLeaveDays(withHalf, "2026-05-04")).toEqual([0]);
+  expect(resolveLeaveDays(withHalf, "2026-05-04")).toEqual([]);
+  expect(resolveStoredPlan(withHalf, "2026-05-04")).toEqual([240, 480, 480, 480, 480, 0, 0]);
+  expect(resolveStoredTarget(withHalf, "2026-05-04")).toBe(36 * 3600);
+
+  // Zaten tam gün izinli günü yarım gün düşürmez
+  const keepFull = applyLeaveDatesToPlans(withHalf, ["2026-04-20"], undefined, "half");
+  expect(resolveLeaveDays(keepFull, "2026-04-20")).toEqual([0, 1, 3]);
+  expect(resolveHalfLeaveDays(keepFull, "2026-04-20")).toEqual([]);
+
+  // Arife gününde 0,5 gün izin tam güne tamamlanır (240 -> 0 dk, hedef 24 sa)
+  const withArifeHalf = applyLeaveDatesToPlans(emptyWorkPlans(), ["2026-10-28"], undefined, "half");
+  expect(resolveLeaveDays(withArifeHalf, "2026-10-26")).toEqual([2, 3]);
+  expect(resolveHalfLeaveDays(withArifeHalf, "2026-10-26")).toEqual([]);
+  expect(resolveStoredTarget(withArifeHalf, "2026-10-26")).toBe(24 * 3600);
 });
 
 test("simulateAnnualLeaveRange hafta sonu, resmî tatil, arife, bakiye aşımı ve kapsam dışı yılı doğru hesaplar", () => {
@@ -327,25 +387,15 @@ test("simulateAnnualLeaveRange hafta sonu, resmî tatil, arife, bakiye aşımı 
   expect(simulateAnnualLeaveRange({ startDate: "2026-10-30", endDate: "2026-10-26", remainingDays: 5 })).toBeNull();
 });
 
-test("findUpcomingBridgeOpportunities tam bayram köprülerini önceliklendirip kronolojik döndürür", () => {
+test("findUpcomingBridgeOpportunities yalnız gerçek köprüleri ve 0,5 gün arife tamamlamalarını tekilleştirerek döndürür", () => {
   const bridges = findUpcomingBridgeOpportunities({
     today: "2026-12-15",
     remainingDays: 1.5,
     limit: 8,
   });
 
-  expect(bridges.length).toBeGreaterThanOrEqual(5);
+  expect(bridges).toHaveLength(4);
   expect(bridges[0]).toMatchObject({
-    title: "Yılbaşı",
-    leaveStart: "2026-12-31",
-    leaveEnd: "2026-12-31",
-    breakStart: "2026-12-31",
-    breakEnd: "2027-01-03",
-    leaveDaysUsed: 1,
-    totalBreakDays: 4,
-    fitsBalance: true,
-  });
-  expect(bridges[1]).toMatchObject({
     title: "Ramazan Bayramı",
     leaveStart: "2027-03-08",
     leaveEnd: "2027-03-12",
@@ -355,17 +405,7 @@ test("findUpcomingBridgeOpportunities tam bayram köprülerini önceliklendirip 
     totalBreakDays: 9,
     fitsBalance: true,
   });
-  expect(bridges[2]).toMatchObject({
-    title: "Ulusal Egemenlik ve Çocuk Bayramı",
-    leaveStart: "2027-04-22",
-    leaveEnd: "2027-04-22",
-    breakStart: "2027-04-22",
-    breakEnd: "2027-04-25",
-    leaveDaysUsed: 1,
-    totalBreakDays: 4,
-    fitsBalance: true,
-  });
-  expect(bridges[3]).toMatchObject({
+  expect(bridges[1]).toMatchObject({
     title: "Kurban Bayramı",
     leaveStart: "2027-05-20",
     leaveEnd: "2027-05-21",
@@ -375,12 +415,57 @@ test("findUpcomingBridgeOpportunities tam bayram köprülerini önceliklendirip 
     totalBreakDays: 9,
     fitsBalance: false,
   });
-  const republicBridge = bridges.find((item) => item.leaveStart === "2027-10-28");
-  expect(republicBridge).toMatchObject({
+  expect(bridges[2]).toMatchObject({
+    title: "Demokrasi ve Millî Birlik Günü",
+    leaveStart: "2027-07-16",
+    leaveEnd: "2027-07-16",
+    breakStart: "2027-07-15",
+    breakEnd: "2027-07-18",
+    leaveDaysUsed: 1,
+    totalBreakDays: 4,
+    fitsBalance: true,
+  });
+  expect(bridges[3]).toMatchObject({
+    title: "Cumhuriyet Bayramı",
+    leaveStart: "2027-10-28",
+    leaveEnd: "2027-10-28",
+    breakStart: "2027-10-28",
+    breakEnd: "2027-10-31",
     leaveDaysUsed: 0.5,
     totalBreakDays: 4,
     fitsBalance: true,
   });
+
+  // Cuma/Pazartesi 3 günlük hafta sonuna eklenen 1 günlük uzatmalar önerilmez
+  const bridgeStarts = bridges.map((item) => item.leaveStart);
+  expect(bridgeStarts).not.toContain("2026-12-31");
+  expect(bridgeStarts).not.toContain("2027-04-22");
+  expect(bridgeStarts).not.toContain("2027-08-27");
+
+  // Yakın tatil kümeleri çakıştığında aynı izin aralığı yinelenmez; büyük bayram kümesi adı korunur
+  const bridges2028 = findUpcomingBridgeOpportunities({
+    today: "2027-12-15",
+    remainingDays: 5,
+    limit: 8,
+  });
+  expect(bridges2028).toHaveLength(2);
+  expect(bridges2028[0]).toMatchObject({
+    title: "Ramazan Bayramı",
+    leaveStart: "2028-02-25",
+    leaveEnd: "2028-02-25",
+    leaveDaysUsed: 0.5,
+    totalBreakDays: 4,
+  });
+  expect(bridges2028[1]).toMatchObject({
+    title: "Kurban Bayramı",
+    leaveStart: "2028-05-02",
+    leaveEnd: "2028-05-04",
+    breakStart: "2028-04-29",
+    breakEnd: "2028-05-08",
+    leaveDaysUsed: 2.5,
+    totalBreakDays: 10,
+  });
+  expect(bridges2028.map((item) => item.leaveStart)).not.toContain("2028-05-18");
 });
 
 test("summarizeAnnualLeaveYear devir/iptal satırlarını hariç tutup yıllık ve diğer izinlerle 12 aya dağıtır", () => {
@@ -442,13 +527,79 @@ test("findNextUpcomingLeave ve getRecordPlanState sıradaki izni ve satır plan 
   expect(getRecordPlanState({ record: inPlan, plans, today })).toEqual({
     kind: "in-plan",
     removableDates: ["2026-10-19", "2026-10-20"],
+    leaveMode: "full",
   });
   expect(getRecordPlanState({ record: pendingLater, plans, today })).toEqual({
     kind: "can-apply",
     dates: ["2026-11-02", "2026-11-03"],
     removableDates: [],
+    leaveMode: "full",
   });
   expect(getRecordPlanState({ record: cancelledFirst, plans, today })).toEqual({ kind: "none" });
+
+  // Tek günlük yarım gün izin: ekle -> planda -> çıkar ve iptal edilmiş yarım gün uyarısı
+  const halfRecord = makeRecord({
+    id: "aa-half",
+    leaveType: "Yıllık İzin",
+    startDate: "2026-10-21",
+    endDate: "2026-10-21",
+    days: 0.5,
+    status: "pending",
+    statusLabel: "Onay bekliyor",
+  });
+  expect(getRecordPlanState({ record: halfRecord, plans, today })).toEqual({
+    kind: "can-apply",
+    dates: ["2026-10-21"],
+    removableDates: [],
+    leaveMode: "half",
+  });
+  const withHalf = applyLeaveDatesToPlans(plans, ["2026-10-21"], undefined, "half");
+  expect(resolveHalfLeaveDays(withHalf, "2026-10-19")).toEqual([2]);
+  expect(getRecordPlanState({ record: halfRecord, plans: withHalf, today })).toEqual({
+    kind: "in-plan",
+    removableDates: ["2026-10-21"],
+    leaveMode: "half",
+  });
+  const cancelledHalf = { ...halfRecord, status: "cancelled" as const, statusLabel: "İptal Edildi" };
+  expect(findStalePlanLeaves({ records: [cancelledHalf], plans: withHalf, today })).toEqual([
+    {
+      recordId: "aa-half",
+      leaveType: "Yıllık İzin",
+      status: "cancelled",
+      statusLabel: "İptal Edildi",
+      startDate: "2026-10-21",
+      endDate: "2026-10-21",
+      dates: ["2026-10-21"],
+    },
+  ]);
+  const removedHalf = removeLeaveDatesFromPlans(withHalf, ["2026-10-21"]);
+  expect(resolveHalfLeaveDays(removedHalf, "2026-10-19")).toEqual([]);
+  expect(resolveLeaveDays(removedHalf, "2026-10-19")).toEqual([0, 1]);
+  expect(resolveStoredPlan(removedHalf, "2026-10-19")[2]).toBe(480);
+  expect(resolveStoredTarget(removedHalf, "2026-10-19")).toBe(24 * 3600);
+
+  // Arife yarım günü full olarak eklenir ve çıkarıldığında Arife yarım tatili korunur
+  const arifeHalfRecord = makeRecord({
+    id: "arife-half",
+    startDate: "2026-10-28",
+    endDate: "2026-10-28",
+    days: 0.5,
+  });
+  expect(getRecordPlanState({ record: arifeHalfRecord, plans, today })).toEqual({
+    kind: "can-apply",
+    dates: ["2026-10-28"],
+    removableDates: [],
+    leaveMode: "full",
+  });
+  const withArifeHalf = applyLeaveDatesToPlans(plans, ["2026-10-28"], undefined, "full");
+  expect(getRecordPlanState({ record: arifeHalfRecord, plans: withArifeHalf, today })).toEqual({
+    kind: "in-plan",
+    removableDates: ["2026-10-28"],
+    leaveMode: "full",
+  });
+  const removedArife = removeLeaveDatesFromPlans(withArifeHalf, ["2026-10-28"]);
+  expect(resolveHalfLeaveDays(removedArife, "2026-10-26")).toEqual([2]);
+  expect(resolveLeaveDays(removedArife, "2026-10-26")).toEqual([3]);
 });
 
 test("removeLeaveDatesFromPlans çok haftalı izinleri çıkarır, arife yarım gününü ve resmî tatili korur", () => {
@@ -542,4 +693,101 @@ test("findStalePlanLeaves planda kalmış iptal/red kayıtlarını yakalar, etki
       dates: ["2026-11-09"],
     },
   ]);
+});
+
+test("leaveTypeCode, cancel-pending durumu, negatif bakiye ve AA özeti yardımcı kuralları tutarlı çalışır", () => {
+  // leaveTypeCode sağlandığında etiketten bağımsız ANNUAL denetimi önceliklidir
+  expect(isAnnualLeaveType("İzin", "ANNUAL")).toBe(true);
+  expect(isAnnualLeaveType("Yıllık İzin", "MEDICAL")).toBe(false);
+  expect(isAnnualLeaveType("Mazeret İzni", "EXCUSE")).toBe(false);
+  expect(isAnnualLeaveType("AA YILLIK İZİN")).toBe(true);
+
+  const kkysSummary = makeSummary();
+  const aaSummary = makeSummary({
+    entitlementBasisDate: null,
+    seniorityYears: null,
+    plannedDays: null,
+    nextEarnDate: null,
+    balanceBreakdown: { entitlement: 18, carryOver: 2, adjustment: 0 },
+    otherBalances: [
+      { code: "EXCUSE", name: "Mazeret İzni", totalDays: 5, usedDays: 1, pendingDays: 0, remainingDays: 4 },
+    ],
+  });
+  expect(hasEntitlementMilestone(kkysSummary)).toBe(true);
+  expect(hasEntitlementMilestone(aaSummary)).toBe(false);
+  expect(shouldShowOtherBalances(kkysSummary)).toBe(false);
+  expect(shouldShowOtherBalances(aaSummary)).toBe(true);
+
+  const cancelPendingRecord: AnnualLeaveRecord = {
+    id: "cp-1",
+    leaveType: "Yıllık İzin",
+    leaveTypeCode: "ANNUAL",
+    requestedDate: "2026-10-10",
+    startDate: "2026-10-20",
+    endDate: "2026-10-21",
+    days: 2,
+    status: "cancel-pending",
+    statusLabel: "İptal onayı bekliyor",
+    isBulkAdjustment: false,
+  };
+  const emptyPlans = emptyWorkPlans();
+
+  expect([...collectActiveRecordDates([cancelPendingRecord], "2026-10-16")]).toEqual([
+    "2026-10-20",
+    "2026-10-21",
+  ]);
+  expect(findNextUpcomingLeave([cancelPendingRecord], "2026-10-16")?.id).toBe("cp-1");
+  // İptal onayı bekleyen izin yeni öneri olarak eklenmez, ancak plandaysa çıkarılabilir kalır
+  expect(getRecordPlanState({ record: cancelPendingRecord, plans: emptyPlans, today: "2026-10-16" })).toEqual({
+    kind: "none",
+  });
+  expect(buildLeavePlanSuggestions({ records: [cancelPendingRecord], plans: emptyPlans, today: "2026-10-16" })).toEqual([]);
+
+  const planned = applyLeaveDatesToPlans(emptyPlans, ["2026-10-20", "2026-10-21"]);
+  expect(getRecordPlanState({ record: cancelPendingRecord, plans: planned, today: "2026-10-16" })).toEqual({
+    kind: "in-plan",
+    removableDates: ["2026-10-20", "2026-10-21"],
+    leaveMode: "full",
+  });
+
+  const yearSummary = summarizeAnnualLeaveYear(
+    [
+      cancelPendingRecord,
+      {
+        ...cancelPendingRecord,
+        id: "med-1",
+        leaveType: "Hastalık İzni",
+        leaveTypeCode: "MEDICAL",
+        status: "approved",
+        statusLabel: "Onaylandı",
+        startDate: "2026-09-01",
+        endDate: "2026-09-01",
+        days: 1,
+      },
+    ],
+    "2026",
+  );
+  expect(yearSummary.activeCount).toBe(2);
+  expect(yearSummary.annualDays).toBe(2);
+  expect(yearSummary.otherDays).toBe(1);
+
+  // Negatif bakiye simülasyonunda kalan gün daha fazla eksiye düşer ve köprü fırsatları fitsBalance: false döner
+  const sim = simulateAnnualLeaveRange({
+    startDate: "2026-10-28",
+    endDate: "2026-10-30",
+    remainingDays: -1,
+  });
+  expect(sim).not.toBeNull();
+  if (sim) {
+    expect(sim.leaveDaysUsed).toBe(1.5);
+    expect(sim.remainingAfter).toBe(-2.5);
+    expect(sim.exceedsBalance).toBe(true);
+  }
+
+  const bridges = findUpcomingBridgeOpportunities({
+    today: "2026-10-16",
+    remainingDays: -1,
+  });
+  expect(bridges.length).toBeGreaterThan(0);
+  expect(bridges[0].fitsBalance).toBe(false);
 });

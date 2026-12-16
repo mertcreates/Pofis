@@ -28,6 +28,10 @@ test("yerel katalogdaki yemekler ve genel kalemler sıfır ağ isteği ile çöz
   expect(localHit?.source).toBe("local");
   expect(localHit?.src).toMatch(/^\/meals\/.*\.webp$/u);
 
+  const suzmeHit = await resolve("Süzme Mercimek");
+  expect(suzmeHit?.source).toBe("local");
+  expect(suzmeHit?.src).toBe("/meals/mercimek-corba.webp");
+
   expect(await resolve("İçecek")).toBeNull();
   expect(await resolve("Meyve")).toBeNull();
   expect(await resolve("  ")).toBeNull();
@@ -168,6 +172,23 @@ test("özgür olmayan lisans, anlam ayrımı, alakasız sayfa ve ağ hatasında 
     }),
   );
   expect(await irrelevant("Bilinmeyen Şarkıcı")).toBeNull();
+
+  const rawPlant = createMealImageResolver(async () =>
+    jsonResponse({
+      query: {
+        pages: [
+          {
+            title: "Mercimek",
+            pageimage: "Lentils.jpg",
+            thumbnail: { source: "https://thumb.example/lentils.jpg" },
+            extract:
+              "Mercimek (Lens culinaris), baklagiller (Fabaceae) familyasından tek yıllık bir kültür bitkisidir. Tohumları çorba ve yemeklerde kullanılır.",
+          },
+        ],
+      },
+    }),
+  );
+  expect(await rawPlant("Nadir Mercimek Denemesi")).toBeNull();
 
   let clock = 1_700_000_000_000;
   let failingCalls = 0;

@@ -211,3 +211,30 @@ test("MealMenuModal tarih seçici ve haftalık anahtar olmadan yalnızca bugün�
   expect(html(".meal-week-days")).toHaveLength(0);
   expect(html(".meal-menu-skeleton")).toHaveLength(1);
 });
+
+test("MealTrayView çorba satırında Çorba sözcüğü olmayan adları yerel çorba görseline bağlar", () => {
+  const soupMenu = presentMeal({
+    date: "2026-12-16",
+    city: "Ankara",
+    dishes: [
+      { name: "Süzme Mercimek - Kremalı Mantar", calorie: 140 },
+      { name: "Et Sote (SEÇ.) Patates Oturtma", calorie: 420 },
+      { name: "VJT. Ispanak - Pirinç Pilavı", calorie: 280 },
+      { name: "Revani - İçecek", calorie: 310 },
+      { name: "Yoğurt", calorie: 110 },
+      { name: "Göbek - Limon", calorie: 40 },
+    ],
+  });
+  expect(soupMenu.kind).toBe("structured");
+
+  const html = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={soupMenu}
+      getImage={findLocalMealImage}
+      activeDish={null}
+      pinnedDish={null}
+    />,
+  ));
+  expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
+  expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Kremalı Mantar"]')).toHaveLength(1);
+});

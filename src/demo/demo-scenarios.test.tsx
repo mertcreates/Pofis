@@ -129,12 +129,16 @@ test("DemoLocalPreview yeni 1.3/1.4 durum ve modal önizlemelerini oluşturur", 
   const annualLeaveHtml = load(renderToStaticMarkup(
     <DemoLocalPreview scenario="annual-leave-states" today="2026-10-16" notes={[]} />,
   ));
-  expect(annualLeaveHtml(".demo-rhythm-state-switch button")).toHaveLength(5);
+  expect(annualLeaveHtml(".demo-rhythm-state-switch button")).toHaveLength(6);
+  expect(annualLeaveHtml(".demo-rhythm-state-switch").text()).toContain("AA Portalı");
   expect(annualLeaveHtml(".annual-leave-page")).toHaveLength(1);
   expect(annualLeaveHtml(".annual-leave-stale-panel")).toHaveLength(1);
+  expect(annualLeaveHtml(".annual-leave-stale-single-text").text()).toBe(
+    "9–10 Kas izni iptal edilmiş, hâlâ Mesai planında.",
+  );
   expect(annualLeaveHtml(".annual-leave-stale-panel").text()).toContain("Plandan çıkar");
   expect(annualLeaveHtml(".annual-leave-hero-breakdown").text()).toBe("16 yıllık + 2 sendikal");
-  expect(annualLeaveHtml(".annual-leave-suggestions-panel")).toHaveLength(1);
+  expect(annualLeaveHtml(".annual-leave-suggestions-panel")).toHaveLength(0);
 
   const mealStatesHtml = load(renderToStaticMarkup(
     <DemoLocalPreview scenario="meal-states" today="2026-10-16" notes={[]} />,

@@ -43,38 +43,51 @@ export function formatDays(value: number): string {
     : value.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
 }
 
-export function formatShortDate(iso: string | null): string {
+export function formatShortDate(iso: string | null, referenceYear?: number): string {
   const parts = parseIsoDateParts(iso);
   if (!parts) return ui.time.empty;
+  if (referenceYear !== undefined && parts.year === referenceYear) {
+    return `${parts.day} ${SHORT_MONTHS[parts.month - 1]}`;
+  }
   return `${parts.day} ${SHORT_MONTHS[parts.month - 1]} ${parts.year}`;
 }
 
-export function formatShortDateRange(startDate: string, endDate: string): string {
+export function formatShortDateRange(
+  startDate: string,
+  endDate: string,
+  referenceYear?: number,
+): string {
   const start = parseIsoDateParts(startDate);
   const end = parseIsoDateParts(endDate);
   if (!start || !end) {
-    const startLabel = formatShortDate(startDate);
+    const startLabel = formatShortDate(startDate, referenceYear);
     if (startDate === endDate) return startLabel;
-    return `${startLabel} – ${formatShortDate(endDate)}`;
+    return `${startLabel} – ${formatShortDate(endDate, referenceYear)}`;
   }
 
   const startMonth = SHORT_MONTHS[start.month - 1];
   const endMonth = SHORT_MONTHS[end.month - 1];
+  const omitYear =
+    referenceYear !== undefined && start.year === referenceYear && end.year === referenceYear;
 
   if (start.year === end.year && start.month === end.month && start.day === end.day) {
-    return `${start.day} ${startMonth} ${start.year}`;
+    return omitYear ? `${start.day} ${startMonth}` : `${start.day} ${startMonth} ${start.year}`;
   }
   if (start.year === end.year && start.month === end.month) {
-    return `${start.day}–${end.day} ${startMonth} ${start.year}`;
+    return omitYear
+      ? `${start.day}–${end.day} ${startMonth}`
+      : `${start.day}–${end.day} ${startMonth} ${start.year}`;
   }
   if (start.year === end.year) {
-    return `${start.day} ${startMonth} – ${end.day} ${endMonth} ${start.year}`;
+    return omitYear
+      ? `${start.day} ${startMonth} – ${end.day} ${endMonth}`
+      : `${start.day} ${startMonth} – ${end.day} ${endMonth} ${start.year}`;
   }
   return `${start.day} ${startMonth} ${start.year} – ${end.day} ${endMonth} ${end.year}`;
 }
 
 /** Formats sorted unique `YYYY-MM-DD` dates by collapsing consecutive runs into compact ranges. */
-export function formatCompactDateList(dates: readonly string[]): string {
+export function formatCompactDateList(dates: readonly string[], referenceYear?: number): string {
   const uniqueSorted = [...new Set(dates.filter((date) => isDateKey(date)))].sort();
   if (uniqueSorted.length === 0) return "";
 
@@ -87,12 +100,12 @@ export function formatCompactDateList(dates: readonly string[]): string {
     if (addDays(runEnd, 1) === current) {
       runEnd = current;
     } else {
-      ranges.push(formatShortDateRange(runStart, runEnd));
+      ranges.push(formatShortDateRange(runStart, runEnd, referenceYear));
       runStart = current;
       runEnd = current;
     }
   }
-  ranges.push(formatShortDateRange(runStart, runEnd));
+  ranges.push(formatShortDateRange(runStart, runEnd, referenceYear));
 
   return ranges.join(", ");
 }
@@ -100,10 +113,14 @@ export function formatCompactDateList(dates: readonly string[]): string {
 export function formatLeaveTypeLabel(raw: string): string {
   const clean = raw.replace(/\s+/g, " ").trim();
   if (!clean) return "";
-  const isAllUpper = clean === clean.toLocaleUpperCase("tr-TR") && clean !== clean.toLocaleLowerCase("tr-TR");
-  if (!isAllUpper) return clean;
+  const stripped = clean.replace(/^ÖHT\s+/iu, "").trim();
+  const normalized = stripped || clean;
+  const isAllUpper =
+    normalized === normalized.toLocaleUpperCase("tr-TR") &&
+    normalized !== normalized.toLocaleLowerCase("tr-TR");
+  if (!isAllUpper) return normalized;
 
-  return clean
+  return normalized
     .split(" ")
     .map((word, index) => {
       if (UPPERCASE_ACRONYMS.has(word)) return word;
@@ -125,7 +142,7 @@ export function formatNextEarnCountdown(nextEarnDate: string | null, today?: str
   if (diffDays < 0) return "";
   if (diffDays === 0) return "Bugün";
   if (diffDays === 1) return "Yarın";
-  if (diffDays < 30) return `${diffDays} gün kaldı`;
+  if (diffDays < 30) return `${diffDays} gün`;
 
   let years = target.year - now.year;
   let months = target.month - now.month;
@@ -140,11 +157,11 @@ export function formatNextEarnCountdown(nextEarnDate: string | null, today?: str
     months += 12;
   }
 
-  if (years > 0 && months > 0) return `${years} yıl ${months} ay kaldı`;
-  if (years > 0) return `${years} yıl kaldı`;
-  if (months > 0 && days > 0) return `${months} ay ${days} gün kaldı`;
-  if (months > 0) return `${months} ay kaldı`;
-  return `${diffDays} gün kaldı`;
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${years} yıl`);
+  if (months > 0) parts.push(`${months} ay`);
+  if (days > 0) parts.push(`${days} gün`);
+  return parts.length > 0 ? parts.join(" ") : `${diffDays} gün`;
 }
 
 export function formatRelativeStart(startDate: string, endDate: string, today?: string): string {

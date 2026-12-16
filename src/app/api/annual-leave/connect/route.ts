@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ui } from "@/lib/ui-text.js";
 import { failure, json, readBody } from "@/server/http.js";
-import { KkysError } from "@/server/kkys";
+import { AnnualLeaveError, publicAnnualLeaveErrorBody } from "@/server/annual-leave/contract";
 import { assertSessionActive, connectAnnualLeave, requireSession } from "@/server/session.js";
 
 export const runtime = "nodejs";
@@ -16,9 +16,9 @@ export async function POST(request: NextRequest) {
       result = await connectAnnualLeave(session, body, { signal: request.signal });
     } catch (error) {
       assertSessionActive(session);
-      if (error instanceof KkysError) {
-        console.error(ui.serverDiagnostics.kkysSourceFailed, error.code);
-        return json({ error: error.message, code: error.code }, error.status);
+      if (error instanceof AnnualLeaveError) {
+        console.error(ui.serverDiagnostics.annualLeaveSourceFailed, error.code);
+        return json(publicAnnualLeaveErrorBody(error), error.status);
       }
       throw error;
     }

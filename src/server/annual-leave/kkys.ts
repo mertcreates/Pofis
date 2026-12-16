@@ -1,14 +1,13 @@
-import { CookieJar } from "tough-cookie";
 import {
   isKkysLoginPageHtml,
   parseHtmlFormAndGrid,
   parseInputValuesMap,
   parseKkysHomeIdentity,
   parseKkysLoginForm,
-} from "./html-parse";
+} from "../html-parse";
 import { accountUsername, loginUsername } from "@/domain/rules/account-identity";
 import {
-  KKYS_POLICY,
+  ANNUAL_LEAVE_SOURCES,
   classifyLeaveStatus,
   isBulkLeaveAdjustment,
   parseKkysDate,
@@ -19,38 +18,20 @@ import {
 } from "@/domain/rules/annual-leave";
 import { dateKey } from "@/domain/rules/calendar";
 import { ui } from "@/lib/ui-text.js";
+import {
+  AnnualLeaveError,
+  type AnnualLeaveFetchOptions,
+  type AnnualLeaveProvider,
+  type AnnualLeaveProviderDeps,
+} from "./contract";
+import { CachedAnnualLeaveProvider, readSourceUrl, sourceChanged } from "./shared";
 
+const KKYS_POLICY = ANNUAL_LEAVE_SOURCES.kkys;
 const LOGIN_PATH = "/login.aspx";
 const LOGIN_API_PATH = "/login.aspx/LogIn";
 const HOME_PATH = "/home.aspx";
 const LEAVE_STATUS_PATH = "/XMLCard.aspx?CommandName=LeaveStatus.Show&M=1&MenuId=302595";
 const LEAVE_LIST_PATH = "/MainList.aspx?CommandName=MyLeaveDemandsCollection.Show&M=1&MenuId=302597";
-
-const kkysErrorIdentity = Symbol.for("pofis.kkys-error");
-
-export class KkysError extends Error {
-  static [Symbol.hasInstance](value: unknown): boolean {
-    return value instanceof Error && (value as unknown as Record<symbol, unknown>)[kkysErrorIdentity] === true;
-  }
-
-  code: string;
-  status: number;
-  details: Record<string, unknown>;
-
-  constructor(
-    message: string,
-    code = "KKYS_UNAVAILABLE",
-    status = 502,
-    details: Record<string, unknown> = {},
-  ) {
-    super(message);
-    Object.defineProperty(this, kkysErrorIdentity, { value: true });
-    this.name = "KkysError";
-    this.code = code;
-    this.status = status;
-    this.details = details;
-  }
-}
 
 const CALLBACK_ESCAPES: Record<string, string> = {
   n: "\n",
@@ -68,18 +49,6 @@ const CHK_LDAP_SCRIPT_RE = /getElementById\(\s*['"]chkLdap['"]\s*\)\.checked\s*=
 const PAGER_SUMMARY_RE = /(?:Sayfa|Page)\s+(\d+)\s*(?:of|\/)\s*(\d+)\s*\(\s*(\d+)\s*(?:öğe|items|adet)?\s*\)/i;
 const JS_STRING_FIELD_RES = new Map<string, RegExp>();
 
-function sourceChanged(diagnostic: string): KkysError {
-  return new KkysError(ui.annualLeaveErrors.sourceChanged, "KKYS_SOURCE_CHANGED", 502, { diagnostic });
-}
-
-function readSourceUrl(value: string, base: string | URL): URL {
-  try {
-    return new URL(value, base);
-  } catch {
-    throw sourceChanged("unreadable-url");
-  }
-}
-
 function isLoginPathname(pathname: string): boolean {
   return pathname.toLowerCase() === LOGIN_PATH;
 }
@@ -89,19 +58,32 @@ function isLoginPageHtml(html: string): boolean {
   return isKkysLoginPageHtml(html);
 }
 
-/** Parses `LeaveStatus.Show` HTML into internal register code + sanitized summary metrics. */
+/** Parses KKYS `LeaveStatus.Show` HTML into internal register code + sanitized summary metrics. */
 export function parseLeaveStatusHtml(html: string): { registerCode: string; summary: AnnualLeaveSummary } {
   const { byId, byInputName } = parseInputValuesMap(html);
   const hasInput = (id: string, name: string): boolean => byId.has(id) || byInputName.has(name);
   const readInputValue = (id: string, name: string): string =>
     byId.has(id) ? byId.get(id)! : (byInputName.get(name) ?? "");
 
+  const hasRegisterInput = hasInput("TPnControl_bte_RegisterCode_I", "TPnControl$bte_RegisterCode");
+  const hasNameInput = hasInput("TPnControl_txt_RegisterName_I", "TPnControl$txt_RegisterName");
+  const hasSurnameInput = hasInput("TPnControl_txt_RegisterSurname_I", "TPnControl$txt_RegisterSurname");
+
+  if (!hasRegisterInput || !hasNameInput || !hasSurnameInput) {
+    throw sourceChanged("missing-leave-status-identity");
+  }
+
   const registerCode = readInputValue("TPnControl_bte_RegisterCode_I", "TPnControl$bte_RegisterCode");
   const firstName = readInputValue("TPnControl_txt_RegisterName_I", "TPnControl$txt_RegisterName");
   const lastName = readInputValue("TPnControl_txt_RegisterSurname_I", "TPnControl$txt_RegisterSurname");
 
   if (!registerCode || !firstName || !lastName) {
-    throw sourceChanged("missing-leave-status-identity");
+    throw new AnnualLeaveError(
+      ui.annualLeaveErrors.wrongSource(ui.annualLeave.sourceLabel["aa-portal"]),
+      "LEAVE_WRONG_SOURCE",
+      409,
+      { suggestedSource: "aa-portal", diagnostic: "empty-leave-status-identity" },
+    );
   }
 
   const requiredNumber = (id: string, name: string, field: string): number => {
@@ -177,6 +159,9 @@ export function parseLeaveStatusHtml(html: string): { registerCode: string; summ
         status: compTimeStatus,
         lastUseDate: compTimeLastUseDate,
       },
+      balanceMissing: false,
+      balanceBreakdown: null,
+      otherBalances: [],
     },
   };
 }
@@ -248,7 +233,7 @@ export function parseDevExpressCallback(raw: string): { html: string; callbackSt
     if (redirectField.found && redirectField.value) {
       const redirectUrl = readSourceUrl(redirectField.value, KKYS_POLICY.origin);
       if (isLoginPathname(redirectUrl.pathname)) {
-        throw new KkysError(ui.annualLeaveErrors.sessionExpired, "KKYS_SESSION_EXPIRED", 401, {
+        throw new AnnualLeaveError(ui.annualLeaveErrors.sessionExpired, "LEAVE_SESSION_EXPIRED", 401, {
           path: redirectUrl.pathname,
         });
       }
@@ -408,58 +393,15 @@ function collectListForm(html: string, pageUrl: string): { actionUrl: string; fi
   };
 }
 
-type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
+/** Read-only KKYS (`kkys.trt.net.tr`) annual-leave provider adapter. */
+export class KkysProvider extends CachedAnnualLeaveProvider implements AnnualLeaveProvider {
+  readonly source = "kkys" as const;
 
-export class KkysClient {
-  origin: string;
-  fetchImpl: FetchLike;
-  clock: () => number;
-  jar: CookieJar;
-  queue: Promise<unknown>;
-  signal?: AbortSignal;
-  private cache: { fetchedAtMs: number; dateKey: string; data: AnnualLeaveData } | null;
-  private pendingFetch: { promise: Promise<AnnualLeaveData>; controller: AbortController; subscribers: number } | null;
-
-  constructor({
-    origin = KKYS_POLICY.origin,
-    fetchImpl = fetch as FetchLike,
-    clock = Date.now,
-  }: {
-    origin?: string;
-    fetchImpl?: FetchLike;
-    clock?: () => number;
-  } = {}) {
-    this.origin = origin;
-    this.fetchImpl = fetchImpl;
-    this.clock = clock;
-    this.jar = new CookieJar();
-    this.queue = Promise.resolve();
-    this.cache = null;
-    this.pendingFetch = null;
+  constructor(deps: AnnualLeaveProviderDeps = {}) {
+    super(KKYS_POLICY, deps);
   }
 
-  run<T>(action: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (signal?.aborted) return Promise.reject(signal.reason);
-    let removeAbortListener: (() => void) | undefined;
-    const abortPromise = signal
-      ? new Promise<never>((_, reject) => {
-          const onAbort = () => reject(signal.reason);
-          signal.addEventListener("abort", onAbort, { once: true });
-          removeAbortListener = () => signal.removeEventListener("abort", onAbort);
-        })
-      : null;
-
-    const result = this.queue.then(() => {
-      signal?.throwIfAborted();
-      return action();
-    });
-    this.queue = result.catch(() => {});
-    if (!abortPromise) return result;
-    result.catch(() => {});
-    return Promise.race([result, abortPromise]).finally(() => removeAbortListener?.());
-  }
-
-  async request(
+  private async request(
     path: string,
     {
       method = "GET",
@@ -477,57 +419,21 @@ export class KkysClient {
       referer?: string;
     } = {},
   ): Promise<{ text: string; url: string; status: number }> {
-    const combinedSignal = this.signal
-      ? signal
-        ? AbortSignal.any([signal, this.signal])
-        : this.signal
-      : signal;
-
     let url = readSourceUrl(path, this.origin);
     let currentMethod = method;
     let currentBody = body;
 
     for (let hop = 0; hop < KKYS_POLICY.maxRedirectHops; hop++) {
-      if (url.origin !== this.origin) throw sourceChanged("unexpected-origin");
-      combinedSignal?.throwIfAborted();
-
-      const cookie = await this.jar.getCookieString(url.href);
-      let response: Response;
-      let text: string;
-      try {
-        response = await this.fetchImpl(url.href, {
-          method: currentMethod,
-          body: currentBody,
-          redirect: "manual",
-          signal: combinedSignal
-            ? AbortSignal.any([combinedSignal, AbortSignal.timeout(KKYS_POLICY.requestTimeoutMs)])
-            : AbortSignal.timeout(KKYS_POLICY.requestTimeoutMs),
-          headers: {
-            ...(cookie ? { Cookie: cookie } : {}),
-            ...(currentMethod === "POST"
-              ? {
-                  "Content-Type": contentType ?? "application/x-www-form-urlencoded; charset=UTF-8",
-                  Origin: this.origin,
-                  Referer: referer ?? url.href,
-                }
-              : {}),
-          },
-        });
-        text = await response.text();
-      } catch (error) {
-        if (combinedSignal?.aborted) throw combinedSignal.reason;
-        throw new KkysError(ui.annualLeaveErrors.unavailable, "KKYS_UNAVAILABLE", 502, {
-          path: url.pathname,
-          diagnostic: error instanceof Error ? error.name : "network-error",
-        });
-      }
-
-      for (const item of response.headers.getSetCookie()) {
-        await this.jar.setCookie(item, url.href);
-      }
+      const { response, text } = await this.requestRaw(url, {
+        method: currentMethod,
+        body: currentBody,
+        contentType,
+        signal,
+        referer,
+      });
 
       if (!allowLoginPage && response.status === 401) {
-        throw new KkysError(ui.annualLeaveErrors.sessionExpired, "KKYS_SESSION_EXPIRED", 401, {
+        throw new AnnualLeaveError(ui.annualLeaveErrors.sessionExpired, "LEAVE_SESSION_EXPIRED", 401, {
           sourceStatus: response.status,
           path: url.pathname,
         });
@@ -539,7 +445,7 @@ export class KkysClient {
         const nextUrl = readSourceUrl(location, url);
         if (nextUrl.origin !== this.origin) throw sourceChanged("cross-origin-redirect");
         if (!allowLoginPage && isLoginPathname(nextUrl.pathname)) {
-          throw new KkysError(ui.annualLeaveErrors.sessionExpired, "KKYS_SESSION_EXPIRED", 401, {
+          throw new AnnualLeaveError(ui.annualLeaveErrors.sessionExpired, "LEAVE_SESSION_EXPIRED", 401, {
             sourceStatus: response.status,
             path: url.pathname,
           });
@@ -553,14 +459,14 @@ export class KkysClient {
       }
 
       if (!allowLoginPage && (isLoginPathname(url.pathname) || (response.ok && isLoginPageHtml(text)))) {
-        throw new KkysError(ui.annualLeaveErrors.sessionExpired, "KKYS_SESSION_EXPIRED", 401, {
+        throw new AnnualLeaveError(ui.annualLeaveErrors.sessionExpired, "LEAVE_SESSION_EXPIRED", 401, {
           sourceStatus: response.status,
           path: url.pathname,
         });
       }
 
       if (!response.ok) {
-        throw new KkysError(ui.annualLeaveErrors.unavailable, "KKYS_UNAVAILABLE", 502, {
+        throw new AnnualLeaveError(ui.annualLeaveErrors.unavailable, "LEAVE_UNAVAILABLE", 502, {
           sourceStatus: response.status,
           path: url.pathname,
         });
@@ -577,11 +483,11 @@ export class KkysClient {
     let password: string | undefined = rawPassword;
     try {
       if (!username || !password) {
-        throw new KkysError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
+        throw new AnnualLeaveError(ui.apiErrors.credentialsRequired, "INVALID_INPUT", 400);
       }
 
       await this.run(async () => {
-        this.cache = null;
+        this.resetSessionState();
         const loginPage = await this.request(LOGIN_PATH, { allowLoginPage: true, signal });
         const loginForm = parseKkysLoginForm(loginPage.text);
 
@@ -636,7 +542,7 @@ export class KkysClient {
           throw sourceChanged("mfa-required");
         }
         if (auth.LoggedIn !== true) {
-          throw new KkysError(ui.annualLeaveErrors.authFailed, "KKYS_AUTH_FAILED", 401);
+          throw new AnnualLeaveError(ui.annualLeaveErrors.authFailed, "LEAVE_AUTH_FAILED", 401);
         }
 
         const homePage = await this.request(HOME_PATH, { signal });
@@ -652,186 +558,87 @@ export class KkysClient {
     }
   }
 
-  fetchAnnualLeave({
-    signal,
-    bypassCache = false,
-    clone = true,
-  }: {
-    signal?: AbortSignal;
-    bypassCache?: boolean;
-    clone?: boolean;
-  } = {}): Promise<AnnualLeaveData> {
-    if (signal?.aborted) return Promise.reject(signal.reason);
+  fetchAnnualLeave(options: AnnualLeaveFetchOptions = {}): Promise<AnnualLeaveData> {
+    return this.fetchCached(async (signal) => {
+      const pairController = new AbortController();
+      const pairSignal = AbortSignal.any([signal, pairController.signal]);
+      const abortSibling = (error: unknown) => {
+        pairController.abort(error);
+        throw error;
+      };
+      const [statusRes, listPageRes] = await Promise.all([
+        this.request(LEAVE_STATUS_PATH, { signal: pairSignal }).catch(abortSibling),
+        this.request(LEAVE_LIST_PATH, { signal: pairSignal }).catch(abortSibling),
+      ]);
+      const { registerCode, summary } = parseLeaveStatusHtml(statusRes.text);
+      const { actionUrl, fields: baseFields } = collectListForm(listPageRes.text, listPageRes.url);
 
-    const now = this.clock();
-    const today = dateKey(now);
-    if (
-      !bypassCache &&
-      this.cache &&
-      this.cache.dateKey === today &&
-      now >= this.cache.fetchedAtMs &&
-      now - this.cache.fetchedAtMs < KKYS_POLICY.cacheMs
-    ) {
-      return Promise.resolve(clone ? structuredClone(this.cache.data) : this.cache.data);
-    }
+      const firstFields = new URLSearchParams(baseFields);
+      firstFields.set("__CALLBACKID", "myListPage");
+      firstFields.set("__CALLBACKPARAM", "c0:GB|20;12|CUSTOMCALLBACK0|;");
+      const firstCallbackRes = await this.request(actionUrl, {
+        method: "POST",
+        body: firstFields.toString(),
+        referer: listPageRes.url,
+        signal,
+      });
 
-    if (!this.pendingFetch || bypassCache) {
-      // If a fresh forced fetch is requested while an older one isn't bypassed, wait cleanly or let queue serialize.
-      if (this.pendingFetch && bypassCache) {
-        // Wait via a separate queued fetch after clearing expired cache.
-      } else if (this.pendingFetch) {
-        return this.subscribePending(this.pendingFetch, signal, clone);
+      const firstDx = parseDevExpressCallback(firstCallbackRes.text);
+      const firstGrid = parseLeaveGridHtml(firstDx.html, registerCode);
+
+      const totalPages = firstGrid.page.totalPages;
+      const totalCount = firstGrid.page.totalCount;
+      if (totalPages > KKYS_POLICY.maxPages) {
+        throw sourceChanged("too-many-leave-pages");
       }
-    } else {
-      return this.subscribePending(this.pendingFetch, signal, clone);
-    }
 
-    const controller = new AbortController();
-    const entry = {
-      controller,
-      subscribers: 0,
-      promise: this.run(async () => {
-        const pairController = new AbortController();
-        const pairSignal = AbortSignal.any([controller.signal, pairController.signal]);
-        const abortSibling = (error: unknown) => {
-          pairController.abort(error);
-          throw error;
-        };
-        const [statusRes, listPageRes] = await Promise.all([
-          this.request(LEAVE_STATUS_PATH, { signal: pairSignal }).catch(abortSibling),
-          this.request(LEAVE_LIST_PATH, { signal: pairSignal }).catch(abortSibling),
-        ]);
-        const { registerCode, summary } = parseLeaveStatusHtml(statusRes.text);
-        const { actionUrl, fields: baseFields } = collectListForm(listPageRes.text, listPageRes.url);
+      const recordsById = new Map<string, AnnualLeaveRecord>();
+      for (const rec of firstGrid.records) {
+        recordsById.set(rec.id, rec);
+      }
 
-        const firstFields = new URLSearchParams(baseFields);
-        firstFields.set("__CALLBACKID", "myListPage");
-        firstFields.set("__CALLBACKPARAM", "c0:GB|20;12|CUSTOMCALLBACK0|;");
-        const firstCallbackRes = await this.request(actionUrl, {
+      let callbackState = firstDx.callbackState;
+      for (let pageIndex = 1; pageIndex < totalPages; pageIndex++) {
+        const pageFields = new URLSearchParams(baseFields);
+        if (callbackState) pageFields.set("myListPage$CallbackState", callbackState);
+        pageFields.set("__CALLBACKID", "myListPage");
+        pageFields.set("__CALLBACKPARAM", `c0:GB|20;12|PAGERONCLICK3|PN${pageIndex};`);
+
+        const pageRes = await this.request(actionUrl, {
           method: "POST",
-          body: firstFields.toString(),
+          body: pageFields.toString(),
           referer: listPageRes.url,
-          signal: controller.signal,
+          signal,
         });
+        const pageDx = parseDevExpressCallback(pageRes.text);
+        const parsedPage = parseLeaveGridHtml(pageDx.html, registerCode);
 
-        const firstDx = parseDevExpressCallback(firstCallbackRes.text);
-        const firstGrid = parseLeaveGridHtml(firstDx.html, registerCode);
-
-        const totalPages = firstGrid.page.totalPages;
-        const totalCount = firstGrid.page.totalCount;
-        if (totalPages > KKYS_POLICY.maxPages) {
-          throw sourceChanged("too-many-leave-pages");
+        if (parsedPage.page.current !== pageIndex + 1 || parsedPage.page.totalPages !== totalPages) {
+          throw sourceChanged("inconsistent-pagination-state");
         }
-
-        const recordsById = new Map<string, AnnualLeaveRecord>();
-        for (const rec of firstGrid.records) {
+        for (const rec of parsedPage.records) {
           recordsById.set(rec.id, rec);
         }
+        if (pageDx.callbackState) callbackState = pageDx.callbackState;
+      }
 
-        let callbackState = firstDx.callbackState;
-        for (let pageIndex = 1; pageIndex < totalPages; pageIndex++) {
-          const pageFields = new URLSearchParams(baseFields);
-          if (callbackState) pageFields.set("myListPage$CallbackState", callbackState);
-          pageFields.set("__CALLBACKID", "myListPage");
-          pageFields.set("__CALLBACKPARAM", `c0:GB|20;12|PAGERONCLICK3|PN${pageIndex};`);
+      if (recordsById.size !== totalCount) {
+        throw sourceChanged("incomplete-leave-records");
+      }
 
-          const pageRes = await this.request(actionUrl, {
-            method: "POST",
-            body: pageFields.toString(),
-            referer: listPageRes.url,
-            signal: controller.signal,
-          });
-          const pageDx = parseDevExpressCallback(pageRes.text);
-          const parsedPage = parseLeaveGridHtml(pageDx.html, registerCode);
-
-          if (parsedPage.page.current !== pageIndex + 1 || parsedPage.page.totalPages !== totalPages) {
-            throw sourceChanged("inconsistent-pagination-state");
-          }
-          for (const rec of parsedPage.records) {
-            recordsById.set(rec.id, rec);
-          }
-          if (pageDx.callbackState) callbackState = pageDx.callbackState;
-        }
-
-        if (recordsById.size !== totalCount) {
-          throw sourceChanged("incomplete-leave-records");
-        }
-
-        const records = [...recordsById.values()].sort(
-          (left, right) =>
-            right.startDate.localeCompare(left.startDate) ||
-            right.endDate.localeCompare(left.endDate) ||
-            right.id.localeCompare(left.id),
-        );
-
-        const fetchedAtMs = this.clock();
-        const data: AnnualLeaveData = {
-          fetchedAt: new Date(fetchedAtMs).toISOString(),
-          summary,
-          records,
-        };
-
-        if (!this.signal?.aborted && !controller.signal.aborted) {
-          this.cache = {
-            fetchedAtMs,
-            dateKey: dateKey(fetchedAtMs),
-            data,
-          };
-        }
-        return data;
-      }, controller.signal)
-        .catch((error) => {
-          if (error instanceof KkysError && error.code === "KKYS_SESSION_EXPIRED") {
-            this.cache = null;
-          }
-          throw error;
-        })
-        .finally(() => {
-          if (this.pendingFetch === entry) this.pendingFetch = null;
-        }),
-    };
-
-    entry.promise.catch(() => {});
-    if (!bypassCache) this.pendingFetch = entry;
-    return this.subscribePending(entry, signal, clone);
-  }
-
-  private subscribePending(
-    entry: { promise: Promise<AnnualLeaveData>; controller: AbortController; subscribers: number },
-    signal?: AbortSignal,
-    clone = true,
-  ): Promise<AnnualLeaveData> {
-    entry.subscribers++;
-    if (!signal) {
-      return entry.promise.then((value) => (clone ? structuredClone(value) : value));
-    }
-    return new Promise<AnnualLeaveData>((resolve, reject) => {
-      let settled = false;
-      const onAbort = () => {
-        if (settled) return;
-        settled = true;
-        entry.subscribers--;
-        if (entry.subscribers <= 0) {
-          if (this.pendingFetch === entry) this.pendingFetch = null;
-          entry.controller.abort(signal.reason);
-        }
-        reject(signal.reason);
-      };
-      signal.addEventListener("abort", onAbort, { once: true });
-      entry.promise.then(
-        (value) => {
-          if (settled) return;
-          settled = true;
-          signal.removeEventListener("abort", onAbort);
-          resolve(clone ? structuredClone(value) : value);
-        },
-        (error) => {
-          if (settled) return;
-          settled = true;
-          signal.removeEventListener("abort", onAbort);
-          reject(error);
-        },
+      const records = [...recordsById.values()].sort(
+        (left, right) =>
+          right.startDate.localeCompare(left.startDate) ||
+          right.endDate.localeCompare(left.endDate) ||
+          right.id.localeCompare(left.id),
       );
-    });
+
+      return {
+        source: "kkys",
+        fetchedAt: new Date(this.clock()).toISOString(),
+        summary,
+        records,
+      };
+    }, options);
   }
 }

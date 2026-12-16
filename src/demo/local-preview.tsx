@@ -21,6 +21,7 @@ import {
   buildLeavePlanSuggestions,
   findStalePlanLeaves,
   removeLeaveDatesFromPlans,
+  type LeavePlanDateMode,
 } from "@/domain/rules/annual-leave";
 import { defaultNotebookDate, pofiNotebookDates } from "@/domain/rules/notebook-calendar";
 import type { OfficeRhythmSummary } from "@/domain/rules/office-rhythm";
@@ -48,7 +49,7 @@ import {
   WhatsNewBanner,
   type DesktopUpdate,
 } from "@/components/shell/desktop-update";
-import { createDemoAnnualLeaveData } from "./annual-leave";
+import { createDemoAaAnnualLeaveData, createDemoAnnualLeaveData } from "./annual-leave";
 import { demoCampaigns } from "./campaigns";
 import { createDemoMealLoader, findDemoMealMenu } from "./meals";
 import { ui } from "@/lib/ui-text.js";
@@ -72,7 +73,7 @@ type DemoLocalScenario =
 type RhythmPreviewMode = "loading" | "insufficient" | "error";
 type CampaignPreviewMode = "loading" | "error" | "refreshError" | "empty";
 type WeekLeavePreviewMode = "conflict" | "reminder" | "today";
-type AnnualLeavePreviewMode = "stalePlan" | "loading" | "connect" | "error" | "refreshError";
+type AnnualLeavePreviewMode = "stalePlan" | "aaPortal" | "loading" | "connect" | "error" | "refreshError";
 type MealPreviewMode = "loaded" | "empty" | "error";
 
 const WEEK_LEAVE_PREVIEW_WEEK = "2026-10-12";
@@ -209,6 +210,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   }, [weekLeavePlans]);
 
   const richLeaveData = useMemo(() => createRichDemoAnnualLeaveData(today), [today]);
+  const aaLeaveData = useMemo(() => createDemoAaAnnualLeaveData(today), [today]);
 
   if (scenario === "week-leave-banner") {
     const currentLeaveDays = resolveLeaveDays(weekLeavePlans, WEEK_LEAVE_PREVIEW_WEEK);
@@ -325,6 +327,7 @@ export function DemoLocalPreview({ scenario, today, notes }: {
   }
 
   if (scenario === "annual-leave-states") {
+    const activeData = leaveMode === "aaPortal" ? aaLeaveData : richLeaveData;
     const leaveState: AnnualLeaveState = leaveMode === "loading"
       ? { kind: "loading" }
       : leaveMode === "connect"
@@ -336,25 +339,33 @@ export function DemoLocalPreview({ scenario, today, notes }: {
           }
         : leaveMode === "error"
           ? { kind: "error", message: ui.annualLeave.unavailable }
-          : { kind: "loaded", data: richLeaveData };
+          : { kind: "loaded", data: activeData };
 
     const suggestions = buildLeavePlanSuggestions({
-      records: richLeaveData.records,
+      records: activeData.records,
       plans: leavePlans,
       today,
       dismissedIds: new Set(dismissedLeaveIds),
     });
     const stalePlanLeaves = findStalePlanLeaves({
-      records: richLeaveData.records,
+      records: activeData.records,
       plans: leavePlans,
       today,
     });
 
-    const applyLeaveDates = (recordId: string, dates: readonly string[]) => {
+    const todayYear = /^\d{4}-/.test(today) ? Number(today.slice(0, 4)) : undefined;
+
+    const applyLeaveDates = (
+      recordId: string,
+      dates: readonly string[],
+      leaveMode: LeavePlanDateMode = "full",
+    ) => {
       if (dates.length === 0) return;
-      setLeavePlans((current) => applyLeaveDatesToPlans(current, dates));
+      setLeavePlans((current) => applyLeaveDatesToPlans(current, dates, undefined, leaveMode));
       setLeaveUndoState({ recordId, dates: [...dates] });
-      setLeaveAppliedMessage(ui.annualLeave.suggestionApplied(formatCompactDateList(dates)));
+      setLeaveAppliedMessage(
+        ui.annualLeave.suggestionApplied(formatCompactDateList(dates, todayYear)),
+      );
     };
 
     const removeLeaveDates = (
@@ -371,13 +382,15 @@ export function DemoLocalPreview({ scenario, today, notes }: {
           : current.filter((item) => item !== recordId),
       );
       setLeaveUndoState(null);
-      setLeaveAppliedMessage(ui.annualLeave.suggestionRemoved(formatCompactDateList(dates)));
+      setLeaveAppliedMessage(
+        ui.annualLeave.suggestionRemoved(formatCompactDateList(dates, todayYear)),
+      );
     };
 
     return (
       <>
         <div className="demo-rhythm-state-switch" role="group" aria-label={text.scenarios["annual-leave-states"]}>
-          {(["stalePlan", "loading", "connect", "error", "refreshError"] as const).map((mode) => (
+          {(["stalePlan", "aaPortal", "loading", "connect", "error", "refreshError"] as const).map((mode) => (
             <button
               key={mode}
               type="button"
@@ -413,8 +426,10 @@ export function DemoLocalPreview({ scenario, today, notes }: {
             }}
             onRetry={() => setLeaveMode("stalePlan")}
             onRefresh={() => setLeaveMode("stalePlan")}
-            onApplySuggestion={(suggestion) => applyLeaveDates(suggestion.recordId, suggestion.dates)}
-            onApplyRecordDates={(recordId, dates) => applyLeaveDates(recordId, dates)}
+            onApplySuggestion={(suggestion) =>
+              applyLeaveDates(suggestion.recordId, suggestion.dates, suggestion.leaveMode)
+            }
+            onApplyRecordDates={(recordId, dates, mode) => applyLeaveDates(recordId, dates, mode)}
             onRemoveRecordDates={(recordId, dates, options) => removeLeaveDates(recordId, dates, options)}
             onDismissSuggestion={(recordId) =>
               setDismissedLeaveIds((current) => (current.includes(recordId) ? current : [...current, recordId]))

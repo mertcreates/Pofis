@@ -93,10 +93,18 @@ test("Wikipedia arama planı belirsiz yemekleri ayırır, iyelik ekini ve nitele
   expect(planWikipediaLookup("Patates Salatası").exactTitles).toEqual([]);
 
   expect(planWikipediaLookup("Etli Nohut").commonsFiles[0]).toBe("Nohut yahni.jpg");
-  expect(planWikipediaLookup("Ispanak Yemeği").commonsFiles[0]).toBe("Ispanak yemeği.jpg");
+  expect(planWikipediaLookup("Ispanak Yemeği").commonsFiles[0]).toBe("Ispanak dish.jpg");
   expect(planWikipediaLookup("Havuç Tarator").commonsFiles[0]).toBe("Carrot meze.jpg");
   expect(planWikipediaLookup("Soğuk Çorba").commonsFiles[0]).toBe("Ayran aşı (cold soup from Turkey).jpg");
   expect(planWikipediaLookup("Karışık Kızartma").commonsFiles[0]).toBe("Karisik kizartma (one serving).jpg");
+
+  expect(planWikipediaLookup("Süzme Mercimek").exactTitles[0]).toBe("Mercimek çorbası");
+  expect(planWikipediaLookup("Zeytinyağlı Brokoli").commonsFiles[0]).toBe(
+    "Steamed broccoli with dried tomatoes and crushed almonds (7494317812).jpg",
+  );
+  expect(planWikipediaLookup("Havuç Salata").commonsFiles[0]).toBe("French_grated_carrot_salad_(cropped).jpg");
+  expect(planWikipediaLookup("Musakka").commonsFiles[0]).toBe("Musakka 1.jpg");
+  expect(planWikipediaLookup("Yeşil Mercimek").exactTitles).toEqual(["Yeşil mercimek yemeği", "Yeşil mercimek"]);
 });
 
 test("identifyFood yeni kısaltma ve yazım normalizasyonuyla tutarlı çalışır", () => {

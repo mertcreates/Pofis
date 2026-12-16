@@ -35,6 +35,8 @@ Başarılı girişte üretilen `self.accountKey` sunucu oturumunda saklanır ve 
 
 [Yemek kaynağı önbelleği](../rules/meal-menu.md) oturumlar arasında ortaktır; kişisel yorum her istekte mevcut hesap anahtarıyla seçilir. HTTP yanıtı `no-store` taşır.
 
+Yıllık izin oturumları ([Yıllık izin sözleşmesi](../rules/annual-leave.md), [ADR 0002](../adr/0002-multi-source-annual-leave-providers.md)) yalnızca **Yıllık izin** ekranı açıldığında bellek içinde kurulur ve PDKS çıkışında `AbortSignal` ile iptal edilir. Oturum dizinindeki `annual-leave-sources.json` dosyası yalnız `accountKey -> source` (`kkys` | `aa-portal`) eşlemesini atomik olarak saklar; kimlik bilgisi veya kişisel veri taşımaz.
+
 Yerel üretim önizlemesi standart `next start`, Docker dağıtımı standalone `server.js` kullanır; iki yöntem de tek uygulama süreci çalıştırır. [Tek pod, derleme, TZ ve ingress ayarları](../deployment.md).
 
 ## İşletim sınırları

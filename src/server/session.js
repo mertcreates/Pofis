@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createSessionManager } from "./session-manager.js";
 import { createSessionStorage } from "./session-storage.js";
+import { createAnnualLeaveSourceStore } from "./annual-leave/source-store";
 import { PdksError } from "./pdks.js";
 import { ui } from "../lib/ui-text.js";
 export {
@@ -14,10 +15,10 @@ export {
 // A new identity contract must also replace cached clients and their login factory.
 const key = Symbol.for("pofis.session-manager:account-key-v3");
 function manager() {
+  const sessionDir = process.env.POFIS_SESSION_DIR || join(homedir(), ".pofis", "sessions");
   return (globalThis[key] ||= createSessionManager({
-    storage: createSessionStorage(
-      process.env.POFIS_SESSION_DIR || join(homedir(), ".pofis", "sessions"),
-    ),
+    storage: createSessionStorage(sessionDir),
+    annualLeaveSourceStore: createAnnualLeaveSourceStore(sessionDir),
   }));
 }
 export async function sessionFor(request) {

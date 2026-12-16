@@ -19,6 +19,7 @@ export function createDemoAnnualLeaveData(today: string): AnnualLeaveData {
   const carryOverDate = addDays(week, -180);
 
   return {
+    source: "kkys",
     fetchedAt: new Date(fetchedMs).toISOString(),
     summary: {
       entitlementBasisDate: "2023-11-08",
@@ -37,6 +38,9 @@ export function createDemoAnnualLeaveData(today: string): AnnualLeaveData {
         status: "",
         lastUseDate: null,
       },
+      balanceMissing: false,
+      balanceBreakdown: null,
+      otherBalances: [],
     },
     records: [
       {
@@ -104,6 +108,107 @@ export function createDemoAnnualLeaveData(today: string): AnnualLeaveData {
         status: "approved",
         statusLabel: "Onaylandı",
         isBulkAdjustment: true,
+      },
+    ],
+  };
+}
+
+export function createDemoAaAnnualLeaveData(today: string): AnnualLeaveData {
+  const week = weekStart(today);
+  const fetchedMs = sourceTimestamp(today, "10:15:00") ?? Date.parse(`${today}T07:15:00.000Z`);
+
+  const nextHalfDay = addDays(week, 9);
+  const cancelPendingStart = addDays(week, 14);
+  const cancelPendingEnd = addDays(week, 15);
+  const pastAnnualStart = addDays(week, -14);
+  const pastAnnualEnd = addDays(week, -10);
+  const pastMedicalStart = addDays(week, -7);
+
+  return {
+    source: "aa-portal",
+    fetchedAt: new Date(fetchedMs).toISOString(),
+    summary: {
+      entitlementBasisDate: null,
+      seniorityYears: null,
+      earnedDays: 14,
+      usedDays: 5,
+      pendingApprovalDays: 2.5,
+      remainingDays: 10.5,
+      plannedDays: null,
+      remainingAfterPlannedDays: 10.5,
+      nextEarnDate: null,
+      unionLeaveRemainingDays: 0,
+      compTime: {
+        earnedDays: 0,
+        usedDays: 0,
+        status: "",
+        lastUseDate: null,
+      },
+      balanceMissing: false,
+      balanceBreakdown: {
+        entitlement: 14,
+        carryOver: 4,
+        adjustment: 0,
+      },
+      otherBalances: [
+        {
+          code: "EXCUSE",
+          name: "Mazeret İzni",
+          totalDays: 5,
+          usedDays: 1,
+          pendingDays: 0,
+          remainingDays: 4,
+        },
+      ],
+    },
+    records: [
+      {
+        id: "demo-aa-half",
+        leaveType: "Yıllık İzin",
+        leaveTypeCode: "ANNUAL",
+        requestedDate: today,
+        startDate: nextHalfDay,
+        endDate: nextHalfDay,
+        days: 0.5,
+        status: "pending",
+        statusLabel: "Onay bekliyor",
+        isBulkAdjustment: false,
+      },
+      {
+        id: "demo-aa-cancel-pending",
+        leaveType: "Yıllık İzin",
+        leaveTypeCode: "ANNUAL",
+        requestedDate: addDays(week, -2),
+        startDate: cancelPendingStart,
+        endDate: cancelPendingEnd,
+        days: 2,
+        status: "cancel-pending",
+        statusLabel: "İptal onayı bekliyor",
+        isBulkAdjustment: false,
+      },
+      {
+        id: "demo-aa-past-annual",
+        leaveType: "Yıllık İzin",
+        leaveTypeCode: "ANNUAL",
+        requestedDate: addDays(pastAnnualStart, -5),
+        startDate: pastAnnualStart,
+        endDate: pastAnnualEnd,
+        days: 5,
+        status: "approved",
+        statusLabel: "Onaylandı",
+        isBulkAdjustment: false,
+      },
+      {
+        id: "demo-aa-medical",
+        leaveType: "Hastalık İzni (Rapor)",
+        leaveTypeCode: "MEDICAL",
+        requestedDate: pastMedicalStart,
+        startDate: pastMedicalStart,
+        endDate: pastMedicalStart,
+        days: 1,
+        status: "approved",
+        statusLabel: "Onaylandı",
+        isBulkAdjustment: false,
       },
     ],
   };

@@ -11,6 +11,7 @@ import { createNotificationRuntime } from "./notification-runtime";
 import { type DesktopProgressSnapshot } from "./notification-report";
 import { createNotificationStore } from "./notification-store";
 import { secureStorageAvailable } from "./secure-storage";
+import { isAnnualLeaveSourceId } from "@/domain/rules/annual-leave";
 import { createRememberedSession, createRememberedStore } from "./remembered-session";
 import { createTelegram, DeliveryError, type TelegramCredentials } from "./telegram";
 import { readTelegramInput } from "@/lib/telegram-input";
@@ -91,7 +92,10 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
           }
           if (name === "disconnect") { await remembered.disconnect(); return { ok: true, value: undefined }; }
           if (name === "connectAnnualLeave") {
-            return { ok: true, value: await remembered.connectAnnualLeave() };
+            if (input !== undefined && input !== "auto" && !isAnnualLeaveSourceId(input)) {
+              throw new Error();
+            }
+            return { ok: true, value: await remembered.connectAnnualLeave(input) };
           }
           if (typeof input !== "boolean") throw new Error();
           return { ok: true, value: await remembered.recoverWithSession(input) };
