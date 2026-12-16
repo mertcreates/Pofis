@@ -8,7 +8,7 @@ function createScenarioTransport({ runtime, transport, reportAccess, delay = ms 
     if (!url.pathname.startsWith("/api/")) return transport(request);
     const initial = runtime.state();
     if (initial.conditions.slow) await delay(2500);
-    if (initial.version !== runtime.state().version) return failure(409, "SCENARIO_CHANGED", "Senaryo değişti; yeniden dene.");
+    if (initial.version !== runtime.state().version) return failure(409, "SCENARIO_CHANGED", "Senaryo değişti. Yeniden dene.");
     if (url.pathname === "/api/session" && request.method === "DELETE") {
       runtime.setCondition("expired", true); return Response.json({ connected: false });
     }

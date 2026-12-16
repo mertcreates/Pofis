@@ -24,7 +24,7 @@ Uygulama sürümü çıkmadan (örneğin bir bayramın idari izinle 9 güne uzat
 
 ## Plan ve izinlerle ilişkisi
 
-[Mesai planı](work-plan.md), haftalık şablonda açık olan (`defaultPlan[day] > 0`) resmî tatil günlerini varsayılan olarak tam izin, arife günlerini yarım izin kabul eder. Böylece resmî tatiller haftalık hedeften otomatik düşülür ve kayıtsız geçmiş gün izin önerisi modalı bu günlerde tetiklenmez. Kullanıcı [PlanEditor](../../src/components/plan-editor.tsx) veya rapor satırı üzerinden ilgili günü **Mesai | Yarım izin | İzinli** ile üzerine yazabilir; bu tercih `weekHolidayOverrides` içinde saklanır ve **Sıfırla** ile tamamlanmamış günler yeniden tatil varsayılanına döner. [Yıllık izin](annual-leave.md) ekranındaki izin planlayıcı, yaklaşan köprü fırsatları ve tarih seçici de aynı etkin kataloğu kullanır.
+[Mesai planı](work-plan.md), haftalık şablonda açık olan (`defaultPlan[day] > 0`) resmî tatil günlerini varsayılan olarak tam izin, arife günlerini yarım izin kabul eder. Böylece resmî tatiller haftalık hedeften otomatik düşülür ve kayıtsız geçmiş gün izin önerisi modalı bu günlerde tetiklenmez. Kullanıcı [PlanEditor](../../src/components/plan-editor.tsx) veya rapor satırı üzerinden ilgili günü **Mesai | Yarım gün | İzinli** ile üzerine yazabilir; bu tercih `weekHolidayOverrides` içinde saklanır ve **Sıfırla** ile tamamlanmamış günler yeniden tatil varsayılanına döner. [Yıllık izin](annual-leave.md) ekranındaki izin planlayıcı, yaklaşan köprü fırsatları ve tarih seçici de aynı etkin kataloğu kullanır.
 
 ## Testler
 

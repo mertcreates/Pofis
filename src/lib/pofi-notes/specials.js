@@ -4,7 +4,7 @@ export const POFI_SPECIAL_NOTES = {
     "variants": {
       "v1": [
         "Yeni takvimi masama koyarken eskisinin arkasında sahipsiz bir telefon numarası gördüm.",
-        "Yanımda oturana gösterdim, meğer kendi numarasıymış.",
+        "Yanımda oturana gösterdim. Meğer kendi numarasıymış.",
         "Yeni yıla geçmeden numaranın yanına adını da yazdım."
       ],
       "v2": [
@@ -14,7 +14,7 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v3": [
         "Kahve makinesinin başında karşılaştığım biri yeni yıla hazır olup olmadığımı sordu.",
-        "Önce şöyle bir durup sandalyemi düzelttim, ellerimi masaya koydum.",
+        "Önce şöyle bir durup sandalyemi düzelttim ve ellerimi masaya koydum.",
         "“Şimdi hazırım” dedim."
       ],
       "v4": [
@@ -30,7 +30,7 @@ export const POFI_SPECIAL_NOTES = {
       "v1": [
         "Ofise girerken karşılaştığım biri bu yıl takvimde fazladan bir günümüz olduğunu söyledi.",
         "Bütün ciddiyetimle ne yapacağını sordum.",
-        "Çay koyacakmış, hiç düşünmeden ben de bir bardak istedim."
+        "Çay koyacakmış. Hiç düşünmeden ben de bir bardak istedim."
       ],
       "v2": [
         "Bugünün dört yılda bir geldiğini söyleyince masadaki saate gözüm takıldı.",
@@ -40,10 +40,10 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Defterime hızla 1 Mart yazarken yan masadan “Daha şubattayız” diye seslendiler.",
         "Kalemi bırakıp takvimin yaprağına dikkatle baktım.",
-        "Haklıymış, ses etmeden silgisini istedim."
+        "Haklıymış. Ses etmeden silgisini istedim."
       ],
       "v4": [
-        "Bugün şubatın son günüymüş, oysa dün de aynı şeyi sanmıştım.",
+        "Bugün şubatın son günüymüş. Oysa dün de aynı şeyi sanmıştım.",
         "Takvim yaprağını tutunca bir an emin olamadım.",
         "Sayfayı çevirmeden önce rakama bir daha baktım."
       ]
@@ -60,7 +60,7 @@ export const POFI_SPECIAL_NOTES = {
       "v2": [
         "Masama geldiğimde tam ortada kâğıttan küçük bir gemi duruyordu.",
         "Karşımda oturana dönüp kendisinin olup olmadığını sordum.",
-        "Değilmiş, ikimiz de bir süre ses çıkarmadan gemiyi seyrettik."
+        "Değilmiş. İkimiz de bir süre ses çıkarmadan gemiyi seyrettik."
       ],
       "v3": [
         "Masamın köşesinde kâğıttan küçük bir gemi buldum.",
@@ -95,7 +95,7 @@ export const POFI_SPECIAL_NOTES = {
       "v4": [
         "Kâğıt geminin yan yüzünde silik bir yazı ilişti gözüme.",
         "Bozmamak için sandalyemden kalkıp masanın öbür yanından eğilerek okudum.",
-        "Eski bir alışveriş listesiymiş, köşesinde kocaman “ekmek” yazıyordu."
+        "Eski bir alışveriş listesiymiş. Köşesinde kocaman “ekmek” yazıyordu."
       ]
     }
   },
@@ -115,7 +115,7 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Kenarda duran kâğıt geminin bir kanadı kendiliğinden açılmış.",
         "Eski kat izlerini takip edip yeniden şeklini verdim.",
-        "Masaya bıraktığımda ilk günkü gibi dimdik durdu, sanki hiç gitmemiş gibiydi."
+        "Masaya bıraktığımda ilk günkü gibi dimdik durdu. Sanki hiç gitmemiş gibiydi."
       ],
       "v4": [
         "Öğleden sonra pencereyi açınca masadaki kâğıt gemi rüzgârla kıpırdanmaya başladı.",
@@ -135,7 +135,7 @@ export const POFI_SPECIAL_NOTES = {
       "v2": [
         "Elime geçen küçük bir not kâğıdına özenle bir kalp çizdim.",
         "Karşımdakinin merakla baktığını görünce gülümseyip ona uzattım.",
-        "Kendi masasının köşesine koydu, benim yerimden bile görünüyordu."
+        "Kendi masasının köşesine koydu. Benim yerimden bile görünüyordu."
       ],
       "v3": [
         "Sevdiğim biri gelip yanımdaki boş sandalyeye oturunca içim açıldı.",
@@ -155,7 +155,7 @@ export const POFI_SPECIAL_NOTES = {
       "v1": [
         "Komşumun sandalyesine kâğıttan kestiğim bir kedi figürü bıraktım.",
         "Masasına gelince hiç şaşırmadan önce kâğıt kediye günaydın dedi.",
-        "Beni de unutmadı, dönüp gülerek selam verdi."
+        "Beni de unutmadı. Dönüp gülerek selam verdi."
       ],
       "v2": [
         "Şaka yapayım diye perdenin arkasına iyice gizlendim sandım.",
@@ -169,7 +169,7 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v4": [
         "Mutfakta taze kurabiye çıktığını haber verdim.",
-        "Takvime bakıp 1 Nisan şakası yapıyorum sandı, yerinden kıpırdamadı.",
+        "Takvime bakıp 1 Nisan şakası yapıyorum sandı ve yerinden kıpırdamadı.",
         "İkna etmekle uğraşmayıp gidip eline bir tane bıraktım."
       ]
     }
@@ -178,7 +178,7 @@ export const POFI_SPECIAL_NOTES = {
     "theme": "23 Nisan · Ulusal Egemenlik ve Çocuk Bayramı",
     "variants": {
       "v1": [
-        "Bugün 23 Nisan Ulusal Egemenlik ve Çocuk Bayramı, sokaklar sabahın erken saatinden beri bayraklarla süslü.",
+        "Bugün 23 Nisan Ulusal Egemenlik ve Çocuk Bayramı. Sokaklar sabahın erken saatinden beri bayraklarla süslü.",
         "Pencerenin önünden geçerken rüzgârda dalgalanan kırmızı beyaz bayrakları seyrettim.",
         "Masama dönünce defterimin köşesine ben de küçük bir bayrak çizdim."
       ],
@@ -195,7 +195,7 @@ export const POFI_SPECIAL_NOTES = {
       "v4": [
         "Bugün Atatürk’ün bütün çocuklara armağan ettiği o güzel bayramı kutluyoruz.",
         "Heyecanla elindeki kâğıdı uzatan bir çocuk bana yaptığı resmi gösterdi.",
-        "Sayfanın ortasına kocaman bir güneş çizmiş, oturup ışınlarını tek tek birlikte saydık."
+        "Sayfanın ortasına kocaman bir güneş çizmiş. Oturup ışınlarını tek tek birlikte saydık."
       ]
     }
   },
@@ -210,7 +210,7 @@ export const POFI_SPECIAL_NOTES = {
       "v2": [
         "Kediler Günü hatırası olsun diye bir fotoğrafımı çekmek istediler.",
         "Özenle yaka kartımı düzeltip kameraya doğru oturdum.",
-        "Tam deklanşöre basarlarken pencereye bir serçe kondu, ister istemez başımı o tarafa çevirdim."
+        "Tam deklanşöre basarlarken pencereye bir serçe kondu. İster istemez başımı o tarafa çevirdim."
       ],
       "v3": [
         "Bugün için bana yumuşacık, küçük bir minder getirmişler.",
@@ -239,8 +239,8 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v3": [
         "Cumhuriyet’in ilan edildiği bu anlamlı günde duvarımızdaki fotoğrafa uzun uzun baktım.",
-        "Atatürk’ün gözlerinin içi güler gibi baktığı o karesi insana ayrı bir güç veriyordu.",
-        "İçimden derin bir saygıyla ben de ona gülümsedim."
+        "Atatürk’ün gözlerinin içi güler gibi baktığı o fotoğraf insana ayrı bir güç veriyordu.",
+        "İçimden saygıyla ben de ona gülümsedim."
       ],
       "v4": [
         "Meydanda toplanan kalabalık hep bir ağızdan coşkulu bir marş söylüyordu.",
@@ -253,9 +253,9 @@ export const POFI_SPECIAL_NOTES = {
     "theme": "10 Kasım · Atatürk’ü Anma Günü",
     "variants": {
       "v1": [
-        "Saat tam 09.05’te bütün ofis aynı anda durdu, ben de saygıyla ayağa kalktım.",
-        "Büyük bir sessizliğin içinde geçen dakikalar boyunca kıpırdamadan bekledim.",
-        "Atatürk’ü derin bir minnet ve özlemle andım."
+        "Saat tam 09.05’te bütün ofis aynı anda durdu. Ben de saygıyla ayağa kalktım.",
+        "Sessizliğin içinde geçen dakikalar boyunca kıpırdamadan bekledim.",
+        "Atatürk’ü saygı ve özlemle andım."
       ],
       "v2": [
         "10 Kasım sabahı masamdan kalkıp anma köşesine yürüdüm.",
@@ -265,7 +265,7 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Saat 09.05’te dışarıdan siren sesleri yükselmeye başladı.",
         "Elimdeki her şeyi bırakıp sessizce ayağa kalktım.",
-        "Sirenler sustuktan sonra bile kimse hemen yerine dönmedi, bir süre daha o sessizliği koruduk."
+        "Sirenler sustuktan sonra bile kimse hemen yerine dönmedi. Bir süre daha o sessizliği koruduk."
       ],
       "v4": [
         "Bugün defterimin üst satırına özenle 10 Kasım tarihini yazdım.",
@@ -295,7 +295,7 @@ export const POFI_SPECIAL_NOTES = {
       "v4": [
         "Öğleden sonra masamda otururken bugünün tarihi aklımdan geçti.",
         "En sevdiğim kalemi elime alıp sayfanın boşluğuna tek bir yıldız bıraktım.",
-        "Sebebini soran olmadı, ben de kendi kendime gülümsedim."
+        "Sebebini soran olmadı. Ben de kendi kendime gülümsedim."
       ]
     }
   },
@@ -309,7 +309,7 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v2": [
         "Yılın son gününde işleri ağırdan alıp mutfakta taze çay demledik.",
-        "Çaylarımızı alıp masada karşılıklı oturduk, geride kalan aylardan konuştuk.",
+        "Çaylarımızı alıp masada karşılıklı oturduk. Geride kalan aylardan konuştuk.",
         "Tabakta iki bisküvi kalınca son ikram olsun diye birini uzattım."
       ],
       "v3": [
@@ -319,7 +319,7 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v4": [
         "Yıl bitmeden yarım kalmış ufak bir işi tamamlamak istedim.",
-        "Bakındım, defterimin kıvrılmış köşesini elimle özenle düzelttim.",
+        "Bakındım ve defterimin kıvrılmış köşesini elimle özenle düzelttim.",
         "Saat daha dolmadığına göre bence tam vaktinde yetişti."
       ]
     }
@@ -328,14 +328,14 @@ export const POFI_SPECIAL_NOTES = {
     "theme": "1 Mayıs · Emek ve Dayanışma Günü",
     "variants": {
       "v1": [
-        "1 Mayıs sabahı sokakta her zamankinden daha sakin, tok bir adımlama vardı.",
+        "1 Mayıs sabahı sokakta her zamankinden daha sakin bir yürüyüş vardı.",
         "Köşedeki fırının önünden geçerken sabah vardiyasından yeni çıkan biriyle göz göze geldik.",
-        "İkimiz de başımızla kısa bir selam verdik, gün o selamla başladı."
+        "İkimiz de başımızla kısa bir selam verdik. Gün o selamla başladı."
       ],
       "v2": [
-        "Bugün masada yalnız kalemliği düzeltmekle yetindim, takvimin sayfasına dokunmadım.",
+        "Bugün masada yalnız kalemliği düzeltmekle yetindim. Takvimin sayfasına dokunmadım.",
         "Biriken kâğıtların kenarlarını eşitleyip elimi üstünde biraz tuttum.",
-        "Yıl boyu çalışan herkesin emeği bir an olsun yerinde durunca masa bile rahatladı."
+        "Kâğıtlar düzelince masa bile biraz dinlenmiş gibi durdu."
       ],
       "v3": [
         "Pencerenin önünden geçerken mahallenin çiçekçisinin erkenden tezgâh açtığını gördüm.",
@@ -365,7 +365,7 @@ export const POFI_SPECIAL_NOTES = {
       "v3": [
         "Cadde boyunca yürüyen genç bir grup ellerinde bayraklarla köşeyi döndü.",
         "Adımları o kadar hızlıydı ki daha köşeye bakamadan sesleri uzaklaştı.",
-        "Arkamda bıraktıkları o dinç hava bütün sokağa yetti."
+        "Arkalarında bıraktıkları o dinç hava bütün sokağa yetti."
       ],
       "v4": [
         "Bugün masadaki kalemleri sıraya dizmek yerine defterin kenarına küçük bir yürüyüş rotası çizdim.",
@@ -380,7 +380,7 @@ export const POFI_SPECIAL_NOTES = {
       "v1": [
         "15 Temmuz sabahı sokaklarda alışılmıştan daha ağırbaşlı bir sessizlik vardı.",
         "Pencere kenarına oturup geçen insanların yüzündeki sakin kararlılığı izledim.",
-        "Kalabalığın aynı noktaya bakışı insana sessiz bir güven veriyordu."
+        "Aynı noktaya bakan kalabalık insana sakin bir güven veriyordu."
       ],
       "v2": [
         "Bugün masadaki bayrağın duruşunu bir kez daha düzelttim.",
@@ -389,13 +389,13 @@ export const POFI_SPECIAL_NOTES = {
       ],
       "v3": [
         "Öğleden sonra caddenin başında toplanan insanların sessiz adımlarını duydum.",
-        "Kimse acele etmiyor, herkes birbirine yol vererek ilerliyordu.",
+        "Kimse acele etmiyordu. Herkes birbirine yol vererek ilerliyordu.",
         "Birlikte durmanın ağırlığı dışarıdan bile hissediliyordu."
       ],
       "v4": [
         "Gece ilerlerken karşı pencerelerin çoğunda ışıkların hâlâ yandığını fark ettim.",
         "Sokak lambasının altında dalgalanan bayrağı uzun süre seyrettim.",
-        "İçimden derin bir saygı ve vefa duygusuyla başımı eğdim."
+        "Saygıyla ve vefayla başımı eğdim."
       ]
     }
   },
@@ -433,7 +433,7 @@ export const POFI_SPECIAL_NOTES = {
         "İyi bayramlar dilekleri merdiven boşluğunda neşeyle yankılandı."
       ],
       "v2": [
-        "Bugün pencere kenarındaki tabağa şeker koydular, ambalajları güneş vurunca parlıyordu.",
+        "Bugün pencere kenarındaki tabağa şeker koydular. Ambalajları güneş vurunca parlıyordu.",
         "En parlak kâğıtlı olanı seçip uzun süre masanın köşesinde inceledim.",
         "Kâğıdını açmaya kıyamayınca orada küçük bir bayram süsü gibi kaldı."
       ],
@@ -455,7 +455,7 @@ export const POFI_SPECIAL_NOTES = {
       "v1": [
         "Bayram sabahı sokağa çıktığımda erken saat olmasına rağmen herkes ayaktaydı.",
         "Kapı önlerinde birbirinin bayramını kutlayan komşuların sesi duyuluyordu.",
-        "Köşeden geçerken uzatılan kolonyadan bir damla koklamak yetti, serinliği uzun süre kaldı."
+        "Köşeden geçerken uzatılan kolonyadan bir damla koklamak yetti. Serinliği uzun süre kaldı."
       ],
       "v2": [
         "Bugün mahallede paylaşmanın telaşı erkenden başlamıştı.",
@@ -468,9 +468,9 @@ export const POFI_SPECIAL_NOTES = {
         "Ben de koltuğun kenarındaki mindere yerleşip sohbeti dinledim."
       ],
       "v4": [
-        "Yolların açık, gönüllerin ferah olduğu o bayram günlerinden biri daha gelmişti.",
+        "Yolların açık olduğu sakin bir bayram sabahıydı.",
         "Pencerenin önüne gelen kuşlara birkaç kırıntı bıraktım.",
-        "Bayram biraz da kapının önünü paylaşmak galiba."
+        "Kapının önünü paylaşmak da bayrama dâhilmiş."
       ]
     }
   }

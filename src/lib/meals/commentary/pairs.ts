@@ -14,9 +14,9 @@ export const pairScenarios = [
     id: "bafra-adana", kind: "pair",
     requires: [{ food: "bafra", role: "main" }, { food: "adanaBorek", role: "accompaniment" }],
     variants: [
-      "Tam Bafra pidesini seçmiştim ki yanındaki Adana böreği de gözüme ilişti, tabakta iki şehir yan yana geldi.",
+      "Tam Bafra pidesini seçmiştim ki yanındaki Adana böreği de gözüme ilişti. Tabakta iki şehir yan yana geldi.",
       "Bafra pidesiyle Adana böreğini aynı listede görünce yemek değil yol tarifi okuyor gibi oldum.",
-      "Arkadaşım Adana böreğini işaret etti, ben de Bafra pidesini gösterince menünün yarısını paylaşmış olduk.",
+      "Arkadaşım Adana böreğini işaret etti. Ben de Bafra pidesini gösterince menünün yarısını paylaşmış olduk.",
     ],
   },
   {
@@ -42,7 +42,7 @@ export const pairScenarios = [
     requires: [{ food: "beans" }, { food: "cacik", role: "extras" }],
     variants: [
       "Aynı tepsiye kuru fasulyeyle cacık koyunca iki ayrı kaşık mı alsam diye bir an durdum.",
-      "Cacık kâsesine yer kalsın diye kuru fasulye tabağını çevirdim, dik durunca ikisi de sığdı.",
+      "Cacık kâsesine yer kalsın diye kuru fasulye tabağını çevirdim. Dik durunca ikisi de sığdı.",
       "Elimde kuru fasulyeyle cacığı dengede taşırken arkadaşım kapıyı tutup ikisini de sağ salim geçirdi.",
     ],
   },
@@ -59,7 +59,7 @@ export const pairScenarios = [
     id: "chickpeas-cacik", kind: "pair",
     requires: [{ food: "chickpeas" }, { food: "cacik", role: "extras" }],
     variants: [
-      "Nohudu alıp yürürken cacığı gördüm, tek boş patim kâseye uzanınca tepsi az kalsın eğiliyordu.",
+      "Nohudu alıp yürürken cacığı gördüm. Tek boş patim kâseye uzanınca tepsi az kalsın eğiliyordu.",
       "Nohut tabağının yanına bir de cacık kâsesi eklenince masada kendime yarım sandalye daha yer aradım.",
     ],
   },
@@ -67,7 +67,7 @@ export const pairScenarios = [
     id: "lahmacun-lemon", kind: "pair",
     requires: [{ food: "lahmacun", role: "main" }, { food: "lemon" }],
     variants: [
-      "Lahmacunu okuduğum saniye gözüm limonu aramaya başladı, neyse ki alt sıralardaymış.",
+      "Lahmacunu okuduğum saniye gözüm limonu aramaya başladı. Neyse ki alt sıralardaymış.",
       "Ayrı köşelere yazılmışlar ama lahmacunla limon benim gözümde zaten yan yana duruyor.",
       "Limonu lahmacunun yanına koyunca küçük tabağın bir ciddiyeti oldu.",
     ],
@@ -78,7 +78,7 @@ export const pairScenarios = [
     variants: [
       "Mercimek çorbası için kaşık, lahmacun için de iki kat peçete aldım.",
       "Mercimek çorbasını duyunca kıpırdamayan arkadaşım lahmacun adını işitir işitmez yanıma oturdu.",
-      "Listeyi tersten okuyup lahmacunu seçmişim, başa dönünce mercimek çorbasının sırasını düzelttim.",
+      "Listeyi tersten okuyup lahmacunu seçmişim. Başa dönünce mercimek çorbasının sırasını düzelttim.",
     ],
   },
   {
@@ -86,7 +86,7 @@ export const pairScenarios = [
     requires: [{ food: "courgette", role: "vegetarian" }, { food: "courgetteFry", role: "extras" }],
     variants: [
       "Kabak yemeği yukarıda, yoğurtlu kabak kızartması aşağıda durunca aynı sebzeye iki kez selam verdim.",
-      "“Kabak alacağım” deyince “Hangisi?” diye sordular, yoğurtlu kabak kızartmasıyla ötekini parmakla ayırdım.",
+      "“Kabak alacağım” deyince “Hangisi?” diye sordular. Yoğurtlu kabak kızartmasıyla ötekini parmakla ayırdım.",
       "Kabak yemeğini seçmişken yoğurtlu kabak kızartmasını da görünce ikisini karıştırmadan söylemek epey sürdü.",
     ],
   },
@@ -95,16 +95,16 @@ export const pairScenarios = [
     requires: [{ food: "lahmacun", role: "main" }, { food: "haydari", role: "extras" }],
     variants: [
       "Lahmacunun yanına haydari de ekleyince küçücük kâseye tepside özel bir köşe uydurdum.",
-      "Tam kalkacakken alttaki haydariyi fark ettim, lahmacunun yanına son anda eklendi.",
+      "Tam kalkacakken alttaki haydariyi fark ettim. Lahmacunun yanına son anda eklendi.",
     ],
   },
   {
     id: "lahmacun-ezme", kind: "pair",
     requires: [{ food: "lahmacun", role: "main" }, { food: "ezme", role: "extras" }],
     variants: [
-      "Lahmacunun yanına ne gider diye bakınırken ezme göz kırptı, aramayı bıraktım.",
+      "Lahmacunun yanına ne gider diye bakınırken ezme göz kırptı. Aramayı bıraktım.",
       "Ezme listenin en altında, lahmacun en üstünde kalmış ama tepside yan yana geldiler.",
-      "Lahmacunu katlamaya hazırlanırken ezmenin kâsesi aklıma geldi, az kalsın unutuyordum.",
+      "Lahmacunu katlamaya hazırlanırken ezmenin kâsesi aklıma geldi. Az kalsın unutuyordum.",
     ],
   },
   {
@@ -113,7 +113,7 @@ export const pairScenarios = [
     variants: [
       "Lahmacunla dondurmayı aynı günde görünce büyük tabağı beklerken minik kaşığı şimdiden ayırdım.",
       "Bir gözüm lahmacunda kaldı, öteki dondurmada ama ikisinin aynı anda gelmesi şart değil.",
-      "Lahmacun sırasındayken dondurmayı da sorunca güldüler, ben yine de yerini öğrendim.",
+      "Lahmacun sırasındayken dondurmayı da sorunca güldüler. Ben yine de yerini öğrendim.",
     ],
   },
   {
@@ -121,7 +121,7 @@ export const pairScenarios = [
     requires: [{ food: "lahmacun", role: "main" }, { food: "sekerpare", role: "dessert" }],
     variants: [
       "Lahmacunu sesli okudum, şekerpareyi içimde tuttum ama arkadaşım tatlıyı sorunca gizli planım bozuldu.",
-      "Şekerpareyi gördüğüm an başa dönüp lahmacunu bir daha okudum, sofra birden şenlendi.",
+      "Şekerpareyi gördüğüm an başa dönüp lahmacunu bir daha okudum. Sofra birden şenlendi.",
       "Daha lahmacun tepsiye gelmeden masadakilerle şekerpare konuşmaya başladık.",
     ],
   },
@@ -129,18 +129,18 @@ export const pairScenarios = [
     id: "lahmacun-imam-bayildi", kind: "pair",
     requires: [{ food: "lahmacun", role: "main" }, { food: "imamBayildi", role: "vegetarian" }],
     variants: [
-      "Lahmacunda karar kılmıştım, imam bayıldıyı görünce duraksadım.",
-      "İmam bayıldı mı lahmacun mu diye dalmışım, arkamdaki öksürünce bir adım çekildim.",
-      "Lahmacunla imam bayıldı arasında kalıp yanımdakine danıştım, o da aynı soruyu bana sordu.",
+      "Lahmacunda karar kılmıştım ama imam bayıldıyı görünce duraksadım.",
+      "İmam bayıldı mı lahmacun mu diye dalmışım. Arkamdaki öksürünce bir adım çekildim.",
+      "Lahmacunla imam bayıldı arasında kalıp yanımdakine danıştım. O da aynı soruyu bana sordu.",
     ],
   },
   {
     id: "bafra-tomato", kind: "pair",
     requires: [{ food: "bafra", role: "main" }, { food: "tomatoSoup", role: "soup" }],
     variants: [
-      "Aklımda Bafra pidesi vardı, domates çorbasını görünce önce kâseyi alıp pideyi beklettim.",
+      "Aklımda Bafra pidesi vardı. Domates çorbasını görünce önce kâseyi alıp pideyi beklettim.",
       "Domates çorbasından Bafra pidesine kadar okuyunca karnımın sabrı benden önce tükendi.",
-      "Masaya domates çorbasıyla oturdum, Bafra pidesine tabağın yarısını boş bıraktım.",
+      "Masaya domates çorbasıyla oturup Bafra pidesine tabağın yarısını boş bıraktım.",
     ],
   },
   {
@@ -149,7 +149,7 @@ export const pairScenarios = [
     variants: [
       "Bir patimde Bafra pidesi, ötekinde cacık kâsesi olunca kaşığı tutacak üçüncü bir pati gerekti.",
       "Peçetem masadan süzülünce elimdeki Bafra pidesiyle cacığı bırakıp önce onu yakaladım.",
-      "Bafra pidesini soluma, cacığı sağıma koydum, ikisinin ortasına kuruldum.",
+      "Bafra pidesini soluma, cacığı sağıma koyup ikisinin ortasına kuruldum.",
     ],
   },
   {
@@ -189,7 +189,7 @@ export const pairScenarios = [
     id: "bulgur-yogurt", kind: "pair",
     requires: [{ food: "bulgur", role: "accompaniment" }, { food: "yogurt", role: "extras" }],
     variants: [
-      "Bulgur pilavının üstüne yoğurt ekleyip karıştırınca pilav kayboldu sandım, neyse ki alttan geri çıktı.",
+      "Bulgur pilavının üstüne yoğurt ekleyip karıştırınca pilav kayboldu sandım. Neyse ki alttan geri çıktı.",
       "Yoğurdu bulgur pilavının üstüne mi yanına mı koysam derken kaşık çoktan kararını vermiş.",
       "Kaşıktaki yoğurt bulgur pilavının üstüne düşmeyince kâseyi sallamadan sabırla bekledim.",
     ],
@@ -208,15 +208,15 @@ export const pairScenarios = [
     requires: [{ food: "kisir", role: "extras" }, { food: "cacik", role: "extras" }],
     variants: [
       "Kısırla cacık yan yana durunca tepsinin başında beklediğimden uzun oyalandım.",
-      "Alt satırlara şöyle bir bakacaktım, kısırla cacık peş peşe çıkınca tepsiye bir tabak daha eklendi.",
+      "Alt satırlara şöyle bir bakacaktım. Kısırla cacık peş peşe çıkınca tepsiye bir tabak daha eklendi.",
     ],
   },
   {
     id: "cacik-pickles", kind: "pair",
     requires: [{ food: "cacik", role: "extras" }, { food: "pickles", role: "extras" }],
     variants: [
-      "Cacıkla turşuyu tepsiye koydum, gözüm cacığı kollarken turşu da kâsesinde sallanıyormuş.",
-      "Ben cacığı seçerken arkadaşım turşuyu istedi, ortaya koyunca ikimizin de eli yetişti.",
+      "Cacıkla turşuyu tepsiye koydum. Gözüm cacığı kollarken turşu da kâsesinde sallanıyormuş.",
+      "Ben cacığı seçerken arkadaşım turşuyu istedi. Ortaya koyunca ikimizin de eli yetişti.",
       "Cacıkla turşuya yer ararken yanımdaki tepsisini biraz kaydırıp ikisine de kapı açtı.",
     ],
   },
@@ -225,8 +225,8 @@ export const pairScenarios = [
     requires: [{ food: "tomatoSoup", role: "soup" }, { food: "haydari", role: "extras" }],
     variants: [
       "Kâseler yan yana sığmayınca domates çorbasıyla haydariyi tepsiye çapraz dizdim.",
-      "Domates çorbası için kâseyi almıştım, haydariyi görünce yanına küçük bir tabak daha ekledim.",
-      "Domates çorbasının boş kâsesini kaldırınca haydari tabağına da, dirseğime de yer açıldı.",
+      "Domates çorbası için kâseyi almıştım. Haydariyi görünce yanına küçük bir tabak daha ekledim.",
+      "Domates çorbasının boş kâsesini kaldırınca haydari tabağına da dirseğime de yer açıldı.",
     ],
   },
   {
@@ -234,7 +234,7 @@ export const pairScenarios = [
     requires: [{ food: "tomatoSoup", role: "soup" }, { food: "magnolia", role: "dessert" }],
     variants: [
       "Tam sayfayı kapatacaktım ki domates çorbasının altındaki magnolya küçük kaşığı bekletti.",
-      "Ben domates çorbasına bakarken arkadaşım magnolyayı bulmuş, adını duyunca alt satıra atladım.",
+      "Ben domates çorbasına bakarken arkadaşım magnolyayı bulmuş. Adını duyunca alt satıra atladım.",
       "Baştaki domates çorbasından alttaki magnolyaya kadar sırayı bozmadan ilerleyeceğim.",
     ],
   },
@@ -252,7 +252,7 @@ export const pairScenarios = [
     requires: [{ food: "freshBeans", role: "vegetarian" }, { food: "yayla", role: "soup" }],
     variants: [
       "Taze fasulyenin üstüne yayla çorbasını da okuyunca tepsiyi doldurma işini iki kişi paylaştık.",
-      "Taze fasulyeye karar vermiştim, yayla çorbası çıkınca çataldan önce kaşığı aldım.",
+      "Taze fasulyeye karar vermiştim. Yayla çorbası çıkınca çataldan önce kaşığı aldım.",
     ],
   },
   {
@@ -260,15 +260,15 @@ export const pairScenarios = [
     requires: [{ food: "barbunya", role: "vegetarian" }, { food: "almondRice", role: "accompaniment" }],
     variants: [
       "Barbunya tabağına bademli pirinç pilavı komşu olunca bademler karışmasın diye araya sınır çektim.",
-      "Bademli pirinç pilavından tek bir badem barbunyaya kaçmış, kaşıkla geri yerine taşıdım.",
+      "Bademli pirinç pilavından tek bir badem barbunyaya kaçmış. Kaşıkla geri yerine taşıdım.",
     ],
   },
   {
     id: "artichoke-cacik", kind: "pair",
     requires: [{ food: "artichoke", role: "extras" }, { food: "cacik", role: "extras" }],
     variants: [
-      "Cacığı geçerken enginarı gördüm, parmağım satıra geri yürüdü.",
-      "Enginarı ben aldım, cacığı arkadaşım getirdi, masanın ortasında küçük bir paylaşım kuruldu.",
+      "Cacığı geçerken enginarı görünce parmağım satıra geri yürüdü.",
+      "Enginarı ben aldım, cacığı arkadaşım getirdi. Masanın ortasında küçük bir paylaşım kuruldu.",
     ],
   },
   {
@@ -276,7 +276,7 @@ export const pairScenarios = [
     requires: [{ food: "carrotTarator", role: "extras" }, { food: "carrotSalad", role: "salad" }],
     variants: [
       "Havuç hem havuç salatasında hem havuç taratorda çıkınca aynı ada iki ayrı yerde rastladım.",
-      "“Havuç alabilir miyim?” deyince “Salata mı, tarator mu?” diye sordular, ikisine birden başımı salladım.",
+      "“Havuç alabilir miyim?” deyince “Salata mı, tarator mu?” diye sordular. İkisine birden başımı salladım.",
       "Havuç salatasıyla havuç tarator aynı günde çıkınca havuç mesaiyi ikiye bölmüş.",
     ],
   },
@@ -303,7 +303,7 @@ export const pairScenarios = [
     requires: [{ food: "tarhana", role: "soup" }, { food: "pasta", role: "accompaniment" }],
     variants: [
       "Tarhana çorbasıyla makarna aynı güne düşünce kaşıkla çatalı şimdiden sıraya dizdim.",
-      "Ben tarhana çorbasını seçince arkadaşım makarnayı sordu, listeyi ortaya koyup kaldığımız yerden okuduk.",
+      "Ben tarhana çorbasını seçince arkadaşım makarnayı sordu. Listeyi ortaya koyup kaldığımız yerden okuduk.",
       "Kaşığım tarhana çorbası, çatalım makarna için beklerken ikisi de tepside sırasını şaşmadı.",
     ],
   },
@@ -328,7 +328,7 @@ export const pairScenarios = [
     id: "rice-sutlac", kind: "pair",
     requires: [{ food: "rice", role: "accompaniment" }, { food: "sutlac", role: "dessert" }],
     variants: [
-      "Pirinç pilavını bitirip sütlaca geçeceğim diye kaşığımı elime bir aldım, daha bırakmamışım.",
+      "Pirinç pilavını bitirip sütlaca geçeceğim diye kaşığımı elime aldım. Bir daha bırakmamışım.",
       "Pirinç pilavıyla sütlacı aynı tepsiye koyunca önce hangisinin kaşığını tutacağımı karıştırdım.",
     ],
   },

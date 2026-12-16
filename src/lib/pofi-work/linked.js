@@ -3,7 +3,7 @@ export const LINKED_WORK_DAYS = [
   {
     id: "mandarin",
     window: "Pencere önündeki güneşi yakalayınca çantamdan getirdiğim mandalinayı ışığa tuttum.",
-    break: "Mandalinayı tek parça hâlinde soymayı başardım, kabuğunun kokusu hemen masayı sardı.",
+    break: "Mandalinayı tek parça hâlinde soymayı başardım. Kabuğunun kokusu hemen masayı sardı.",
     company: "Kokusu yayılınca başını çeviren karşı masadakilere mandalinanın yarısını uzattım.",
   },
   {
@@ -14,14 +14,14 @@ export const LINKED_WORK_DAYS = [
   },
   {
     id: "plant-leaf",
-    window: "Bitkinin en uzun yaprağı cama yaslanıp bükülmüştü, saksıyı azıcık içeri aldım.",
+    window: "Bitkinin en uzun yaprağı cama yaslanıp bükülmüştü. Saksıyı azıcık içeri aldım.",
     break: "Kendime su doldurup gelmişken bardağımın dibindekini de bitkinin toprağına paylaştım.",
     company: "Saksının yerini neden değiştirdiğimi soranlara gayet ciddi biçimde “Yaprağa yer açtım” dedim.",
   },
   {
     id: "tea-round",
-    window: "Pencere kenarında otururken mutfaktan ince ince kaşık sesleri geldi, kulak kabartıp o tarafa yöneldim.",
+    window: "Pencere kenarında otururken mutfaktan ince ince kaşık sesleri gelince kulak kabartıp o tarafa yöneldim.",
     break: "Tezgâhtaki bardakları yan yana dizip hepsinden önce kendime bir çay koydum.",
-    company: "Doldurduğum bardaklardan birini de karşı masaya bıraktım, kaşığını unuttuğumu görünce hemen gidip aldım.",
+    company: "Doldurduğum bardaklardan birini de karşı masaya bıraktım. Kaşığını unuttuğumu görünce hemen gidip aldım.",
   },
 ];

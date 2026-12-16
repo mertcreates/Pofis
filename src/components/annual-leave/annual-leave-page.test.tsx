@@ -360,7 +360,7 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   expect(html(".annual-leave-source-link").text()).toContain("KKYS’de aç");
   expect(html(".annual-leave-header-actions .annual-leave-planner-trigger").text().trim()).toBe("İzin planla");
 
-  // Kalan izin sol kartı ve Sıradaki izin + Sonraki hakediş sağ kartı birlikte sunulur
+  // Kalan izin sol kartı ve Sıradaki izin + Sonraki hak ediş sağ kartı birlikte sunulur
   expect(html(".annual-leave-balance-card h2").text()).toBe("Kalan izin");
   const rightCard = html(".annual-leave-milestone-card");
   expect(rightCard.find("h2").text()).toBe("Sıradaki izin");
@@ -368,7 +368,7 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   expect(rightCard.text()).toContain("3 gün sonra");
   expect(rightCard.text()).toContain("Mesai planında");
   expect(rightCard.find(".annual-leave-row-remove-btn").text()).toBe("Plandan çıkar");
-  expect(rightCard.find(".annual-leave-milestone-facts").text()).toContain("Sonraki hakediş");
+  expect(rightCard.find(".annual-leave-milestone-facts").text()).toContain("Sonraki hak ediş");
   expect(rightCard.find(".annual-leave-milestone-facts").text()).toContain("8 Kas 2027");
   expect(rightCard.find(".annual-leave-milestone-facts").text()).toContain("Kıdem");
   expect(html(".annual-leave-count")).toHaveLength(0);
@@ -677,7 +677,7 @@ test("AnnualLeaveView iptal/reddedilmiş iznin planda kalma uyarısını sunar v
 
   expect(hiddenCancelledHtml(".annual-leave-stale-panel")).toHaveLength(1);
   expect(hiddenCancelledHtml("#annual-leave-stale-title").text()).toBe(
-    "2–3 Kas izni iptal edilmiş, hâlâ Mesai planında.",
+    "2–3 Kas izni iptal edilmiş ama hâlâ Mesai planında.",
   );
   expect(hiddenCancelledHtml(".annual-leave-stale-row")).toHaveLength(0);
   expect(hiddenCancelledHtml(".annual-leave-stale-remove-btn").text()).toBe("Plandan çıkar");

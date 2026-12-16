@@ -9,15 +9,15 @@ export default {
     i4: "Yazmasam beş dakikaya uçacak gibi duran o işi küçük kare kâğıda emanet ettim.",
   },
   developments: {
-    d1: "Ekranın alt kenarına yapıştırdım, tam saatin üstüne denk gelince zamanı da bir süreliğine ertelemiş oldum.",
-    d2: "Önce masaya bıraktım ama öteki kâğıtların arasında kaybolmaya pek hevesliydi, alıp göz hizama yapıştırdım.",
-    d3: "Tam karşıma düz yapıştırdım sandım, bir baktım sağ köşesi ağır ağır kalkıp bana doğru kıvrılıyor.",
-    d4: "Defterin kapağına yapıştıracaktım ama kapatınca unuturum diye vazgeçtim, ekranın kenarına kondurdum.",
+    d1: "Ekranın alt kenarına yapıştırdım. Tam saatin üstüne denk gelince zamanı da bir süreliğine ertelemiş oldum.",
+    d2: "Önce masaya bıraktım ama öteki kâğıtların arasında kaybolmaya pek hevesliydi. Alıp göz hizama yapıştırdım.",
+    d3: "Tam karşıma düz yapıştırdım sanmıştım. Bir baktım sağ köşesi ağır ağır kalkıp bana doğru kıvrılıyor.",
+    d4: "Defterin kapağına yapıştıracaktım ama kapatınca unuturum diye vazgeçip ekranın kenarına kondurdum.",
   },
   endings: {
-    e1: "Uzaktan nasıl görünüyor diye geri yaslandım, kendi yazımı sökmek için bu kez de öne eğilmem gerekti.",
+    e1: "Uzaktan nasıl görünüyor diye geri yaslandım. Kendi yazımı sökmek için bu kez de öne eğilmem gerekti.",
     e2: "İşi halledene kadar orada dursun dedim ama kâğıdın varlığı işin kendisinden daha çok dikkatimi dağıttı.",
-    e3: "Ara sıra gözüm kaydıkça yazdığımı hatırladım, bazen de sadece kâğıdın orada duruşuna baktım.",
-    e4: "Kendi el yazımla kendime hatırlatma bırakınca, işi zaten halletmiş gibi bir ferahlık geldi.",
+    e3: "Ara sıra gözüm kaydıkça yazdığımı hatırladım. Bazen de sadece kâğıdın orada duruşuna baktım.",
+    e4: "Kendi el yazımla kendime hatırlatma bırakınca işi zaten halletmiş gibi bir ferahlık geldi.",
   },
 };

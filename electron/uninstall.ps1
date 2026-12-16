@@ -31,7 +31,7 @@ function Remove-PofisVersions([string]$Root, [string]$Keep) {
         while ($pending.Count) {
             foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($pending.Pop())) {
                 $attributes = [IO.File]::GetAttributes($entry)
-                if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Sürüm dosyalarında bağlantı var; temizlenmedi.' }
+                if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Sürüm dosyalarında bağlantı olduğu için temizlenmedi.' }
                 if ($attributes -band [IO.FileAttributes]::Directory) { $pending.Push($entry) }
             }
         }
@@ -67,7 +67,7 @@ function Uninstall-Pofis([string]$Root, [switch]$Confirmed) {
             $shell = New-Object -ComObject WScript.Shell
             try {
                 $shortcut = $shell.CreateShortcut($record.shortcutPath)
-                if (-not $shortcut.TargetPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Kısayol başka bir uygulamaya ait; kaldırılmadı.' }
+                if (-not $shortcut.TargetPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Kısayol başka bir uygulamaya ait olduğu için kaldırılmadı.' }
             } finally { [Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null }
         }
         Remove-PofisVersions $Root ''

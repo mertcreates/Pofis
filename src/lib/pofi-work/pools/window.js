@@ -1,10 +1,10 @@
 /** @type {import('../types').PofiWorkEntry[]} */
 export const WINDOW_NOTES = [
   { id: "sunny-corner", text: "Güneş masanın öbür ucuna kayınca ben de peşinden taşındım." },
-  { id: "little-bird", text: "Pervaza konan kuş yaklaşmama kalmadan uçtu, ben de zaten camı yokluyormuş gibi durdum." },
+  { id: "little-bird", text: "Pervaza konan kuş yaklaşmama kalmadan uçtu. Ben de zaten camı yokluyormuş gibi durdum." },
   { id: "rain-drops", text: "Camda yarıştırdığım iki yağmur damlası yarı yolda birleşince ikisi birden kazandı." },
-  { id: "open-window", text: "Pencereyi azıcık aralayınca masadaki kâğıt havalandı, ucuna kalem koyup sakinleştirdim." },
-  { id: "distant-roof", text: "Karşı çatıdaki kuşu defterime çiziyordum. Başımı kaldırınca çoktan uçmuştu, ben de bacayı tamamladım." },
+  { id: "open-window", text: "Pencereyi azıcık aralayınca masadaki kâğıt havalandı. Ucuna kalem koyup sakinleştirdim." },
+  { id: "distant-roof", text: "Karşı çatıdaki kuşu defterime çiziyordum. Başımı kaldırdığımda çoktan uçmuştu. Ben de bacayı tamamladım." },
   { id: "card-reflection", text: "Camdaki yansımam personel kartımın hafifçe yamulduğunu ele verince hemen düzelttim." },
   { id: "passing-cloud", text: "Bir bulut güneşin önünden geçerken masamdaki aydınlık köşeyi de yanında götürdü." },
   { id: "window-handle", text: "Pencerenin koluna yetişip kapatırken boynumdaki kart cama tık diye vurdu." },
@@ -13,11 +13,11 @@ export const WINDOW_NOTES = [
   { id: "bus-stop", text: "Aşağıdaki durakta dağınık duran herkes otobüsün ucu görününce aynı anda yola döndü." },
   { id: "leaf-on-sill", text: "Pervazda tek başına duran kuru yaprağı görünce nereden düştüğünü anlamak için yukarı baktım." },
   { id: "two-pigeons", text: "Saçakta yan yana uyuklayan iki güvercinden biri yürüyünce öbürü de sanki anlaşmışlar gibi peşine takıldı." },
-  { id: "curtain-edge", text: "Perdenin ucu burnuma değip durdu, en sonunda kenarını kalemliğin arkasına sıkıştırdım." },
+  { id: "curtain-edge", text: "Perdenin ucu burnuma değip durdu. En sonunda kenarını kalemliğin arkasına sıkıştırdım." },
   { id: "street-sign", text: "Karşı sokaktaki tabelayı uzaktan okumaya uğraştım ama yalnız en iri yazıyı seçebildim." },
   { id: "flower-pot", text: "Pencere kenarındaki saksının altını silip tam eski yuvarlak izinin üstüne oturttum." },
   { id: "window-mist", text: "Cama çok yaklaşınca nefesimden küçük bir buğu oldu. Silmek yerine temiz kalan kenardan baktım." },
-  { id: "roof-tiles", text: "Karşı çatının kiremitlerini sırayla saydım, bacanın arkasındakileri de varmış saydım." },
+  { id: "roof-tiles", text: "Karşı çatının kiremitlerini sırayla saydım. Bacanın arkasındakileri de varmış saydım." },
   { id: "distant-wave", text: "Karşı pencereden biri el sallayınca kime diye düşünmeden patimi kaldırdım." },
   { id: "high-branch", text: "Camın dışındaki ince dal kıpırdandıkça üstüne kuş konacak sanıp gözümü ayırmadan bekledim." },
 ];

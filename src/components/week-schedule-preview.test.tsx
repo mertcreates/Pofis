@@ -76,7 +76,7 @@ test("geçmiş gün saatleri salt okunurdur; gün kartları taslaktan beklenen s
   }
 });
 
-test("günlük dağılım, kısmi rapor kilidi, yarım izin etiketi ve Bu haftaya uygula düğmesi tutarlıdır", () => {
+test("günlük dağılım, kısmi rapor kilidi, yarım gün etiketi ve Bu haftaya uygula düğmesi tutarlıdır", () => {
   {
     const days: PlanDay[] = Array.from({ length: 7 }, (_, index) => ({
       date: `2026-11-${String(9 + index).padStart(2, "0")}`,
@@ -136,7 +136,7 @@ test("günlük dağılım, kısmi rapor kilidi, yarım izin etiketi ve Bu haftay
       />,
     ));
     expect(unchanged(".work-plan-summary").text()).toContain("36 sa");
-    expect(unchanged(".work-plan-days button").eq(1).find(".work-plan-half-tag").text()).toBe("Yarım izin");
+    expect(unchanged(".work-plan-days button").eq(1).find(".work-plan-half-tag").text()).toBe("Yarım gün");
     expect(unchanged(".work-plan-apply-schedule").text()).toBe("Bu haftaya uygula");
     expect(unchanged(".work-plan-apply-schedule").attr("disabled")).toBeDefined();
 

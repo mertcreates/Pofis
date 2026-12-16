@@ -22,7 +22,7 @@ Raporun zorunlu hareket listesi saat sırasıyla değerlendirilerek giriş/çık
 | `repeated-exit` | Arada giriş kaydı olmadan yeni çıkış |
 | `unmatched-exit` | Öncesinde eşleşecek giriş bulunmayan ilk çıkış |
 | `missing-exit` | Geçmiş günde çıkışı bulunmayan giriş |
-| `invalid-record` | Okunamayan saat veya giriş–çıkış yönü |
+| `invalid-record` | Okunamayan saat veya giriş-çıkış yönü |
 
 Bugünkü güvenilir açık giriş geçerli durumdur. Geçersiz saatte `time` alanı `null` olur.
 

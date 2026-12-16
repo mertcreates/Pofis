@@ -25,7 +25,7 @@ test("tek kayıtsız günde de seçimsiz onay kutusu ve sade haftalık hedef gö
   ));
 
   expect(html(".app-modal-header h2").text()).toBe("İzinli miydin?");
-  expect(html(".app-modal-header p").text()).toBe("Bu günde giriş-çıkış kaydı yok.");
+  expect(html(".app-modal-header p").text()).toBe("Bu gün için giriş-çıkış kaydı yok.");
   expect(html('input[type="checkbox"]')).toHaveLength(1);
   expect(html('input[type="checkbox"]:checked')).toHaveLength(0);
   expect(html(".missing-leave-day-name").text()).toBe("Pazartesi");
@@ -59,7 +59,7 @@ test("birden çok kayıtsız günde seçimsiz onay kutuları sunar ve seçim olm
   ));
 
   expect(html(".app-modal-header h2").text()).toBe("İzinli miydin?");
-  expect(html(".app-modal-header p").text()).toBe("Bu günlerde giriş-çıkış kaydı yok.");
+  expect(html(".app-modal-header p").text()).toBe("Bu günler için giriş-çıkış kaydı yok.");
   expect(html('input[type="checkbox"]')).toHaveLength(2);
   expect(html('input[type="checkbox"]:checked')).toHaveLength(0);
   expect(html(".missing-leave-day-name").map((_, el) => html(el).text()).get())

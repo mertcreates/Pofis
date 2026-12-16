@@ -9,15 +9,15 @@ export default {
     i4: "Yerde duran boş karton kutuyu görünce adımlarım kendiliğinden o tarafa yöneldi.",
   },
   developments: {
-    d1: "Ölçüsüne hiç bakmadan içine atladım, patilerimi de altıma toplayınca tam bana göreymiş gibi oldu.",
+    d1: "Ölçüsüne hiç bakmadan içine atladım. Patilerimi de altıma toplayınca tam bana göreymiş gibi oldu.",
     d2: "Kenarını şöyle bir koklayıp sağlamlığını onayladıktan sonra usulca içine yerleştim.",
-    d3: "Çevresinde iki tur atıp hangi köşesinin daha rahat olacağını ölçtüm, en sonunda ortasına kıvrıldım.",
-    d4: "Önce patimle dibini yoklayıp kartonun sesini dinledim, hoşuma gidince kendimi içeri bıraktım.",
+    d3: "Çevresinde iki tur atıp hangi köşesinin daha rahat olacağını ölçtüm. En sonunda ortasına kıvrıldım.",
+    d4: "Önce patimle dibini yoklayıp kartonun sesini dinledim. Hoşuma gidince kendimi içeri bıraktım.",
   },
   endings: {
     e1: "Dört yanım kartonla çevrilince ofisin bütün telaşı dışarıda kalmış gibi geldi.",
-    e2: "Yanımdan geçen biri durup ne yaptığımı sordu, ben de gayet ciddi bir yüzle “Oturuyorum” dedim.",
-    e3: "Tam o sırada biri kutuyu kaldırmaya geldi, içinden başımı çıkarınca “Ben daha sonra alırım” deyip geri gitti.",
-    e4: "Çenemi kutunun kenarına dayayıp etrafı izledim, sandalyeden alçak ama kesinlikle daha korunaklıydı.",
+    e2: "Yanımdan geçen biri durup ne yaptığımı sordu. Ben de gayet ciddi bir yüzle “Oturuyorum” dedim.",
+    e3: "Tam o sırada biri kutuyu kaldırmaya geldi. İçinden başımı çıkarınca “Ben daha sonra alırım” deyip geri gitti.",
+    e4: "Çenemi kutunun kenarına dayayıp etrafı izledim. Sandalyeden alçak ama kesinlikle daha korunaklıydı.",
   },
 };

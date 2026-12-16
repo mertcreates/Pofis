@@ -9,8 +9,8 @@ export const product = {
 
 export const ui = {
   serverDiagnostics: {
-    changelogRefreshFailed: "Public sürüm geçmişi alınamadı; paketle gelen kayıtlar kullanılıyor.",
-    publicHolidaysRefreshFailed: "Güncel resmî tatil takvimi alınamadı; paketle gelen takvim kullanılıyor.",
+    changelogRefreshFailed: "Public sürüm geçmişi alınamadı. Paketle gelen kayıtlar kullanılıyor.",
+    publicHolidaysRefreshFailed: "Güncel resmî tatil takvimi alınamadı. Paketle gelen takvim kullanılıyor.",
     backgroundRefreshFailed: "Pofis arka plan raporu yenilenemedi.",
     sessionRecheckFailed: "Oturum yeniden doğrulanamadı.",
     pdksApiUnexpectedError: "PDKS API unexpected error:",
@@ -134,7 +134,7 @@ export const ui = {
     approachingBody: (clock, minutes) => `Hedef çıkış saatin ${clock}. ${minutes} dakika kaldı.`,
     reachedBody: clock => `Planına ve son kayıtlara göre hedef çıkış saatin ${clock}.`,
     catchUpReachedBody: clock => `Önceki günlerin açığını kapattın (${clock}).`,
-    reachedWithCatchUpBody: clock => `Hedef çıkışına ulaştın, haftalık açığın da kapandı (${clock}).`,
+    reachedWithCatchUpBody: clock => `Hedef çıkışına ulaştın ve haftalık açığın da kapandı (${clock}).`,
     weeklyReachedBody: (clock, target) => target ? `${target} haftalık hedefine ulaştın (${clock}).` : `Haftalık hedefine ulaştın (${clock}).`,
     reachedWithWeeklyBody: (clock, target) => `Günlük ve ${target ? `${target} ` : ""}haftalık hedefine ulaştın (${clock}).`,
     approachingTitle: "Hedef çıkış yaklaşıyor",
@@ -322,7 +322,7 @@ export const ui = {
   },
   diagnostics: {
     miniShortcutUnavailable: "Pofi Mini global kısayolu kaydedilemedi. Pofi Mini’yi menüden açabilirsin.",
-    changelogLoadFailed: "Sürüm geçmişi yenilenemedi; paketle gelen kayıtlar kullanılıyor.",
+    changelogLoadFailed: "Sürüm geçmişi yenilenemedi. Paketle gelen kayıtlar kullanılıyor.",
     notificationCleanupFailed: "Pofis bildirim geçici dosyası temizlenemedi.",
     rememberCleanupFailed: "Şifreli giriş geçici dosyası temizlenemedi.",
     notificationTickFailed: "Pofis bildirim döngüsü tamamlanamadı.",
@@ -363,7 +363,7 @@ export const ui = {
     sourceTimeout: "PDKS isteği zaman aşımına uğradı.",
     sourceHttpError: "PDKS bir HTTP hata yanıtı verdi.",
     invalidExtraTime: "Demo ek süresi seçili gün için geçersiz.",
-    futureDate: "Demo günü, yakalama tarihinden sonra olamaz.",
+    futureDate: "Demo günü yakalama tarihinden sonra olamaz.",
     invalidDay: "Geçersiz demo günü.",
     invalidTime: "Geçersiz demo saati.",
     dayOutsideWeek: "Demo günü seçili rapor haftasında olmalı."
@@ -492,7 +492,7 @@ export const ui = {
     username: "Kullanıcı adı",
     password: "Şifre",
     remember: "Beni hatırla (PDKS ve yıllık izin için şifrem bu cihazda saklanır)",
-    rememberUnavailable: "Bilgilerin güvenli şekilde saklanamadı. Beni hatırla seçimini kaldırıp yeniden dene.",
+    rememberUnavailable: "Bilgilerin güvenle saklanamadı. Beni hatırla seçimini kaldırıp yeniden dene.",
     rememberSaveFailed: "Bağlandın ama bilgilerin kaydedilemedi. Bir sonraki bağlantıda yeniden deneyebilirsin.",
     rememberCleanupFailed: "Bağlandın ama bilgiler güncellenemedi ve eski kayıt silinemedi. Cihazın saklama alanını kontrol et.",
     rememberInvalid: "Kaydedilen bilgiler artık geçerli değil. Yeniden bağlanırken bilgilerini güncelleyebilirsin.",
@@ -621,7 +621,7 @@ export const ui = {
       attempts: (count) => `Yeniden deneme: ${count}. Bu örnekte aynı hata gösterilir.`,
       localHelp: "Bu örnekte yaptığın değişiklikler tarayıcıya kaydedilmez.",
       holidaysHelp: "28–29 Ekim haftasını (Arife + Cumhuriyet Bayramı) plan düzenleyicide açar.",
-      storageHelp: "Bu örnekte plan kaydedilemez; son plan korunur. Planı kapatıp yeniden açabilirsin.",
+      storageHelp: "Bu örnekte plan kaydedilmez ve son plan korunur. Planı kapatıp yeniden açabilirsin.",
       holidayUncoveredHelp: "2029 haftası için plan düzenleyiciyi açar.",
       weekLeaveBannerHelp: "Güncel haftada PDKS kaydıyla çakışan izin uyarısını ve kapatılabilir hatırlatma şeridini dene.",
       weekLeaveModes: {
@@ -629,7 +629,7 @@ export const ui = {
         reminder: "Hafta hatırlatması",
         today: "Bugün izinli",
       },
-      weekLeaveConflictCleared: "Çakışan izin plandan kaldırıldı; haftalık hedef 40 sa oldu.",
+      weekLeaveConflictCleared: "Çakışan izin plandan kaldırıldı. Haftalık hedef 40 sa oldu.",
       weekLeaveDismissed: "Hatırlatma bu hafta için gizlendi.",
       weekLeaveReset: "Önizlemeyi sıfırla",
       annualLeaveStates: {
@@ -799,11 +799,11 @@ export const ui = {
         },
         "arife-workday": {
           title: "Arife mesaisi",
-          note: "Yarım günde de uğramışsın, kalemliği ben toparladım.",
+          note: "Yarım günde bile uğramışsın. Kalemliği ben toparladım.",
         },
         "weekend-visit": {
           title: "Hafta sonu uğrayışı",
-          note: "Hafta sonu kapı sesi duydum, pencere kenarındaydım.",
+          note: "Hafta sonu kapı sesi duydum. Pencere kenarındaydım.",
         },
         "quiet-steady-day": {
           title: "Tek nefes gün",
@@ -819,7 +819,7 @@ export const ui = {
       reducedRangeNote: (days) => `Son ${days} gün özetlendi`,
       uncertainExcluded: (count) => `${count} belirsiz gün hariç`,
       uncoveredHolidayNote: (years) =>
-        `${years.join(", ")} resmî tatil verisi eksik; seri ve arife özeti gösterilmiyor.`,
+        `${years.join(", ")} resmî tatil verisi eksik olduğu için seri ve arife özeti gösterilmiyor.`,
       refresh: "Yenile",
       refreshing: "Yenileniyor…",
       retry: "Yeniden dene",
@@ -856,26 +856,39 @@ export const ui = {
       surpriseHighlight: (count) => `Saat sürprizi: ${count}`,
       mirroredHighlight: (count) => `Ayna gün: ${count}`,
       observations: {
-        "friday-early": ({ longestDay, fridayExit }) =>
-          `${longestDay ? `${longestDay} günü masada biraz daha kalıyorsun, ` : ""}Cuma ${fridayExit ?? "erken"} civarı ortalıktan sessizce kayboluyorsun.`,
-        contrast: ({ longestDay, earliestExitDay, earliestExitClock }) =>
-          `${longestDay ?? "Hafta ortası"} mesaiyi uzatıp ${earliestExitDay ?? "diğer gün"} ${earliestExitClock ?? ""} gibi toparlanıyorsun.`,
+        "friday-early": ({ longestDay, fridayExit }) => {
+          const hasClock = Boolean(fridayExit && fridayExit !== "-");
+          const fridayPart = hasClock
+            ? `Cuma günleri ${fridayExit} civarı sessizce toparlanıyorsun.`
+            : "Cuma günleri erken toparlanıyorsun.";
+          return longestDay
+            ? `${longestDay} günü masada biraz daha kalıyorsun. ${fridayPart}`
+            : fridayPart;
+        },
+        contrast: ({ longestDay, earliestExitDay, earliestExitClock }) => {
+          const hasClock = Boolean(earliestExitClock && earliestExitClock !== "-");
+          const start = longestDay ? `${longestDay} günü` : "Hafta ortasında";
+          const end = earliestExitDay
+            ? (hasClock ? `${earliestExitDay} günüyse ${earliestExitClock} gibi` : `${earliestExitDay} günüyse erken`)
+            : (hasClock ? `diğer günler ${earliestExitClock} gibi` : "diğer günler erken");
+          return `${start} mesaiyi uzatıp ${end} toparlanıyorsun.`;
+        },
         "early-bird": ({ entryClock }) =>
           `Ortalama ${entryClock} gibi buradasın. Çay daha demlenmeden mesai açılmış oluyor.`,
         surprises: ({ surpriseCount }) =>
-          `Son dönemde ${surpriseCount} kez saatleri denk getirmişsin, turnikeyle anlaşmış gibisiniz.`,
+          `Son dönemde ${surpriseCount} kez saatleri denk getirmişsin. Turnikeyle anlaşmış gibisiniz.`,
         steady: ({ entryClock, exitClock }) =>
           `Genelde ${entryClock} gibi gelip ${exitClock} civarı çıkıyorsun. Düzenin benden bile sakin.`,
       },
       yearObservations: {
         withMonthAndStreak: ({ year, monthName, total, days, streakDays }) =>
-          `${year} yılında en çok ${monthName} ayında (${total}, ${days} gün) buradaydın. Aralıksız ${streakDays} iş günü serin dikkat çekiyor.`,
+          `${year} yılında en çok ${monthName} ayında (${total}, ${days} gün) buradaydın. Aralıksız ${streakDays} iş günü boyunca düzenini hiç bozmamışsın.`,
         withMonth: ({ year, monthName, total, days }) =>
-          `${year} yılında en yoğun dönem ${monthName} ayı olmuş; o ay toplam ${total} (${days} gün) kaydetmişsin.`,
+          `${year} yılının en yoğun dönemi ${monthName} olmuş. O ay ${days} günde toplam ${total} çalışmışsın.`,
         withStreak: ({ year, total, days, streakDays }) =>
-          `${year} boyunca ${days} günde toplam ${total} mesai birikti; en uzun kesintisiz düzenin ${streakDays} iş günü sürmüş.`,
+          `${year} boyunca ${days} günde toplam ${total} mesai birikmiş. Kesintisiz en uzun düzenin ${streakDays} iş günü sürmüş.`,
         steady: ({ year, total, days }) =>
-          `${year} yılında ${days} günde toplam ${total} kaydetmişsin.`,
+          `${year} yılında ${days} günde toplam ${total} çalışmışsın.`,
       },
     },
   },
@@ -930,13 +943,13 @@ export const ui = {
   liveEstimateLabel: "Anlık tahmin",
   liveEstimateDescription: "Son girişten bu yana geçen tahmini süre.",
   liveTotalLabel: "Canlı toplam",
-  incompleteRecord: "Eksik giriş–çıkış",
+  incompleteRecord: "Eksik giriş-çıkış",
   recordIssues: {
-    repeatedEntry: time => `${time}: arada çıkış kaydı olmadan yeni giriş var.`,
-    repeatedExit: time => `${time}: arada giriş kaydı olmadan yeni çıkış var.`,
-    unmatchedExit: time => `${time}: bu çıkışla eşleşen giriş kaydı yok.`,
+    repeatedEntry: time => `${time}: Arada çıkış kaydı olmadan yeni giriş var.`,
+    repeatedExit: time => `${time}: Arada giriş kaydı olmadan yeni çıkış var.`,
+    unmatchedExit: time => `${time}: Bu çıkışla eşleşen giriş kaydı yok.`,
     missingExit: time => `${time} girişinden sonra çıkış kaydı yok.`,
-    invalidRecord: "Bir kaydın saati veya giriş–çıkış yönü okunamıyor.",
+    invalidRecord: "Bir kaydın saati veya giriş-çıkış yönü okunamıyor.",
     inconsistentSummary: "Giriş ve çıkış saatlerinden süre hesaplanamıyor.",
   },
   recordShortIssues: {
@@ -961,13 +974,13 @@ export const ui = {
   passageCount: (count) => `${count} geçiş`,
   pofi: {
     clockSurprises: {
-      dateTime: "Saatle takvimdeki gün aynı sayıya denk gelmiş, bugün ikisi anlaşmış gibi duruyor.",
-      fourSame: "Ekranda aynı rakamdan dört tane yan yana dizilmiş, bozulmasın diye dokunmadım.",
-      sequence: (clock) => `${clock} olmuş, rakamlar bile bugün sırasını bozmadan ilerliyor.`,
-      mirror: "Saati tersten okuyunca da aynısı çıktı, içim rahat etsin diye bir de düzden baktım.",
-      matching: "Saatle dakikayı karıştırdım sandım, meğer ikisi de aynı sayıyı tutturmuş.",
+      dateTime: "Saatle takvimdeki gün aynı sayıya denk gelmiş. Bugün ikisi anlaşmış gibi duruyor.",
+      fourSame: "Ekranda aynı rakamdan dört tane yan yana dizilmiş. Bozulmasın diye dokunmadım.",
+      sequence: (clock) => `${clock} olmuş. Rakamlar bile bugün sırasını bozmadan ilerliyor.`,
+      mirror: "Saati tersten okuyunca da aynısı çıktı. İçim rahat etsin diye bir de düzden baktım.",
+      matching: "Saatle dakikayı karıştırdım sanmıştım. Meğer ikisi de aynı sayıyı tutturmuş.",
       pairs: "Saatteki çiftleri ikişer ikişer sayayım derken nerede kaldığımı unutup başa döndüm.",
-      double: "İlk sayıyı kafamdan ikiyle çarptım, cevabı zaten yanındaki dakikada yazıyormuş.",
+      double: "İlk sayıyı kafamdan ikiyle çarptım. Cevabı zaten yanındaki dakikada yazıyormuş.",
       consecutive: "Saatle dakika peş peşe sayınca ben de alışkanlıktan arkalarını saymaya devam ettim.",
     },
     recordMirror: "Saniyeleri patimle örtünce giriş de çıkış da tersten aynı okundu.",
@@ -975,34 +988,34 @@ export const ui = {
     specialNoteFallback: "Bugünün özel notunu aç",
     nonWorkingTitle: "Planlı mesai yok.",
     nonWorking: "Bugün pencere kenarında güneşin gelişini bekliyorum.",
-    staying: "Benim acelem yok, biraz daha yanında oturuyorum.",
+    staying: "Benim acelem yok. Biraz daha yanında oturuyorum.",
     states: {
       idle: {
         title: "Henüz giriş kaydı yok.",
-        message: "Defterimi masanın köşesine bıraktım, şimdilik etrafa bakınıyorum.",
+        message: "Defterimi masanın köşesine bırakıp etrafa bakınıyorum.",
       },
       working: {
         title: "Mesai devam ediyor.",
-        message: "Ben de sandalyeme yerleştim, arada kalemliğimi düzenliyorum.",
+        message: "Sandalyeme yerleştim. Arada kalemliğimi düzenliyorum.",
       },
       break: {
         title: "Son hareket: çıkış.",
-        message: "Kupama masada yer açtım, kısa bir soluklanmanın tam sırası.",
+        message: "Kupama masada yer açtım. Kısa bir soluklanmanın tam sırası.",
       },
       tired: {
         title: "Hedefe az kaldı.",
-        message: "Saate göz ucuyla yine baktım, son düzlükte yelkovan biraz ağırlaşıyor.",
+        message: "Saate göz ucuyla bakıp duruyorum. Son düzlükte yelkovan iyice ağırlaştı.",
       },
       completed: {
         title: "Hedefe ulaşıldı.",
-        message: "Kalemin kapağını tık diye kapattım, artık toparlanıp kalkabiliriz.",
+        message: "Kalemin kapağını tık diye kapattım. Artık toparlanıp kalkabiliriz.",
       },
       overworked: {
         title: "Hedefin üzerinde.",
-        message: "Ben uzun uzun esnedim, bugünlük bu kadar mesai yeter de artar.",
+        message: "Uzun uzun esnedim. Bugünlük bu kadar mesai yeter de artar.",
       },
       error: {
-        title: "Giriş–çıkış kaydı eksik.",
+        title: "Giriş-çıkış kaydı eksik.",
         message: "Giriş-çıkış kayıtlarını kontrol et.",
       },
     },
@@ -1106,7 +1119,7 @@ export const ui = {
       `${year} resmî tatilleri henüz eklenmedi. Tatil günlerini elle işaretleyebilirsin.`,
     workDay: "Mesai",
     halfLeave: "Yarım gün izin",
-    halfLeaveShort: "Yarım izin",
+    halfLeaveShort: "Yarım gün",
     dayModeLabel: "Gün durumu",
     markLeave: "İzinli işaretle",
     removeLeave: "İzni kaldır",
@@ -1134,8 +1147,8 @@ export const ui = {
   missingLeavePrompt: {
     title: "İzinli miydin?",
     description: single => single
-      ? "Bu günde giriş-çıkış kaydı yok."
-      : "Bu günlerde giriş-çıkış kaydı yok.",
+      ? "Bu gün için giriş-çıkış kaydı yok."
+      : "Bu günler için giriş-çıkış kaydı yok.",
     dayListLabel: "Kayıt bulunmayan günler",
     dismiss: "İzinli değilim",
     confirm: "İzinli işaretle",
@@ -1364,7 +1377,7 @@ export const ui = {
     adjustmentLabel: "Düzeltme",
     unionBreakdown: (annual, union) => `${annual} yıllık + ${union} sendikal`,
     afterPlannedInline: (formatted) => `Planlama sonrası: ${formatted} gün`,
-    nextEarnHeading: "Sonraki hakediş",
+    nextEarnHeading: "Sonraki hak ediş",
     upcomingLabel: "Sıradaki izin",
     upcomingOngoing: "Devam ediyor",
     upcomingToday: "Bugün başlıyor",
@@ -1418,7 +1431,7 @@ export const ui = {
       `${monthLabel} ${year} · ${daysText} (filtrelemek için tıkla)`,
     monthFilterActive: (monthLabel, year) => `${monthLabel} ${year}`,
     clearMonthFilter: "Filtreyi temizle",
-    earnedLabel: "Hakediş",
+    earnedLabel: "Hak ediş",
     usedLabel: "Kullanılan",
     pendingLabel: "Onayda",
     plannedLabel: "Planlanan",
@@ -1431,7 +1444,7 @@ export const ui = {
     remainingDaysValue: (formatted) => `${formatted} gün kalan`,
     usedDaysShort: (formatted) => `${formatted} kullanıldı`,
     suggestionsHeading: "Mesai planına eklenebilecek izinler",
-    suggestionsNote: "Seçilen günler Mesai planında izinli işaretlenir; geçmiş kayıtlar korunur.",
+    suggestionsNote: "Seçilen günler Mesai planında izinli işaretlenir. Geçmiş kayıtlar korunur.",
     suggestionApply: "Mesai planına ekle",
     suggestionApplying: "Ekleniyor…",
     removeFromPlan: "Plandan çıkar",
@@ -1442,8 +1455,8 @@ export const ui = {
     suggestionApplyFailed: "İzin tarihleri Mesai planına eklenemedi.",
     suggestionRemoved: (datesText) => `Mesai planından çıkarıldı: ${datesText}`,
     suggestionRemoveFailed: "İzin tarihleri Mesai planından çıkarılamadı.",
-    staleSingleCancelled: (datesText) => `${datesText} izni iptal edilmiş, hâlâ Mesai planında.`,
-    staleSingleRejected: (datesText) => `${datesText} izni reddedilmiş, hâlâ Mesai planında.`,
+    staleSingleCancelled: (datesText) => `${datesText} izni iptal edilmiş ama hâlâ Mesai planında.`,
+    staleSingleRejected: (datesText) => `${datesText} izni reddedilmiş ama hâlâ Mesai planında.`,
     stalePlanHeadingCancelled: "İptal edilen izinler Mesai planında kalmış",
     stalePlanHeadingRejected: "Reddedilen izinler Mesai planında kalmış",
     stalePlanHeadingMixed: "İptal veya reddedilen izinler Mesai planında kalmış",
