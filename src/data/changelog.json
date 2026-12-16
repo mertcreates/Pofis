@@ -2,21 +2,22 @@
   {
     "version": "1.5.0",
     "publishedOn": "2026-12-16",
-    "summary": "Yıllık izin takibi, izin planlayıcı, canlı bildirim önizlemesi ve çalışma hızı iyileştirmeleri.",
+    "summary": "Yıllık izin takibi, izin planlayıcı, yenilenen çok şehirli yemek menüsü, canlı bildirim önizlemesi ve hız iyileştirmeleri.",
     "features": [
       "Yıllık izin: ÖHT (KKYS) veya AA (Yeni Medya Portalı) hesabındaki kalan iznini, varsa sendikal veya diğer izin bakiyelerini ve izin geçmişini tek ekranda görebilir, geçmişi yıl ve aya göre süzebilirsin. Hesabına uygun kaynak ilk açılışta otomatik bağlanır.",
       "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini görebilir; yaklaşan uzun tatil fırsatlarını tek tıkla deneyebilirsin.",
-      "Mesai planı eşitlemesi: Onaylı ve onay yolundaki izinlerini Mesai planına tek tıkla ekleyip çıkarabilir, ekleme sonrası geri alabilirsin. İptal edilen bir izin planda kalırsa veya izinli günde giriş-çıkış kaydı oluşursa uyarı görürsün.",
-      "Canlı bildirim önizlemesi: Bildirim ayarlarında hatırlatmaların Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre canlı inceleyebilirsin.",
-      "Yemek menüsünde şehir seçimi: İstanbul’a ek olarak Ankara, İzmir, Antalya, Çukurova, Diyarbakır, Erzurum ve Trabzon menülerini seçebilirsin; seçimin Yemek menüsü, Pofi Mini ve bildirimler arasında eşzamanlı saklanır.",
-      "Güncel resmî tatiller: Türkiye resmî tatilleri ve arife günleri otomatik güncellenir."
+      "Mesai planı eşitlemesi: Onaylı ve onay yolundaki tam ve yarım gün izinlerini Mesai planına tek tıkla ekleyip çıkarabilir, ekleme sonrası geri alabilirsin. İptal edilen bir izin planda kalırsa veya izinli günde giriş-çıkış kaydı oluşursa uyarı görürsün.",
+      "Yenilenen yemek menüsü: Ana yemek, vejetaryen, çorba, yan yemek, salata ve tatlı kategorileri 260’tan fazla özgün yerel fotoğrafla görsel kartlarda sunuluyor; çok seçenekli karolarda yemekler arasında anında geçiş yapabilir, tıklayarak büyük önizleme açabilirsin.",
+      "Yemek menüsünde şehir seçimi: İstanbul’a ek olarak Ankara, İzmir, Antalya, Çukurova, Diyarbakır, Erzurum ve Trabzon menülerini seçebilirsin; seçimin Yemek menüsü, Pofi Mini ve yemek bildirimleri arasında eşzamanlı saklanır. Pofi Mini ve masaüstü bildirimleri menüyü ana yemek, çorba ve yan yemek satırlarıyla derli toplu gösterir.",
+      "Canlı bildirim önizlemesi: Her hatırlatma satırındaki Örnek düğmesiyle Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre yerinde inceleyebilirsin.",
+      "Güncel resmî tatiller: 2026–2028 Türkiye resmî tatilleri ve arife günleri otomatik güncellenir."
     ],
     "fixes": [
       "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve kaldığı yerden devam desteğiyle düzeltildi."
     ],
     "maintenance": [
       "Yemek menüsü: TRT kaynağının yalnızca bugünün menüsünü sunması üzerine tarih seçici ve haftalık görünüm kaldırıldı.",
-      "Yan menü sadeleştirildi; masaüstü açılışı, geçmiş hafta geçişleri ve genel arayüz akıcılığı hızlandırıldı.",
+      "Yan menü ve modal başlıkları sadeleştirildi; masaüstü açılışı, geçmiş hafta geçişleri ve genel arayüz akıcılığı hızlandırıldı.",
       "Next.js 16.5.1 sürümüne yükseltildi."
     ]
   },

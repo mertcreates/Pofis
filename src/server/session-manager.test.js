@@ -99,14 +99,17 @@ test("diskten geri yükler, parolayı saklamaz ve çıkış yalnız ilgili dosya
     const a = await first.connect({ username: "alice", password: "fixture-password" });
     const b = await first.connect({ username: "bob", password: "fixture-password" });
     const record = readFileSync(join(directory, `${a}.json`), "utf8");
+    const parsedRecord = JSON.parse(record);
     expect(record).not.toContain("fixture-password");
-    expect(Object.keys(JSON.parse(record)).sort()).toEqual([
+    expect(Object.keys(parsedRecord).sort()).toEqual([
       "expiresAt",
       "jar",
       "lastRequestAt",
+      "loginName",
       "self",
       "version",
     ]);
+    expect(parsedRecord.loginName).toBe("alice");
     const restored = createSessionManager(options);
     expect(
       await (await restored.requireSession(request(a))).client.jar.getCookieString("https://pdks.trt.net.tr"),

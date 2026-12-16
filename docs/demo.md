@@ -8,7 +8,7 @@ Yerel adres: http://127.0.0.1:3000/demo. Sayfa giriş gerektirmeden Mesaim'i ör
 
 ### Mesaim önizlemesi
 
-Mesaim, Pofi Mini, Hata ekranları ve Durumlar sekmeleri arasında seçimler korunur. **Pofi Mini** sekmesinde gerçek kartın önizlemesi ve tek dokunuşla 30 Eylül’de gerçek açık kapatmayı gösteren **Canlı + açık kapatma (30 Eyl)** hızlı önizlemesi bulunur. Üst menüdeki **Yemek menüsü** [demo yemek adaptörü](../src/demo/meals.ts) üzerinden seçili demo gününün örnek menüsüyle, yan menüdeki **Yıllık izin** [demo yıllık izin adaptörü](../src/demo/annual-leave.ts) üzerinden örnek izin kayıtları ve köprü önerileriyle çalışır. Mesaim'de iki önizleme vardır:
+Mesaim, Pofi Mini, Hata ekranları ve Durumlar sekmeleri arasında seçimler korunur. **Pofi Mini** sekmesinde gerçek kartın önizlemesi ve tek dokunuşla 30 Eylül’de gerçek açık kapatmayı gösteren **Canlı + açık kapatma (30 Eyl)** hızlı önizlemesi bulunur. Üst menüdeki **Yemek menüsü** [demo yemek adaptörü](../src/demo/meals.ts) üzerinden seçili demo gününün ve 8 şehrin örnek menüsünü yerel yemek görselleriyle açar, yan menüdeki **Yıllık izin** [demo yıllık izin adaptörü](../src/demo/annual-leave.ts) üzerinden örnek izin kayıtları ve köprü önerileriyle çalışır. Mesaim'de iki önizleme vardır:
 
 | Önizleme | Kontrol ve sonuç |
 | --- | --- |
@@ -51,7 +51,7 @@ Senaryolar canlı ekranlarla aynı [hata bileşenini](../src/components/request-
 | Plan kayıt hatası | Yazma reddedilir, son örnek plan korunur |
 | Haftalık izin uyarısı | Güncel haftada PDKS geçişiyle çakışan izin uyarısını (**İzni kaldır** / **Mesai planı** ile açılan gerçek `PlanEditor`), kapatılabilir hafta hatırlatmasını ve bugün izinli durumunu dener |
 | Yıllık izin · durumlar | ÖHT/KKYS (yıllık + sendikal, telafi, **Planlanan**) ve **AA Portalı** (**Devir** kırılımı, **Mazeret İzni**, **İptal onayı bekliyor**) önizlemeleriyle planda kalmış iptal/red uyarısı, **Plana ekle** / **Plandan çıkar** + **Geri al** etkileşimi ve yükleme/bağlantı/hata durumları |
-| Yemek menüsü · durumlar | Yalnızca bugünün menüsünü gösteren `MealMenuModal`’ı dolu menü, boş menü ve bağlantı hatası durumlarında açar |
+| Yemek menüsü · durumlar | Yalnızca bugünün menüsünü gösteren `MealMenuModal`’ı 8 şehir seçimi, yerel yemek görselleri, dolu menü, boş menü ve bağlantı hatası durumlarında açar |
 | Eksik Pofi notu | “Not defterini aç” gerçek Notebook/Modal'ı açar; ilk seçilecek günün notu önizleme girdisinden çıkarılır, tarih ve gezinme korunur |
 
 Yerel modal ve örnek plan senaryo/sekme değişiminde sıfırlanır. Bu örneklerin saklama alanı yalnız süreç belleğidir.

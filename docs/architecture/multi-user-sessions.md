@@ -31,7 +31,7 @@ Bozuk dosyada ilgili kullanıcı yeniden giriş yapar; diğer kullanıcıların 
 
 [Kaynak politikası](../rules/source-policy.md) profil doğrulamasını, kişisel turnike sayfalamasını, oturum başına işlem sırasını, kısa rapor önbelleğini ve süreç belleğindeki kapalı gün önbelleğini yönetir. [Hata sözleşmesi](../pdks-errors.md) hangi kaynak yanıtının oturumu bitirdiğini belirler.
 
-Başarılı girişte üretilen `self.accountKey` sunucu oturumunda saklanır ve diskten aynı değerle yüklenir. Anahtarı olmayan oturumlar yeniden giriş ister; [hesap kimliği sözleşmesi](../rules/account-identity.md). Kendi raporuna eklenen [analytics kimliği](../analytics.md#hesap-kimliği) ayrı kullanım alanına sahiptir.
+Başarılı girişte üretilen `self.accountKey` sunucu oturumunda saklanır ve diskten aynı değerle yüklenir. Anahtarı olmayan oturumlar yeniden giriş ister; [hesap kimliği sözleşmesi](../rules/account-identity.md). Yerel oturum dosyası parolayı saklamaz; yıllık izin bağlantısında kullanıcı adını tekrar sormamak için `self.accountKey` ile doğrulanan uzantısız `loginName` alanını taşır. Kendi raporuna eklenen [analytics kimliği](../analytics.md#hesap-kimliği) ayrı kullanım alanına sahiptir.
 
 [Yemek kaynağı önbelleği](../rules/meal-menu.md) oturumlar arasında ortaktır; kişisel yorum her istekte mevcut hesap anahtarıyla seçilir. HTTP yanıtı `no-store` taşır.
 

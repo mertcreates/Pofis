@@ -183,12 +183,12 @@ test("KKYS bağlantısı ve hataları PDKS oturumundan tamamen yalıtılmıştı
   });
 });
 
-test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz ve requiresUsername: true döner", async () => {
+test("diskten geri yüklenen oturumlarda uzantısız loginName accountKey ile doğrulanıp yalnız şifre ister; eski/uyumsuz kayıtta yedek yol çalışır", async () => {
   const sample = createDemoAnnualLeaveData("2026-12-15");
-  const records = new Map<string, unknown>();
+  const records = new Map<string, Record<string, unknown>>();
   const storage = {
     read: async (id: string) => structuredClone(records.get(id) || null),
-    save: async (id: string, record: unknown) => {
+    save: async (id: string, record: Record<string, unknown>) => {
       records.set(id, structuredClone(record));
     },
     remove: async (id: string) => {
@@ -204,20 +204,27 @@ test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz v
     username: "mert.ercan@trt.net.tr",
     password: "pdks-password",
   });
-  expect(JSON.stringify([...records.values()])).not.toContain("mert.ercan");
+  expect(records.get(sessionId)?.loginName).toBe("mert.ercan");
+  expect(JSON.stringify(records.get(sessionId))).not.toContain("pdks-password");
 
+  const providerCalls: Array<{ username: string; password: string }> = [];
+  const createAnnualLeaveProvider = (source: "kkys" | "aa-portal") => ({
+    source,
+    signal: undefined as AbortSignal | undefined,
+    async login(username: string, password: string) {
+      providerCalls.push({ username, password });
+    },
+    async fetchAnnualLeave() {
+      return sample;
+    },
+  });
+
+  // 1. Yeni oturum diskten yüklendiğinde requiresUsername: false döner ve yalnız şifre ile bağlanır.
   const restoredManager = createSessionManager({
     storage,
     createClient: makePdksClientFactory(),
     annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
-    createAnnualLeaveProvider: (source) => ({
-      source,
-      signal: undefined as AbortSignal | undefined,
-      async login() {},
-      async fetchAnnualLeave() {
-        return sample;
-      },
-    }),
+    createAnnualLeaveProvider,
   });
 
   await withGlobalManager(restoredManager, async () => {
@@ -230,7 +237,7 @@ test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz v
     expect(await res.json()).toEqual({
       connected: false,
       reason: "not-connected",
-      requiresUsername: true,
+      requiresUsername: false,
     });
 
     const connectRes = await POST(
@@ -240,11 +247,75 @@ test("diskten geri yüklenen oturumlarda ham kullanıcı adı diskte saklanmaz v
           Cookie: `${SESSION_COOKIE}=${sessionId}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ username: "mert.ercan", password: "kkys-secret" }),
+        body: JSON.stringify({ password: "kkys-secret" }),
       }),
     );
     expect(connectRes.status).toBe(200);
     expect(await connectRes.json()).toEqual({ connected: true, data: sample });
+    expect(providerCalls).toEqual([{ username: "mert.ercan", password: "kkys-secret" }]);
+  });
+
+  // 2. Eski (loginName içermeyen) veya accountKey ile uyuşmayan loginName taşıyan kayıtlarda güvenli yedek yol devreye girer.
+  for (const mutatedLoginName of [undefined, "baska.kullanici"]) {
+    const record = structuredClone(records.get(sessionId)!);
+    if (mutatedLoginName === undefined) delete record.loginName;
+    else record.loginName = mutatedLoginName;
+    records.set(sessionId, record);
+
+    const legacyRestored = createSessionManager({
+      storage,
+      createClient: makePdksClientFactory(),
+      annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
+      createAnnualLeaveProvider,
+    });
+
+    await withGlobalManager(legacyRestored, async () => {
+      const res = await GET(
+        new NextRequest("http://localhost/api/annual-leave", {
+          headers: { Cookie: `${SESSION_COOKIE}=${sessionId}` },
+        }),
+      );
+      expect(await res.json()).toEqual({
+        connected: false,
+        reason: "not-connected",
+        requiresUsername: true,
+      });
+
+      const connectRes = await POST(
+        new NextRequest("http://localhost/api/annual-leave/connect", {
+          method: "POST",
+          headers: {
+            Cookie: `${SESSION_COOKIE}=${sessionId}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ username: "mert.ercan", password: "kkys-secret" }),
+        }),
+      );
+      expect(connectRes.status).toBe(200);
+      expect(await connectRes.json()).toEqual({ connected: true, data: sample });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(records.get(sessionId)?.loginName).toBe("mert.ercan");
+    });
+  }
+
+  // Geri yazım sonrası yeni geri yüklemede artık kullanıcı adı istenmez.
+  const migratedRestored = createSessionManager({
+    storage,
+    createClient: makePdksClientFactory(),
+    annualLeaveSourceStore: createAnnualLeaveSourceStore(null),
+    createAnnualLeaveProvider,
+  });
+  await withGlobalManager(migratedRestored, async () => {
+    const res = await GET(
+      new NextRequest("http://localhost/api/annual-leave", {
+        headers: { Cookie: `${SESSION_COOKIE}=${sessionId}` },
+      }),
+    );
+    expect(await res.json()).toEqual({
+      connected: false,
+      reason: "not-connected",
+      requiresUsername: false,
+    });
   });
 });
 

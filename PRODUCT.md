@@ -32,7 +32,7 @@ Europe/Istanbul takvimi. Güncel haftada canlı tahmin, geçmiş haftalarda kay�
 - Kullanıcı **Planlama** sekmesinde raporda açık olan haftayı veya bağımsız bir yeni haftayı saatler üzerinden deneyebilir. Haftalık farkı görüp süreyi istediğinde dağıtır. Yeni hafta taslağı yeniden açıldığında kaldığı yerden devam eder. [Planlama kuralları](docs/rules/week-schedule.md).
 - Her kullanıcı kendi PDKS hesabıyla giriş yapar ve yalnız kendi raporunu görür. [Oturum politikası](docs/rules/session-policy.md) ve [kaynak politikası](docs/rules/source-policy.md) kimlik, kalıcılık ve erişim sınırlarını yönetir.
 - [Mesaim demosu](docs/demo.md), ortak ekran ve hesapları örnek kayıtlarla giriş gerektirmeden sunar.
-- Oturum açmış kullanıcı [yemek menüsünü](docs/rules/meal-menu.md) ve bugünün menüsüne ait Pofi yorumunu görüntüler.
+- Oturum açmış kullanıcı desteklenen 8 şehir için bugünün [yemek menüsünü](docs/rules/meal-menu.md), yerel yemek görsellerini ve Pofi yorumunu görüntüler.
 - Oturum açmış kullanıcı [Bize Özel](docs/rules/campaigns.md) menüsünde çalışanlara özel güncel indirim ve avantajları tıklandığında dinamik olarak yükleyip filtreler ve detaylarını inceler.
 - Oturum açmış kullanıcı [Yıllık izin](docs/rules/annual-leave.md) menüsünde hesabına uygun kurumsal kaynaktan (ÖHT/Memur için KKYS, AA için Yeni Medya Portalı) salt okunur yıllık izin özetini ve geçmişini görüntüler; izin planlayıcıyla yaklaşan uzun tatil fırsatlarını dener ve uygun onaylı ya da onay yolundaki izin tarihlerini kendi onayıyla [mesai planına](docs/rules/work-plan.md) ekleyebilir.
 - Pofi [durumları](docs/rules/pofi.md), albüm, [not defteri ve günlük faaliyetleri](docs/pofi-notes.md) ve [sürprizleri](docs/rules/pofi-surprises.md) mesai ekranına eşlik eder.

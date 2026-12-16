@@ -35,11 +35,13 @@ export function createSessionManager({
   let nextDiskCleanup = clock() + SESSION_POLICY.diskCleanupMs;
   let maintenance;
   function saveSession(id, session) {
+    const loginName = annualLeaveLoginNames.get(session);
     return storage.save(id, {
       expiresAt: session.expiresAt,
       jar: session.client.jar.serializeSync(),
       self: session.client.self,
       lastRequestAt: session.client.lastRequestAt,
+      ...(typeof loginName === "string" && loginName ? { loginName } : {}),
     });
   }
 
@@ -86,6 +88,15 @@ export function createSessionManager({
       if (Number.isFinite(record.lastRequestAt))
         client.lastRequestAt = record.lastRequestAt;
       const session = { id, client, expiresAt: record.expiresAt };
+      const restoredLoginName =
+        typeof record.loginName === "string" ? loginUsername(record.loginName) : "";
+      if (
+        restoredLoginName &&
+        restoredLoginName.length <= SESSION_POLICY.maxUsernameLength &&
+        deriveAccountKey(client.origin || PDKS_ORIGIN, restoredLoginName) === record.self.accountKey
+      ) {
+        annualLeaveLoginNames.set(session, restoredLoginName);
+      }
       sessions.set(id, session);
       attachStorage(id, session);
       startTimer();
@@ -355,10 +366,15 @@ export function createSessionManager({
     }
     const id = randomBytes(SESSION_POLICY.tokenBytes).toString("hex");
     const session = { id, client, expiresAt: clock() + SESSION_SECONDS * 1000 };
-    await saveSession(id, session);
-    sessions.set(id, session);
     if (verifiedLoginName) annualLeaveLoginNames.set(session, verifiedLoginName);
     verifiedLoginName = undefined;
+    try {
+      await saveSession(id, session);
+    } catch (error) {
+      annualLeaveLoginNames.delete(session);
+      throw error;
+    }
+    sessions.set(id, session);
     attachStorage(id, session);
     startTimer();
     return id;
@@ -496,6 +512,15 @@ export function createSessionManager({
         client: result.client,
         controller: result.controller,
       };
+      if (!annualLeaveLoginNames.get(session) && username) {
+        annualLeaveLoginNames.set(session, username);
+        void commitWhileActive(session, () => {
+          if (sessions.get(session.id) !== session) return;
+          return saveSession(session.id, session);
+        }).catch(() => {
+          // Eski oturum dosyasına loginName geri yazımı başarısız olsa da aktif yıllık izin bağlantısı geçerlidir.
+        });
+      }
       return { connected: true, data: result.data };
     } catch (error) {
       result?.controller?.abort();
