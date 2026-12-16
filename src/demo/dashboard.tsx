@@ -7,6 +7,7 @@ import { clearPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { clearDismissedLeaveIds } from "@/data/annual-leave-dismissed";
 import { clearWeekLeaveNotice } from "@/data/week-leave-notice";
 import { clearPofiMoments } from "@/data/pofi-moments";
+import { clearMealCity, readMealCity, subscribeMealCity } from "@/data/meal-city";
 import { clearOfficeRhythmCache } from "@/data/use-office-rhythm";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { addDays, dateKey, weekday, weekStart } from "@/domain/rules/calendar";
@@ -99,9 +100,16 @@ export function DemoDashboard({
     !historical && extraMinutes > 0 && (view === "attendance" || view === "mini"),
   );
   const todayDate = dateKey(now);
+  const [demoMealCity, setDemoMealCity] = useState(() => readMealCity("demo"));
+  useEffect(() => {
+    setDemoMealCity(readMealCity("demo"));
+    return subscribeMealCity(() => {
+      setDemoMealCity(readMealCity("demo"));
+    });
+  }, []);
   const miniMealLine = useMemo(
-    () => (miniShowMeal ? formatMiniMealLine(findDemoMealMenu(todayDate)) : null),
-    [miniShowMeal, todayDate],
+    () => (miniShowMeal ? formatMiniMealLine(findDemoMealMenu(todayDate, demoMealCity)) : null),
+    [miniShowMeal, todayDate, demoMealCity],
   );
   const demoAnnualLeaveLoader = useMemo(
     () => createDemoAnnualLeaveLoader(capturedDate),
@@ -132,6 +140,8 @@ export function DemoDashboard({
     clearWeekLeaveNotice("demo");
     clearPofiMoments("demo");
     clearOfficeRhythmCache();
+    clearMealCity("demo");
+    setDemoMealCity(readMealCity("demo"));
     resetDemoCampaignState();
     notifications.reset();
     setMiniPinned(false);

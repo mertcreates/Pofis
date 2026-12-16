@@ -1,11 +1,7 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
-import {
-  clearWebMealImageCacheForTests,
-  collectMenuDishNames,
-  resolveWebMealImage,
-} from "@/data/use-meal-images";
+import { collectMenuSoupNames } from "@/data/use-meal-images";
 import mealSamples from "@/lib/meals/history-sample.json";
 import { findLocalMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealMenu } from "@/lib/meals/presentation";
@@ -14,9 +10,6 @@ import { MealMenuModal, MealTrayView } from "./menu-modal";
 
 const sampleOct19 = mealSamples.find((entry) => entry.date.startsWith("2026-10-19"))! as MealMenu;
 const sampleOct20 = mealSamples.find((entry) => entry.date.startsWith("2026-10-20"))! as MealMenu;
-
-beforeEach(() => clearWebMealImageCacheForTests());
-afterEach(() => clearWebMealImageCacheForTests());
 
 test("getMealDishPopoverPosition tercih yönünü, ters çevirmeyi ve 390 px kenar sınırlamasını uygular", () => {
   const desktop = { width: 728, height: 640 };
@@ -52,87 +45,10 @@ test("getMealDishPopoverPosition tercih yönünü, ters çevirmeyi ve 390 px ken
   expect(clampedLeft.left).toBe(8);
 });
 
-test("collectMenuDishNames ve resolveWebMealImage yereli 0-fetch önceler, geneli atlar, geçici hatayı önbelleklemez", async () => {
+test("collectMenuSoupNames yapılandırılmış menüdeki çorba adlarını toplar ve null girişte boş küme döner", () => {
   const presented = presentMeal(sampleOct19);
-  const collected = collectMenuDishNames(presented);
-  expect(collected).toEqual([
-    "Tirit",
-    "Bafra Pidesi",
-    "Bezelye",
-    "Ezogelin Çorba",
-    "Bulgur Pilavı",
-    "Tiramisu",
-    "İçecek",
-    "Zeytinyağlı Yaprak Sarma",
-    "Mısır Salata",
-    "Havuç",
-    "K.Lahana Salata",
-    "Limon",
-  ]);
-  expect(collectMenuDishNames(null)).toEqual([]);
-
-  let calls = 0;
-  const unexpectedFetch = (async () => {
-    calls++;
-    return Response.json({ image: null });
-  }) as unknown as typeof fetch;
-
-  // Yerel katalogda bulunan yemek ve genel kalemler ağa çıkmaz.
-  const localHit = await resolveWebMealImage("Ezogelin Çorba", unexpectedFetch);
-  expect(localHit?.source).toBe("local");
-  expect(localHit?.src).toBe("/meals/ezogelin-corba.webp");
-  expect(await resolveWebMealImage("İçecek", unexpectedFetch)).toBeNull();
-  expect(await resolveWebMealImage("Meyve", unexpectedFetch)).toBeNull();
-  expect(calls).toBe(0);
-
-  // Geçici 500 hatası sessiz null döner ve 5 dakikalık soğuma sonrası önbelleği zehirlemeden yeniden dener.
-  let now = 1_700_000_000_000;
-  let attempt = 0;
-  const flakyFetch = (async () => {
-    attempt++;
-    if (attempt === 1) {
-      return new Response(JSON.stringify({ error: "fail", code: "UPSTREAM" }), { status: 500 });
-    }
-    return Response.json({
-      image: {
-        source: "web",
-        src: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Borek.jpg/320px-Borek.jpg",
-        wikiTitle: "Su böreği",
-        license: "CC BY-SA 4.0",
-        licenseUrl: null,
-        artist: "Deneme",
-        attributionUrl: null,
-      },
-    });
-  }) as unknown as typeof fetch;
-
-  expect(await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now)).toBeNull();
-  expect(await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now)).toBeNull();
-  expect(attempt).toBe(1);
-
-  now += 5 * 60 * 1000;
-  const recovered = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now);
-  expect(recovered?.source).toBe("web");
-  expect(recovered?.wikiTitle).toBe("Su böreği");
-  const cached = await resolveWebMealImage("Bilinmeyen Boşnak Böreği", flakyFetch, undefined, () => now);
-  expect(cached?.src).toBe(recovered?.src);
-  expect(attempt).toBe(2);
-
-  // Wikimedia thumb.wikimedia.org URL'leri de istemcide kabul edilmeli.
-  const thumbFetch = (async () => Response.json({
-    image: {
-      source: "web",
-      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Pide_-_Ayran.jpg/330px-Pide_-_Ayran.jpg",
-      wikiTitle: "Karadeniz pidesi",
-      license: "CC BY-SA 4.0",
-      licenseUrl: null,
-      artist: null,
-      attributionUrl: null,
-    },
-  })) as unknown as typeof fetch;
-  const thumbResolved = await resolveWebMealImage("Bilinmeyen Trabzon Pidesi", thumbFetch);
-  expect(thumbResolved?.source).toBe("web");
-  expect(thumbResolved?.src).toMatch(/^https:\/\/thumb\.wikimedia\.org\//);
+  expect([...collectMenuSoupNames(presented)]).toEqual(["Ezogelin Çorba"]);
+  expect([...collectMenuSoupNames(null)]).toEqual([]);
 });
 
 test("MealTrayView gerçek menüde iki bölgeli düzeni, noktalı tetikleyicileri, kısaltmaları ve genel öğe sade metnini korur", () => {
@@ -206,10 +122,41 @@ test("MealMenuModal tarih seçici ve haftalık anahtar olmadan yalnızca bugün�
 
   expect(html(".app-modal-header h2").text()).toBe("Yemek menüsü");
   expect(html(".app-modal-header p").text()).toBe("19 Ekim Pazartesi");
+  const cityOptions = html('.meal-city-select select[aria-label="Şehir"] option');
+  expect(cityOptions).toHaveLength(8);
+  expect(cityOptions.filter("[selected]").attr("value")).toBe("istanbul");
   expect(html(".meal-date-picker")).toHaveLength(0);
   expect(html(".meal-view-switch")).toHaveLength(0);
   expect(html(".meal-week-days")).toHaveLength(0);
   expect(html(".meal-menu-skeleton")).toHaveLength(1);
+});
+
+test("MealTrayView diğer şehir menülerinde bölünmüş yemek tetikleyicileri, ayrıştırılmış kalori ve seçim satırı üretir", () => {
+  const izmirMenu = presentMeal({
+    date: "2026-12-16",
+    city: "IZMIR",
+    dishes: [
+      { name: "SÜZME MERCİMEK (189 KAL)", calorie: null },
+      { name: "BAKLAVA / SÜTLAÇ", calorie: 280 },
+      { name: "BALIK IZGARA (SEÇ.) PİDE", calorie: 500 },
+    ],
+  });
+  expect(izmirMenu.kind).toBe("source");
+  expect([...collectMenuSoupNames(izmirMenu)]).toEqual(["Süzme Mercimek"]);
+
+  const html = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={izmirMenu}
+      getImage={findLocalMealImage}
+      activeDish={null}
+      pinnedDish={null}
+    />,
+  ));
+  expect(html('button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
+  expect(html('button.meal-dish-trigger[data-dish-preview="Baklava"]')).toHaveLength(1);
+  expect(html('button.meal-dish-trigger[data-dish-preview="Sütlaç"]')).toHaveLength(1);
+  expect(html(".meal-source-row .meal-calorie").map((_, el) => html(el).text()).get()).toEqual(["189 kcal", "280 kcal"]);
+  expect(html(".meal-source-row .meal-dish-plain").text()).toBe("Balık Izgara (SEÇ.) Pide");
 });
 
 test("MealTrayView çorba satırında Çorba sözcüğü olmayan adları yerel çorba görseline bağlar", () => {
@@ -237,4 +184,55 @@ test("MealTrayView çorba satırında Çorba sözcüğü olmayan adları yerel �
   ));
   expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
   expect(html('.meal-side-row--soup button.meal-dish-trigger[data-dish-preview="Kremalı Mantar"]')).toHaveLength(1);
+});
+
+test("MealTrayView bölge menüsünü odak kartı ve yan yemek satırlarıyla sunar ve aynı türde birden çok satırı korur", () => {
+  const ankara = presentMeal({
+    date: "2026-12-16",
+    city: "ANKARA",
+    dishes: [
+      { name: "MANTAR ÇORBA", calorie: 157 },
+      { name: "TAVUK DÖNER", calorie: 365 },
+      { name: "LAVAŞ-PATATES", calorie: 354 },
+      { name: "AYRAN", calorie: 96 },
+      { name: "MEVSİM SALATA-PANCAR TURŞU-TERE-ROKA", calorie: null },
+    ],
+  });
+  const ankaraHtml = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={ankara}
+      getImage={findLocalMealImage}
+      activeDish={null}
+      pinnedDish={null}
+    />,
+  ));
+  expect(ankaraHtml(".meal-main-focus-card img.meal-main-focus-thumb").attr("src")).toBe("/meals/tavuk-doner.webp");
+  expect(ankaraHtml(".meal-main-header .meal-calorie").text()).toBe("365 kcal");
+  expect(ankaraHtml(".meal-sides-list .meal-side-label").map((_, el) => ankaraHtml(el).text()).get()).toEqual([
+    "Çorba",
+    "Yanında",
+    "Salata",
+    "Tatlı / içecek",
+  ]);
+  expect(ankaraHtml('.meal-side-row--dessert button.meal-dish-trigger[data-dish-preview="Ayran"]')).toHaveLength(1);
+
+  const multiExtrasHtml = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={{
+        kind: "structured",
+        mains: ["Tavuk Sote"],
+        mainCalorie: 380,
+        vegetarian: null,
+        sharedCalorie: null,
+        sides: [
+          { kind: "extras", label: "Diğer seçenekler", name: "Haydari", items: ["Haydari"], calorie: 90 },
+          { kind: "extras", label: "Diğer seçenekler", name: "Cacık", items: ["Cacık"], calorie: 70 },
+        ],
+      }}
+      getImage={findLocalMealImage}
+      activeDish={null}
+      pinnedDish={null}
+    />,
+  ));
+  expect(multiExtrasHtml(".meal-sides-list .meal-side-row--extras")).toHaveLength(2);
 });

@@ -23,9 +23,10 @@ test("tüm türler ve kanallar kullanıcı açana kadar kapalıdır; süre sın�
     dailyMeal: { native: false, telegram: false },
     morningBriefing: { native: false, telegram: false },
     mealTime: "11:30",
+    mealCity: "istanbul",
     telegramCommands: false,
   });
-  // catchUpReached, weeklyReached, dailyMeal, morningBriefing, mealTime ve telegramCommands olmayan eski v1 kayıtlar varsayılan değerle okunur.
+  // catchUpReached, weeklyReached, dailyMeal, morningBriefing, mealTime, mealCity ve telegramCommands olmayan eski v1 kayıtlar varsayılan değerle okunur.
   expect(readNotificationPreferences({
     leadMinutes: 15,
     approaching: { native: true, telegram: false },
@@ -39,8 +40,13 @@ test("tüm türler ve kanallar kullanıcı açana kadar kapalıdır; süre sın�
     dailyMeal: { native: false, telegram: false },
     morningBriefing: { native: false, telegram: false },
     mealTime: "11:30",
+    mealCity: "istanbul",
     telegramCommands: false,
   });
+  expect(readNotificationPreferences({ ...preferences, mealCity: "ANKARA" }).mealCity).toBe("ankara");
+  for (const mealCity of ["", "bursa", 123, null]) {
+    expect(() => readNotificationPreferences({ ...preferences, mealCity })).toThrow();
+  }
   for (const leadMinutes of [0, 121, 1.5, NaN]) expect(() => readNotificationPreferences({ ...preferences, leadMinutes })).toThrow();
   expect(() => readNotificationPreferences({ ...preferences, reached: { native: true } })).toThrow();
   expect(() => readNotificationPreferences({ ...preferences, catchUpReached: { native: true } })).toThrow();

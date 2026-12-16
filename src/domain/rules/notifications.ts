@@ -1,10 +1,12 @@
 import { ui } from "../../lib/ui-text.js";
+import { DEFAULT_MEAL_CITY, parseMealCity, type MealCityId } from "../../lib/meals/cities";
 import { sourceTimestamp, TIME_ZONE } from "./calendar";
 export const NOTIFICATION_POLICY = Object.freeze({
   minLeadMinutes: 1,
   maxLeadMinutes: 120,
   defaultLeadMinutes: 10,
   defaultMealTime: "11:30",
+  defaultMealCity: DEFAULT_MEAL_CITY,
   mealTimePresets: Object.freeze(["11:00", "11:30", "12:00", "12:30"] as const),
   briefingWindowMs: 2 * 60 * 60_000,
   refreshMs: 30 * 60_000,
@@ -24,6 +26,7 @@ export type NotificationPreferences = {
   dailyMeal: Record<NotificationChannel, boolean>;
   morningBriefing: Record<NotificationChannel, boolean>;
   mealTime: string;
+  mealCity: MealCityId;
   telegramCommands: boolean;
 };
 export type NotificationGoal = {
@@ -71,6 +74,7 @@ export function defaultNotificationPreferences(): NotificationPreferences {
     dailyMeal: { native: false, telegram: false },
     morningBriefing: { native: false, telegram: false },
     mealTime: NOTIFICATION_POLICY.defaultMealTime,
+    mealCity: NOTIFICATION_POLICY.defaultMealCity,
     telegramCommands: false,
   };
 }
@@ -92,11 +96,15 @@ export function readNotificationPreferences(value: unknown): NotificationPrefere
   const mealTime = input?.mealTime === undefined
     ? NOTIFICATION_POLICY.defaultMealTime
     : input.mealTime;
+  const mealCity = input?.mealCity === undefined
+    ? NOTIFICATION_POLICY.defaultMealCity
+    : parseMealCity(input.mealCity);
   const telegramCommands = input?.telegramCommands === undefined
     ? false
     : input.telegramCommands;
   if (!input || !Number.isInteger(input.leadMinutes) || input.leadMinutes < NOTIFICATION_POLICY.minLeadMinutes || input.leadMinutes > NOTIFICATION_POLICY.maxLeadMinutes ||
       !isValidNotificationClock(mealTime) ||
+      !mealCity ||
       typeof telegramCommands !== "boolean" ||
       [input.approaching, input.reached, catchUpReached, weeklyReached, dailyMeal, morningBriefing].some(channels => !channels ||
         typeof channels.native !== "boolean" || typeof channels.telegram !== "boolean")) {
@@ -111,6 +119,7 @@ export function readNotificationPreferences(value: unknown): NotificationPrefere
     dailyMeal: { native: dailyMeal.native, telegram: dailyMeal.telegram },
     morningBriefing: { native: morningBriefing.native, telegram: morningBriefing.telegram },
     mealTime,
+    mealCity,
     telegramCommands,
   };
 }

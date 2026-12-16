@@ -41,6 +41,14 @@ test("findDemoMealMenu ve createDemoMealLoader demo günü için yemek menüsü,
   expect(readMealApiResponse(loaded, "2026-10-16")).toEqual(loaded);
   expect(loaded.menu?.date).toBe("2026-10-16T00:00:00");
   expect(loaded.commentary).toBeTruthy();
+
+  for (const city of ["ankara", "izmir", "antalya", "cukurova", "diyarbakir", "erzurum", "trabzon"] as const) {
+    const cityLoaded = await createDemoMealLoader()("2026-10-16", city);
+    expect(readMealApiResponse(cityLoaded, "2026-10-16", city)).toEqual(cityLoaded);
+    expect(cityLoaded.menu?.dishes.length).toBeGreaterThan(0);
+    expect(formatMiniMealLine(cityLoaded.menu).kind).toBe("ready");
+    expect(findDemoMealMenu("2026-10-17", city)).toBeNull();
+  }
 });
 
 test("demo kampanya durumu rateInFileNotice ile eşleşir, Yeni rozetini tohumlar ve sıfırlar", () => {

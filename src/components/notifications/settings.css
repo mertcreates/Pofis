@@ -41,8 +41,9 @@
 .notification-command-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .notification-command-list code { padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-subtle); color: var(--ink); font-size: 12.5px; line-height: 1.5; }
 .notification-lead { display: grid; gap: 8px; min-width: 0; }
-.notification-lead > span { color: var(--secondary); font-size: 13px; }
+.notification-lead > span, .notification-lead > label { color: var(--secondary); font-size: 13px; }
 .notification-meal-time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.notification-meal-city-select { justify-self: start; width: min(220px, 100%); }
 .notification-settings .notification-time-input { width: auto; min-height: var(--control-compact); margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .notification-event-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
 .notification-channel-switch { display: inline-flex; position: relative; align-items: center; gap: 8px; min-height: var(--control-compact); margin: 0; padding: 0; cursor: pointer; color: var(--ink); font-size: 14px; font-weight: 500; }

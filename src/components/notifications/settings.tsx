@@ -11,6 +11,7 @@ import {
   formatMealText,
   type MealMenu,
 } from "@/lib/meals/presentation";
+import { MEAL_CITIES, parseMealCity } from "@/lib/meals/cities";
 import type { NotificationSettingsActions, NotificationStatus } from "@/desktop/notification-contract";
 import {
   defaultNotificationPreferences,
@@ -302,36 +303,60 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
                   </div>
                   {description && <p>{description}</p>}
                 </div>
-                {kind === "dailyMeal" && <div className="notification-lead">
-                  <span>{ui.notifications.mealTimeQuestion}</span>
-                  <div className="notification-meal-time-row">
-                    <div className="notification-segments" role="group" aria-label={ui.notifications.mealTimeLabel}>
-                      {NOTIFICATION_POLICY.mealTimePresets.map(preset => (
-                        <button
-                          key={preset}
-                          type="button"
-                          aria-pressed={preferences.mealTime === preset}
-                          disabled={disabled}
-                          onClick={() => setPreferences(current => ({ ...current, mealTime: preset }))}
-                        >
-                          {preset}
-                        </button>
-                      ))}
+                {kind === "dailyMeal" && <>
+                  <div className="notification-lead">
+                    <span>{ui.notifications.mealTimeQuestion}</span>
+                    <div className="notification-meal-time-row">
+                      <div className="notification-segments" role="group" aria-label={ui.notifications.mealTimeLabel}>
+                        {NOTIFICATION_POLICY.mealTimePresets.map(preset => (
+                          <button
+                            key={preset}
+                            type="button"
+                            aria-pressed={preferences.mealTime === preset}
+                            disabled={disabled}
+                            onClick={() => setPreferences(current => ({ ...current, mealTime: preset }))}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="time"
+                        className="notification-time-input"
+                        aria-label={ui.notifications.mealTimeLabel}
+                        value={preferences.mealTime}
+                        disabled={disabled}
+                        onChange={event => {
+                          if (isValidNotificationClock(event.target.value)) {
+                            setPreferences(current => ({ ...current, mealTime: event.target.value }));
+                          }
+                        }}
+                      />
                     </div>
-                    <input
-                      type="time"
-                      className="notification-time-input"
-                      aria-label={ui.notifications.mealTimeLabel}
-                      value={preferences.mealTime}
-                      disabled={disabled}
-                      onChange={event => {
-                        if (isValidNotificationClock(event.target.value)) {
-                          setPreferences(current => ({ ...current, mealTime: event.target.value }));
-                        }
-                      }}
-                    />
                   </div>
-                </div>}
+                  <div className="notification-lead">
+                    <label htmlFor="notification-meal-city">{ui.notifications.mealCityQuestion}</label>
+                    <span className="notification-chat-select notification-meal-city-select">
+                      <select
+                        id="notification-meal-city"
+                        aria-label={ui.notifications.mealCityLabel}
+                        value={preferences.mealCity}
+                        disabled={disabled}
+                        onChange={event => {
+                          const parsed = parseMealCity(event.target.value);
+                          if (parsed) {
+                            setPreferences(current => ({ ...current, mealCity: parsed }));
+                          }
+                        }}
+                      >
+                        {MEAL_CITIES.map(option => (
+                          <option key={option.id} value={option.id}>{option.label}</option>
+                        ))}
+                      </select>
+                      <Icon name="chevron-down" />
+                    </span>
+                  </div>
+                </>}
                 {kind === "approaching" && <div className="notification-lead">
                   <span>{ui.notifications.leadQuestion}</span>
                   <div className="notification-segments" role="group" aria-label={ui.notifications.leadLabel}>

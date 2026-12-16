@@ -29,6 +29,7 @@ async function consumers(altered: boolean) {
     const { validDates } = await import("./src/server/session.js");
     const { getIstanbulDate } = await import("./src/lib/meals/dates.ts");
     const { monthWeeks } = await import("./src/components/dashboard/week-calendar.ts");
+    const { MEAL_CITIES } = await import("./src/lib/meals/cities.ts");
     const error = fn => { try { fn(); return null; } catch (e) { return e.message; } };
     const preferences = defaultNotificationPreferences();
     const html = load(renderToStaticMarkup(createElement(NotificationSettings, {
@@ -38,6 +39,10 @@ async function consumers(altered: boolean) {
     console.log(JSON.stringify({
       field: { min: field.attr("min"), max: field.attr("max"), value: field.attr("value") },
       presets: html("[data-lead-preset]").map((_, el) => html(el).text()).get(),
+      mealCityCount: html("#notification-meal-city option").length,
+      policyCityCount: MEAL_CITIES.length,
+      defaultMealCity: preferences.mealCity,
+      rejectedMealCity: error(() => readNotificationPreferences({ ...preferences, mealCity: "invalid" })),
       acceptedLead: readNotificationPreferences({ ...preferences, leadMinutes: ${altered ? 20 : 120} }).leadMinutes,
       rejectedLead: error(() => readNotificationPreferences({ ...preferences, leadMinutes: ${altered ? 21 : 121} })),
       rejectedMinimum: error(() => readNotificationPreferences({ ...preferences, leadMinutes: ${altered ? 5 : 0} })),
@@ -63,6 +68,10 @@ test("mevcut ve değiştirilmiş kural sınırları form, doğrulama, hata mesaj
   expect(baseline).toEqual({
     field: { min: "1", max: "120", value: "10" },
     presets: ["5 dk", "10 dk", "15 dk", "30 dk"],
+    mealCityCount: 8,
+    policyCityCount: 8,
+    defaultMealCity: "istanbul",
+    rejectedMealCity: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.",
     acceptedLead: 120,
     rejectedLead: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.",
     rejectedMinimum: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 1–120 dakika olmalı.",
@@ -77,6 +86,10 @@ test("mevcut ve değiştirilmiş kural sınırları form, doğrulama, hata mesaj
   expect(altered).toEqual({
     field: { min: "6", max: "20", value: "12" },
     presets: ["10 dk", "15 dk"],
+    mealCityCount: 8,
+    policyCityCount: 8,
+    defaultMealCity: "istanbul",
+    rejectedMealCity: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.",
     acceptedLead: 20,
     rejectedLead: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.",
     rejectedMinimum: "Bildirim tercihlerini kontrol et. Hatırlatma süresi 6–20 dakika olmalı.",

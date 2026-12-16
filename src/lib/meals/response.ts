@@ -1,16 +1,22 @@
 import { ui } from "../ui-text.js";
+import { DEFAULT_MEAL_CITY, mealCityOption, type MealCityId } from "./cities";
 import type { MealMenu } from "./presentation";
 
 export class MealResponseError extends Error {}
 
-export function readMealMenu(value: unknown, requestedDate: string): MealMenu | null {
+export function readMealMenu(
+  value: unknown,
+  requestedDate: string,
+  expectedCity: MealCityId = DEFAULT_MEAL_CITY,
+): MealMenu | null {
   if (value === null) return null;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new MealResponseError(ui.mealErrors.invalidMenu);
   }
   const menu = value as Record<string, unknown>;
+  const expectedApiCity = mealCityOption(expectedCity).apiCity;
   if (typeof menu.date !== "string" || !menu.date.startsWith(`${requestedDate}T`)
-    || typeof menu.city !== "string" || menu.city.trim().toUpperCase() !== "ISTANBUL"
+    || typeof menu.city !== "string" || menu.city.trim().toUpperCase() !== expectedApiCity
     || !Array.isArray(menu.dishes)) throw new MealResponseError(ui.mealErrors.invalidMenu);
 
   const dishes = menu.dishes.map((value: unknown) => {
@@ -33,11 +39,15 @@ export interface MealMenuResponse {
   commentary: string | null;
 }
 
-export function readMealApiResponse(value: unknown, requestedDate: string): MealMenuResponse {
+export function readMealApiResponse(
+  value: unknown,
+  requestedDate: string,
+  expectedCity: MealCityId = DEFAULT_MEAL_CITY,
+): MealMenuResponse {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("menu" in value)) {
     throw new MealResponseError(ui.mealErrors.invalidResponse);
   }
-  const menu = readMealMenu(value.menu, requestedDate);
+  const menu = readMealMenu(value.menu, requestedDate, expectedCity);
   const commentary = "commentary" in value ? value.commentary : undefined;
   if (commentary !== null && (typeof commentary !== "string" || !commentary.trim() || commentary.length > 160)) {
     throw new MealResponseError(ui.mealErrors.invalidCommentary);

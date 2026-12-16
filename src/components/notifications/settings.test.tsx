@@ -58,8 +58,10 @@ test("NotificationSettings yinelenen açıklamaları gizler ve tüm satırlarda 
   // Web salt okunur modda tercih anahtarları kilitli kalırken Örnek açıcıları erişilebilir kalır.
   expect(toggles.filter("[disabled]")).toHaveLength(0);
   expect(html('.notification-reminders input[role="switch"][disabled]').length).toBeGreaterThan(0);
+  expect(html("#notification-meal-city").attr("disabled")).toBe("disabled");
+  expect(html("#notification-meal-city option")).toHaveLength(8);
 
-  // Masaüstü aktif durumda sağ sütunda yalnızca Bildirim kanalları yer alır.
+  // Masaüstü aktif durumda sağ sütunda yalnızca Bildirim kanalları yer alır ve seçili şehir yansır.
   const desktopHtml = load(renderToStaticMarkup(
     <NotificationSettings
       visible
@@ -67,7 +69,7 @@ test("NotificationSettings yinelenen açıklamaları gizler ve tüm satırlarda 
         mode: "desktop",
         status: {
           active: true,
-          preferences: { ...defaultNotificationPreferences(), leadMinutes: 25, mealTime: "12:15" },
+          preferences: { ...defaultNotificationPreferences(), leadMinutes: 25, mealTime: "12:15", mealCity: "izmir" },
           telegram: { connected: true, label: "@pofis_test_bot" },
           nativeSupported: true,
           secureStorageAvailable: true,
@@ -83,6 +85,7 @@ test("NotificationSettings yinelenen açıklamaları gizler ve tüm satırlarda 
   ));
   expect(desktopHtml(".notification-layout > *")).toHaveLength(2);
   expect(desktopHtml(".notification-layout > .notification-channels h2").text()).toBe(ui.notifications.channelsTitle);
+  expect(desktopHtml('#notification-meal-city option[selected]').attr("value")).toBe("izmir");
 });
 
 test("NotificationInlinePreview masaüstü ve Telegram kanallarını doğru sunar", () => {

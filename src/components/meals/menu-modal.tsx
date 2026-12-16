@@ -2,9 +2,11 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Modal from "@/components/modal.js";
-import { collectMenuDishNames, collectMenuSoupNames, useMealImages } from "@/data/use-meal-images";
+import Icon from "@/components/ui-icon.js";
+import { collectMenuSoupNames, useMealImages } from "@/data/use-meal-images";
 import { useMealMenu, type MealDemoLoader } from "@/data/use-meal-menu";
 import { TIME_ZONE } from "@/domain/rules/calendar";
+import { DEFAULT_MEAL_CITY, MEAL_CITIES, parseMealCity, type MealCityId } from "@/lib/meals/cities";
 import type { MealImageLookupOptions, ResolvedMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealPresentation, type MealSide } from "@/lib/meals/presentation";
 import { ui } from "@/lib/ui-text.js";
@@ -16,10 +18,6 @@ const fullDayFormatter = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day
 
 function formatMealDate(date: string) {
   return fullDayFormatter.format(new Date(`${date}T12:00:00Z`));
-}
-
-function hasSingleDishName(name: string) {
-  return !/\(\s*SEÇ\.?\s*\)|\s+-\s*|\s*-\s+/iu.test(name);
 }
 
 interface PreviewTarget {
@@ -149,10 +147,24 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
       <section className="meal-source-menu" aria-label={ui.mealLabels.list}>
         {meal.dishes.map((dish, index) => (
           <div className="meal-source-row" key={index}>
-            {hasSingleDishName(dish.name)
-              ? <DishTrigger name={dish.name} preferredSide="bottom" viewProps={viewProps} />
-              : <span>{dish.name}</span>}
-            {dish.calorie !== null && hasSingleDishName(dish.name) && (
+            <span className="meal-source-items">
+              {dish.isChoice ? (
+                <span className="meal-dish-plain">{dish.name}</span>
+              ) : (
+                dish.items.map((item, itemIndex) => (
+                  <Fragment key={`${item}-${itemIndex}`}>
+                    {itemIndex > 0 && <span className="meal-dish-sep" aria-hidden="true"> · </span>}
+                    <DishTrigger
+                      name={item}
+                      preferredSide="bottom"
+                      isSoup={dish.isSoup}
+                      viewProps={viewProps}
+                    />
+                  </Fragment>
+                ))
+              )}
+            </span>
+            {dish.calorie !== null && !dish.isChoice && (
               <span className="meal-calorie">{dish.calorie} {ui.units.calorie}</span>
             )}
           </div>
@@ -161,10 +173,11 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
     );
   }
 
-  const orderedSides = SIDE_ORDER.flatMap((entry) => {
-    const side = meal.sides.find((item) => item.kind === entry.kind);
-    return side ? [{ ...entry, side }] : [];
-  });
+  const orderedSides = SIDE_ORDER.flatMap((entry) =>
+    meal.sides
+      .filter((item) => item.kind === entry.kind)
+      .map((side) => ({ ...entry, side })),
+  );
   const singleMainGrid = meal.mains.length <= 1;
 
   return (
@@ -186,12 +199,12 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
         </div>
       </section>
       <section className="meal-sides-list" aria-label={ui.mealLabels.list}>
-        {orderedSides.map(({ side, preferredSide, useAlongsideLabel }) => {
+        {orderedSides.map(({ side, preferredSide, useAlongsideLabel }, rowIndex) => {
           const label = useAlongsideLabel ? ui.mealLabels.alongside : side.label;
           return (
             <div
               className={`meal-side-row meal-side-row--${side.kind}${side.calorie === null ? " meal-side-row--no-cal" : ""}`}
-              key={side.kind}
+              key={`${side.kind}-${rowIndex}`}
             >
               <span className="meal-side-label">{label}</span>
               <span className="meal-side-items">
@@ -216,13 +229,20 @@ export function MealTrayView({ meal, ...viewProps }: MealTrayViewProps) {
   );
 }
 
-export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
+export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, onClose, onSessionExpired, loader }: {
   today: string;
+  city?: MealCityId;
+  onCityChange?: (city: MealCityId) => void;
   onClose: () => void;
   onSessionExpired: (error: unknown) => Promise<void>;
   loader?: MealDemoLoader;
 }) {
-  const { state, retry } = useMealMenu(today, onSessionExpired, loader);
+  const [uncontrolledCity, setUncontrolledCity] = useState<MealCityId>(city);
+  useEffect(() => {
+    setUncontrolledCity(city);
+  }, [city]);
+  const activeCity = onCityChange ? city : uncontrolledCity;
+  const { state, retry } = useMealMenu(today, activeCity, onSessionExpired, loader);
 
   const [pinnedPreview, setPinnedPreview] = useState<PreviewTarget | null>(null);
   const [hoverPreview, setHoverPreview] = useState<PreviewTarget | null>(null);
@@ -254,14 +274,19 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
 
   useEffect(() => {
     closePreview();
-  }, [today, closePreview]);
+  }, [today, activeCity, closePreview]);
+
+  const handleCityChange = useCallback((nextCity: MealCityId) => {
+    closePreview();
+    if (onCityChange) onCityChange(nextCity);
+    else setUncontrolledCity(nextCity);
+  }, [closePreview, onCityChange]);
 
   const menu = state.kind === "loaded" ? state.menu : null;
   const meal = useMemo(() => (menu ? presentMeal(menu) : null), [menu]);
   const pofiCommentary = state.kind === "loaded" ? state.commentary : null;
-  const dishNames = useMemo(() => collectMenuDishNames(meal), [meal]);
   const soupNames = useMemo(() => collectMenuSoupNames(meal), [meal]);
-  const { getImage, markBroken } = useMealImages(dishNames, { allowWebFallback: !loader, soupNames });
+  const { getImage, markBroken } = useMealImages(soupNames);
 
   const candidatePreview = pinnedPreview ?? hoverPreview;
   const activePreviewImage = candidatePreview
@@ -370,6 +395,24 @@ export function MealMenuModal({ today, onClose, onSessionExpired, loader }: {
       description={formatMealDate(today)}
       className="meal-menu-modal"
       initialFocus="title"
+      headerAction={(
+        <label className="meal-city-select">
+          <span className="visually-hidden">{ui.meals.cityLabel}</span>
+          <select
+            aria-label={ui.meals.cityLabel}
+            value={activeCity}
+            onChange={(event) => {
+              const parsed = parseMealCity(event.target.value);
+              if (parsed) handleCityChange(parsed);
+            }}
+          >
+            {MEAL_CITIES.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+          <Icon name="chevron-down" />
+        </label>
+      )}
       onClose={onClose}
     >
       <p className="visually-hidden" role="status">{busy ? ui.meals.loading : ""}</p>

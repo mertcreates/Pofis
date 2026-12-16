@@ -191,3 +191,184 @@ test("formatMealSummary, formatMealNotification, formatMealText ve buildMealHigh
   expect(formatMealNotification(sourceMenu)).toBe("Domates Çorbası\nIzgara Tavuk");
   expect(buildMealHighlightRows(sourceMenu)).toEqual([]);
 });
+
+test("presentMeal diğer şehir kaynak menülerini temizler, kaloriyi ayrıştırır ve bileşik satırları böler", () => {
+  const ankaraPresented = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "ANKARA",
+    dishes: [
+      { name: "TERB. MANTARÇORBA", calorie: 165 },
+      { name: "LAVAŞ-PATATES", calorie: 240 },
+      { name: "MERCİMEK KÖFTE", calorie: 210 },
+      { name: "BALIK IZGARA (SEÇ.) SUCUKLU PİDE", calorie: 480 },
+    ],
+  });
+  expect(ankaraPresented).toEqual({
+    kind: "source",
+    dishes: [
+      { name: "TERB. Mantarçorba", calorie: 165, items: ["TERB. Mantarçorba"], isSoup: true, isChoice: false },
+      { name: "Lavaş · Patates", calorie: 240, items: ["Lavaş", "Patates"], isSoup: false, isChoice: false },
+      { name: "Mercimek Köfte", calorie: 210, items: ["Mercimek Köfte"], isSoup: false, isChoice: false },
+      { name: "Balık Izgara (SEÇ.) Sucuklu Pide", calorie: 480, items: ["Balık Izgara (SEÇ.) Sucuklu Pide"], isSoup: false, isChoice: true },
+    ],
+  });
+
+  const izmirPresented = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "IZMIR",
+    dishes: [
+      { name: "TARHANA ÇORBA (189 KAL)", calorie: null },
+      { name: "EV YAPIMI MANTI (EL YAPIMI) (633 Kal)", calorie: null },
+      { name: "BAKLAVA / AYRAN /ŞALGAM (75 KALORİ)", calorie: null },
+    ],
+  });
+  expect(izmirPresented).toEqual({
+    kind: "source",
+    dishes: [
+      { name: "Tarhana Çorba", calorie: 189, items: ["Tarhana Çorba"], isSoup: true, isChoice: false },
+      { name: "Ev Yapımı Mantı (El Yapımı)", calorie: 633, items: ["Ev Yapımı Mantı (El Yapımı)"], isSoup: false, isChoice: false },
+      { name: "Baklava · Ayran · Şalgam", calorie: 75, items: ["Baklava", "Ayran", "Şalgam"], isSoup: false, isChoice: false },
+    ],
+  });
+});
+
+test("presentMeal 4–6 satırlı bölge menülerini İstanbul'la aynı iki bölgeli yapıya çevirir", () => {
+  const ankara = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "ANKARA",
+    dishes: [
+      { name: "MANTAR ÇORBA", calorie: 157 },
+      { name: "TAVUK DÖNER", calorie: 365 },
+      { name: "LAVAŞ-PATATES", calorie: 354 },
+      { name: "AYRAN", calorie: 96 },
+      { name: "MEVSİM SALATA-PANCAR TURŞU-TERE-ROKA", calorie: null },
+    ],
+  });
+  expect(ankara).toEqual({
+    kind: "structured",
+    mains: ["Tavuk Döner"],
+    mainCalorie: 365,
+    vegetarian: null,
+    sharedCalorie: null,
+    sides: [
+      { kind: "soup", label: "Çorba", name: "Mantar Çorba", items: ["Mantar Çorba"], calorie: 157 },
+      { kind: "accompaniment", label: "Yanına", name: "Lavaş · Patates", items: ["Lavaş", "Patates"], calorie: 354 },
+      { kind: "dessert", label: "Tatlı / içecek", name: "Ayran", items: ["Ayran"], calorie: 96 },
+      {
+        kind: "salad",
+        label: "Salata",
+        name: "Mevsim Salata · Pancar Turşu · Tere · Roka",
+        items: ["Mevsim Salata", "Pancar Turşu", "Tere", "Roka"],
+        calorie: null,
+      },
+    ],
+  });
+
+  const izmir = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "IZMIR",
+    dishes: [
+      { name: "TARHANA ÇORBA (189 KAL)", calorie: null },
+      { name: "TAVUK ŞİNİTZEL (EL YAPIMI) (633 Kal)", calorie: null },
+      { name: "FESLEĞEN SOSLU MAKARNA (330 KAL)", calorie: null },
+      { name: "AKDENİZ SALATA (99 KAL)", calorie: null },
+      { name: "HAYDARİ", calorie: null },
+      { name: "MEYVE (75 KALORİ)", calorie: null },
+    ],
+  });
+  expect(izmir.kind).toBe("structured");
+  if (izmir.kind !== "structured") throw new Error("expected structured");
+  expect(izmir.mains).toEqual(["Tavuk Şinitzel (El Yapımı)"]);
+  expect(izmir.mainCalorie).toBe(633);
+  expect(izmir.sides).toEqual([
+    { kind: "soup", label: "Çorba", name: "Tarhana Çorba", items: ["Tarhana Çorba"], calorie: 189 },
+    { kind: "accompaniment", label: "Yanına", name: "Fesleğen Soslu Makarna", items: ["Fesleğen Soslu Makarna"], calorie: 330 },
+    { kind: "salad", label: "Salata", name: "Akdeniz Salata", items: ["Akdeniz Salata"], calorie: 99 },
+    { kind: "extras", label: "Diğer seçenekler", name: "Haydari", items: ["Haydari"], calorie: null },
+    { kind: "dessert", label: "Tatlı / içecek", name: "Meyve", items: ["Meyve"], calorie: 75 },
+  ]);
+
+  const antalya = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "ANTALYA",
+    dishes: [
+      { name: "LEBENİYE ÇORBA", calorie: null },
+      { name: "KİLİS TAVA/TIRNAK PİDE", calorie: null },
+      { name: "MEYHANE PİLAVI", calorie: null },
+      { name: "BOL SUMAKLI SOĞAN SALATASI", calorie: null },
+      { name: "TİRAMİSU", calorie: null },
+    ],
+  });
+  expect(antalya.kind).toBe("structured");
+  if (antalya.kind !== "structured") throw new Error("expected structured");
+  expect(antalya.mains).toEqual(["Kilis Tava", "Tırnak Pide"]);
+
+  const diyarbakir = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "DIYARBAKIR",
+    dishes: [
+      { name: "TERB. MANTARÇORBA", calorie: null },
+      { name: "BALIK", calorie: null },
+      { name: "PATATESLİ SALATA", calorie: null },
+      { name: "HELVA", calorie: null },
+    ],
+  });
+  expect(diyarbakir.kind).toBe("structured");
+  if (diyarbakir.kind !== "structured") throw new Error("expected structured");
+  expect(diyarbakir.mains).toEqual(["Balık"]);
+  expect(diyarbakir.sides.map((side) => [side.kind, side.name])).toEqual([
+    ["soup", "TERB. Mantarçorba"],
+    ["salad", "Patatesli Salata"],
+    ["dessert", "Helva"],
+  ]);
+
+  const cukurova = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "CUKUROVA",
+    dishes: [
+      { name: "TARHANA ÇORBASI", calorie: null },
+      { name: "KUZU TANDIR", calorie: null },
+      { name: "BULGUR PİLAVI", calorie: null },
+      { name: "BAKLAVA / AYRAN /ŞALGAM", calorie: null },
+      { name: "SALATA BÜFE", calorie: null },
+    ],
+  });
+  expect(cukurova.kind).toBe("structured");
+
+  const erzurum = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "ERZURUM",
+    dishes: [
+      { name: "DOMATES ÇORBASI", calorie: 60 },
+      { name: "KIYMALI ISPANAK", calorie: 162 },
+      { name: "MAKARNA", calorie: 150 },
+      { name: "YOĞURT", calorie: 65 },
+    ],
+  });
+  expect(erzurum.kind).toBe("structured");
+
+  const trabzon = presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "TRABZON",
+    dishes: [
+      { name: "KREMALI MANTAR ÇORBASI", calorie: null },
+      { name: "ETLİ TÜRLÜ YEMEĞİ", calorie: null },
+      { name: "PİLAV", calorie: null },
+      { name: "SEBZE SALATASI", calorie: null },
+      { name: "MEŞRUBAT", calorie: null },
+    ],
+  });
+  expect(trabzon.kind).toBe("structured");
+
+  // İlk satır çorba olmadığında bölge menüleri kaynak görünümüne düşer.
+  expect(presentMeal({
+    date: "2026-12-16T00:00:00",
+    city: "ANKARA",
+    dishes: [
+      { name: "MERCİMEK KÖFTE", calorie: null },
+      { name: "TAVUK DÖNER", calorie: null },
+      { name: "PİLAV", calorie: null },
+      { name: "AYRAN", calorie: null },
+    ],
+  }).kind).toBe("source");
+});

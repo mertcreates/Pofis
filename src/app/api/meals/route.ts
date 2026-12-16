@@ -7,6 +7,7 @@ import { getMealForDate, MealInputError, MealSourceError } from "@/server/meals"
 import { getIstanbulDate } from "@/lib/meals/dates";
 import { getMealPofiCommentary } from "@/lib/meals/commentary";
 import { presentMeal } from "@/lib/meals/presentation";
+import { DEFAULT_MEAL_CITY, parseMealCity } from "@/lib/meals/cities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +24,16 @@ export async function GET(request: NextRequest) {
       throw new MealInputError(ui.mealErrors.onlyTodayAllowed);
     }
 
+    const requestedCity = request.nextUrl.searchParams.get("city");
+    const city = requestedCity === null ? DEFAULT_MEAL_CITY : parseMealCity(requestedCity);
+    if (!city) {
+      throw new MealInputError(ui.mealErrors.invalidCity);
+    }
+
     const date = requestedDate ?? getIstanbulDate();
     let menu;
     try {
-      menu = await getMealForDate(date);
+      menu = await getMealForDate(date, city);
     } catch (error) {
       assertSessionActive(session);
       throw error;
@@ -38,7 +45,8 @@ export async function GET(request: NextRequest) {
     return json({ menu, commentary: note?.text ?? null });
   } catch (error) {
     if (error instanceof MealInputError) {
-      return json({ error: ui.meals.invalidDate, code: "INVALID_INPUT" }, 400);
+      const message = error.message === ui.mealErrors.invalidCity ? ui.meals.invalidCity : ui.meals.invalidDate;
+      return json({ error: message, code: "INVALID_INPUT" }, 400);
     }
     if (error instanceof MealSourceError) {
       console.error(ui.serverDiagnostics.mealSourceFailed, error.message);

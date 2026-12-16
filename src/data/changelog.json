@@ -8,6 +8,7 @@
       "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini görebilir; yaklaşan uzun tatil fırsatlarını tek tıkla deneyebilirsin.",
       "Mesai planı eşitlemesi: Onaylı ve onay yolundaki izinlerini Mesai planına tek tıkla ekleyip çıkarabilir, ekleme sonrası geri alabilirsin. İptal edilen bir izin planda kalırsa veya izinli günde giriş-çıkış kaydı oluşursa uyarı görürsün.",
       "Canlı bildirim önizlemesi: Bildirim ayarlarında hatırlatmaların Masaüstü ve Telegram mesaj görünümünü seçili ön süre ve yemek saatine göre canlı inceleyebilirsin.",
+      "Yemek menüsünde şehir seçimi: İstanbul’a ek olarak Ankara, İzmir, Antalya, Çukurova, Diyarbakır, Erzurum ve Trabzon menülerini seçebilirsin; seçimin Yemek menüsü, Pofi Mini ve bildirimler arasında eşzamanlı saklanır.",
       "Güncel resmî tatiller: Türkiye resmî tatilleri ve arife günleri otomatik güncellenir."
     ],
     "fixes": [

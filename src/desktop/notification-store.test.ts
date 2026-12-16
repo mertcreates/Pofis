@@ -47,7 +47,14 @@ test("sıralı atomik yazılar, hesap ayrımı ve bekleyen gönderimin belirsizl
     expect(legacyLoaded.preferences.dailyMeal).toEqual({ native: false, telegram: false });
     expect(legacyLoaded.preferences.morningBriefing).toEqual({ native: false, telegram: false });
     expect(legacyLoaded.preferences.mealTime).toBe("11:30");
+    expect(legacyLoaded.preferences.mealCity).toBe("istanbul");
     expect(legacyLoaded.preferences.telegramCommands).toBe(false);
+
+    await store.save(legacyAccount, {
+      ...legacyLoaded,
+      preferences: { ...legacyLoaded.preferences, mealCity: "izmir" },
+    });
+    expect((await store.load(legacyAccount)).preferences.mealCity).toBe("izmir");
     expect(legacyLoaded.deliveries["2026-10-21:catch-up-reached:native"].state).toBe("accepted");
     expect(legacyLoaded.deliveries["2026-10-23:weekly-reached:native"].state).toBe("accepted");
     expect(legacyLoaded.deliveries["2026-10-23:daily-meal:telegram"].state).toBe("accepted");

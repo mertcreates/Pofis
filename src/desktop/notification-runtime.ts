@@ -26,6 +26,7 @@ import {
   parseTelegramCommand,
 } from "./telegram-commands";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
+import { DEFAULT_MEAL_CITY, type MealCityId } from "@/lib/meals/cities";
 
 type MealSnapshot = { summary: string; brief?: string; detail: string } | null;
 
@@ -38,7 +39,7 @@ type Dependencies = {
   now?: () => number;
   readSession(signal: AbortSignal): Promise<NotificationSession | null>;
   readReport(from: string, to: string, signal: AbortSignal): Promise<unknown>;
-  readMeal?(date: string, signal: AbortSignal): Promise<MealSnapshot>;
+  readMeal?(date: string, signal: AbortSignal, city?: MealCityId): Promise<MealSnapshot>;
   heartbeat?(signal: AbortSignal): Promise<void>;
   onExpired?(): void;
   onUnavailable?(): void;
@@ -92,8 +93,9 @@ export function createNotificationRuntime(deps: Dependencies) {
   let syncing = 0;
   let pendingRefreshDuringSync: { force: boolean; minFetchedAt?: string } | null = null;
   let telegramVersion = 0;
-  let cachedMeal: { date: string; meal: MealSnapshot; fetchedAt: number; failed: boolean } | null = null;
-  let mealInFlight: { date: string; promise: Promise<{ meal: MealSnapshot; unavailable: boolean }> } | null = null;
+  let cachedMeal: { date: string; city: MealCityId; meal: MealSnapshot; fetchedAt: number; failed: boolean } | null = null;
+  let mealInFlight: { date: string; city: MealCityId; promise: Promise<{ meal: MealSnapshot; unavailable: boolean }> } | null = null;
+  let mealGeneration = 0;
   const reportEvaluator = createNotificationReportEvaluator();
   let telegramPollOffset: number | null = null;
   let activePoll: symbol | null = null;
@@ -139,32 +141,33 @@ export function createNotificationRuntime(deps: Dependencies) {
     if (!session || !account) throw new Error(ui.notificationErrors.loginRequired);
     return { session, account, generation, preferencesRevision: account.preferencesRevision ?? 0 };
   }
-  async function loadTodayMeal(today: string): Promise<{ meal: MealSnapshot; unavailable: boolean }> {
+  async function loadTodayMeal(today: string, city: MealCityId): Promise<{ meal: MealSnapshot; unavailable: boolean }> {
     if (!deps.readMeal) return { meal: null, unavailable: true };
     const currentTime = now();
-    if (cachedMeal && cachedMeal.date === today) {
+    if (cachedMeal && cachedMeal.date === today && cachedMeal.city === city) {
       const ttl = cachedMeal.failed ? 60_000 : cachedMeal.meal ? 60 * 60_000 : EMPTY_MEAL_CACHE_MS;
       if (currentTime - cachedMeal.fetchedAt < ttl) {
         return { meal: cachedMeal.meal, unavailable: cachedMeal.failed };
       }
     }
-    if (mealInFlight && mealInFlight.date === today) return mealInFlight.promise;
+    if (mealInFlight && mealInFlight.date === today && mealInFlight.city === city) return mealInFlight.promise;
     const startGeneration = generation;
-    const run = deps.readMeal(today, controller.signal)
+    const startMealGeneration = mealGeneration;
+    const run = deps.readMeal(today, controller.signal, city)
       .then((meal) => {
-        if (startGeneration === generation) {
-          cachedMeal = { date: today, meal, fetchedAt: now(), failed: false };
+        if (startGeneration === generation && startMealGeneration === mealGeneration) {
+          cachedMeal = { date: today, city, meal, fetchedAt: now(), failed: false };
         }
         return { meal, unavailable: false };
       })
       .catch((error) => {
-        if (startGeneration === generation) {
+        if (startGeneration === generation && startMealGeneration === mealGeneration) {
           const code = (error as { code?: string } | null)?.code;
           if (code === "SESSION_EXPIRED") {
             expire();
           } else {
             if (code === "CONNECTION_FAILED") deps.onUnavailable?.();
-            cachedMeal = { date: today, meal: null, fetchedAt: now(), failed: true };
+            cachedMeal = { date: today, city, meal: null, fetchedAt: now(), failed: true };
           }
         }
         return { meal: null, unavailable: true };
@@ -172,7 +175,7 @@ export function createNotificationRuntime(deps: Dependencies) {
       .finally(() => {
         if (mealInFlight?.promise === run) mealInFlight = null;
       });
-    mealInFlight = { date: today, promise: run };
+    mealInFlight = { date: today, city, promise: run };
     return run;
   }
   async function pollCommands(current: ReturnType<typeof requireAccount>, activeCredentials: TelegramCredentials) {
@@ -217,7 +220,7 @@ export function createNotificationRuntime(deps: Dependencies) {
         if (command === "help") {
           reply = formatTelegramHelpReply();
         } else if (command === "meal") {
-          const loaded = await loadTodayMeal(dateKey(now()));
+          const loaded = await loadTodayMeal(dateKey(now()), account?.preferences.mealCity ?? DEFAULT_MEAL_CITY);
           if (activePoll !== pollToken || !pollStillValid()) return;
           reply = formatTelegramMealReply(loaded.meal, loaded.unavailable);
         } else {
@@ -470,7 +473,7 @@ export function createNotificationRuntime(deps: Dependencies) {
           return !prev || (prev.state === "failed" && prev.attempts < NOTIFICATION_POLICY.maxAttempts && prev.retryAt <= now());
         });
         if (dailyMealDue || morningBriefingDue) {
-          dailyMeal = (await loadTodayMeal(today)).meal;
+          dailyMeal = (await loadTodayMeal(today, account.preferences.mealCity)).meal;
         }
       }
       if (current.generation !== generation || !account || !session || session.expiresAt <= now()) return;
@@ -628,13 +631,15 @@ export function createNotificationRuntime(deps: Dependencies) {
       const preferences = readNotificationPreferences(input);
       let deliveryChanged = false;
       let commandsChanged = false;
+      let mealCityChanged = false;
       await persist(value => {
         deliveryChanged = value.preferences.leadMinutes !== preferences.leadMinutes ||
           value.preferences.mealTime !== preferences.mealTime ||
           (["approaching", "reached", "catchUpReached", "weeklyReached", "dailyMeal", "morningBriefing"] as const).some(kind =>
             value.preferences[kind].native !== preferences[kind].native || value.preferences[kind].telegram !== preferences[kind].telegram);
         commandsChanged = value.preferences.telegramCommands !== preferences.telegramCommands;
-        if (!deliveryChanged && !commandsChanged) return value;
+        mealCityChanged = value.preferences.mealCity !== preferences.mealCity;
+        if (!deliveryChanged && !commandsChanged && !mealCityChanged) return value;
         const today = dateKey(now());
         return {
           ...value,
@@ -645,6 +650,11 @@ export function createNotificationRuntime(deps: Dependencies) {
             : value.deliveries,
         };
       }, current);
+      if (mealCityChanged) {
+        mealGeneration += 1;
+        cachedMeal = null;
+        mealInFlight = null;
+      }
       if (deliveryChanged) eligibleSince = now();
       if (!preferences.telegramCommands) {
         activePoll = null;

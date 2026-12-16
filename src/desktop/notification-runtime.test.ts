@@ -1202,6 +1202,76 @@ test("Telegram hızlı sorgu komutları, 409 çakışması/pencere dolumu, plan 
 
   {
     const f = fixture();
+    const requestedCities: (string | undefined)[] = [];
+    const delivered: { title: string; body: string }[] = [];
+    let queuedUpdates: { updateId: number; chatId: string; chatType: string; text: string; date: number }[] = [];
+
+    const runtime = createNotificationRuntime({
+      ...f.deps,
+      readMeal: async (_date, _signal, city) => {
+        requestedCities.push(city);
+        return city === "ankara"
+          ? { summary: "Orman Kebabı", brief: "Orman Kebabı", detail: "Orman Kebabı" }
+          : { summary: "Tarhana Çorba", brief: "Tarhana Çorba", detail: "Tarhana Çorba" };
+      },
+      pollTelegram: async () => {
+        const batch = queuedUpdates;
+        queuedUpdates = [];
+        return { messages: batch, nextOffset: null };
+      },
+      sendNative: async (title, body) => {
+        delivered.push({ title, body });
+      },
+      sendTelegram: async (_creds, title, body) => {
+        delivered.push({ title, body });
+      },
+    });
+
+    await runtime.sync(plans);
+    await runtime.refresh();
+    await runtime.connectTelegram({ token: "123:abc", chatId: "12345" });
+    f.time("12:00:00");
+    await runtime.save({
+      ...defaultNotificationPreferences(),
+      approaching: { native: true, telegram: false },
+      dailyMeal: { native: true, telegram: false },
+      mealTime: "12:15",
+      mealCity: "izmir",
+      telegramCommands: true,
+    });
+
+    f.time("12:15:05");
+    await runtime.tick();
+    expect(requestedCities).toEqual(["izmir"]);
+    expect(delivered).toEqual([{ title: "Bugünün yemeği", body: "Tarhana Çorba" }]);
+    expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]?.state).toBe("accepted");
+
+    f.time("16:50:00");
+    await runtime.tick();
+    expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]?.state).toBe("accepted");
+
+    // mealCity değiştiğinde önbellek temizlenir ve /yemek yeni şehri ister; mesai teslimatı korunur.
+    await runtime.save({
+      ...runtime.status().preferences,
+      mealCity: "ankara",
+    });
+    expect(runtime.status().preferences.mealCity).toBe("ankara");
+    expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]?.state).toBe("accepted");
+    expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:daily-meal:native"]?.state).toBe("accepted");
+
+    const laterEpoch = Math.floor(at("16:51:00") / 1000);
+    await runtime.tick(); // İlk Telegram poll (initial sync -1)
+    queuedUpdates = [{ updateId: 21, chatId: "12345", chatType: "private", text: "/yemek", date: laterEpoch }];
+    f.time("16:51:00");
+    await runtime.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(requestedCities).toEqual(["izmir", "ankara"]);
+    expect(delivered[delivered.length - 1]).toEqual({ title: "Bugünün yemeği", body: "Orman Kebabı" });
+    runtime.pause();
+  }
+
+  {
+    const f = fixture();
     let pollError: Error | null = new DeliveryError("Başka istemci kullanıyor", null, false, 409);
     const statuses: NotificationStatus[] = [];
     const runtime = createNotificationRuntime({

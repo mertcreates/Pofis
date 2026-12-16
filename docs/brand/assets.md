@@ -12,6 +12,7 @@ Görsellerin lisans kapsamı ve üçüncü taraf bildirimleri [görsel lisans bi
 | `public/brand/pofi-full-512.webp` | Marka kitinden korunmuş görsel referans |
 | `public/pofi/states/*.webp` | Durum paneli ve albümde kullanılan durum görselleri |
 | `public/pofi/pofi-meal.webp` | Yemek menüsündeki Pofi notu ve fotoğraf albümündeki “Yemeği beklerken” sahnesi |
+| `public/meals/*.webp` | Stil A yerel yemek görselleri; kaynak manifesti [yemek kataloğunda](../../data/meals/dish-catalog.json) |
 | `public/pofi/` | Uygulamada kullanılan Pofi görselleri |
 | `public/icons/` | Uygulama ikonları; lisans aynı klasörde |
 

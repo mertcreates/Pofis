@@ -70,7 +70,7 @@ let selectedWeek = week;
 let notificationStatus: NotificationStatus | null = null;
 let notificationConnectionError = "";
 function MealProbe({ onSessionExpired }: { onSessionExpired: (error: unknown) => Promise<void> }) {
-  const { state: meal } = useMealMenu("2026-10-20", onSessionExpired);
+  const { state: meal } = useMealMenu("2026-10-20", "istanbul", onSessionExpired);
   return <span id="meal-probe" data-kind={meal.kind} />;
 }
 function Harness() {

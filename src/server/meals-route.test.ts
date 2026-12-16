@@ -53,19 +53,37 @@ test("meal route uses session identity and returns only chosen text with the sou
     expect(issues).toEqual([]);
     expect(selected.size).toBeGreaterThan(5);
     expect(menu).not.toHaveProperty("commentary");
-    expect(source.mock.calls.every((args) => args.length === 1 && args[0] === "2026-10-20")).toBe(true);
+    expect(source.mock.calls.every((args) => args.length === 2 && args[0] === "2026-10-20" && args[1] === "istanbul")).toBe(true);
 
     source.mockResolvedValueOnce(null);
     expect(await (await GET(request("a".repeat(64)))).json()).toEqual({ menu: null, commentary: null });
 
-    // ?date belirtilmediğinde İstanbul'un bugünkü tarihi kullanılır.
+    // ?date belirtilmediğinde İstanbul'un bugünkü tarihi ve varsayılan istanbul şehri kullanılır.
     source.mockClear();
     const defaultRes = await GET(new NextRequest(
       "http://localhost/api/meals",
       { headers: { Cookie: `fixture-account=${"a".repeat(64)}` } },
     ));
     expect(defaultRes.status).toBe(200);
-    expect(source.mock.calls).toEqual([["2026-10-20"]]);
+    expect(source.mock.calls).toEqual([["2026-10-20", "istanbul"]]);
+
+    // ?city parametresi büyük/küçük harf duyarsız kabul edilir; geçersiz şehir 400 döner.
+    source.mockClear();
+    const cityRes = await GET(new NextRequest(
+      "http://localhost/api/meals?date=2026-10-20&city=IZMIR",
+      { headers: { Cookie: `fixture-account=${"a".repeat(64)}` } },
+    ));
+    expect(cityRes.status).toBe(200);
+    expect(source.mock.calls).toEqual([["2026-10-20", "izmir"]]);
+
+    source.mockClear();
+    const badCityRes = await GET(new NextRequest(
+      "http://localhost/api/meals?date=2026-10-20&city=bursa",
+      { headers: { Cookie: `fixture-account=${"a".repeat(64)}` } },
+    ));
+    expect(badCityRes.status).toBe(400);
+    expect(await badCityRes.json()).toMatchObject({ code: "INVALID_INPUT" });
+    expect(source).not.toHaveBeenCalled();
 
     // Geçersiz date ve kaldırılan ?week parametresi kaynağa gitmeden 400 döner.
     source.mockClear();

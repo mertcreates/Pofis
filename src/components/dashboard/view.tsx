@@ -6,7 +6,9 @@ import type { PlanScope } from "@/data/work-plans";
 import { markPromptedMissingDates, readPromptedMissingDates } from "@/data/missing-leave-prompt";
 import { dismissWeekLeaveNotice, readDismissedWeekLeaveDays } from "@/data/week-leave-notice";
 import { readPofiMoments, writePofiMoments } from "@/data/pofi-moments";
+import { readMealCity, subscribeMealCity, writeMealCity } from "@/data/meal-city";
 import { readAnalyticsUserId } from "@/lib/analytics-identity";
+import { DEFAULT_MEAL_CITY, type MealCityId } from "@/lib/meals/cities";
 import { prepareReport, type Report } from "@/domain/report";
 import { addDays, dateKey, weekDates, weekday, weekStart } from "@/domain/rules/calendar";
 import type { AnnualLeaveDemoLoader } from "@/data/use-annual-leave";
@@ -332,10 +334,72 @@ export function DashboardView({
   const pdksVerifySession = pdks?.verifySessionAfterExpiry;
   const pdksDisconnect = pdks?.disconnect;
   const onCampaignSessionExpired = pdksVerifySession ?? noopSessionExpired;
-  const shellNotifications = useMemo(
-    () => (data.kind === "demo" ? data.notifications : { ...notifications, mode: (notifications.available ? "desktop" : "web") as "desktop" | "web" }),
+  const rawNotifications = useMemo(
+    () => (data.kind === "demo"
+      ? data.notifications
+      : { ...notifications, mode: (notifications.available ? "desktop" : "web") as "desktop" | "web" }),
     [data, notifications],
   );
+  const rawNotificationsRef = useRef(rawNotifications);
+  rawNotificationsRef.current = rawNotifications;
+  const [mealCity, setMealCity] = useState<MealCityId>(() => readMealCity(promptScope, accountKey));
+  useEffect(() => {
+    setMealCity(readMealCity(promptScope, accountKey));
+    return subscribeMealCity(() => {
+      setMealCity(readMealCity(promptScope, accountKey));
+    });
+  }, [promptScope, accountKey, promptReset]);
+  const lastStatusCityRef = useRef<MealCityId | undefined>(undefined);
+  const lastStatusScopeRef = useRef<string>("");
+  const statusCity = rawNotifications.status?.preferences.mealCity;
+  useEffect(() => {
+    const scopeToken = `${promptScope}:${accountKey ?? ""}:${promptReset}`;
+    if (lastStatusScopeRef.current !== scopeToken) {
+      lastStatusScopeRef.current = scopeToken;
+      lastStatusCityRef.current = undefined;
+    }
+    if (!statusCity) return;
+    const prevCity = lastStatusCityRef.current;
+    lastStatusCityRef.current = statusCity;
+    if (prevCity === undefined) {
+      const stored = readMealCity(promptScope, accountKey);
+      if (stored === DEFAULT_MEAL_CITY && statusCity !== DEFAULT_MEAL_CITY) {
+        writeMealCity(statusCity, promptScope, accountKey);
+        setMealCity(statusCity);
+      }
+      return;
+    }
+    if (prevCity !== statusCity) {
+      writeMealCity(statusCity, promptScope, accountKey);
+      setMealCity(statusCity);
+    }
+  }, [statusCity, promptScope, accountKey, promptReset]);
+  const shellNotifications = useMemo<NotificationSettingsSource>(() => {
+    const baseActions = rawNotifications.actions;
+    if (!baseActions) return rawNotifications;
+    return {
+      ...rawNotifications,
+      actions: {
+        ...baseActions,
+        save: async (preferences) => {
+          const saved = await baseActions.save(preferences);
+          writeMealCity(saved.preferences.mealCity, promptScope, accountKey);
+          setMealCity(saved.preferences.mealCity);
+          return saved;
+        },
+      },
+    };
+  }, [rawNotifications, promptScope, accountKey]);
+  const handleMealCityChange = useCallback((nextCity: MealCityId) => {
+    writeMealCity(nextCity, promptScope, accountKey);
+    setMealCity(nextCity);
+    const active = rawNotificationsRef.current;
+    if (active.actions && active.status && active.status.preferences.mealCity !== nextCity) {
+      void active.actions.save({ ...active.status.preferences, mealCity: nextCity }).catch(() => {
+        // Bildirim tercihi güncellenemese de menü şehir seçimi korunur.
+      });
+    }
+  }, [promptScope, accountKey]);
   const campaigns = useMemo(
     () => (connected === true ? {
       onSessionExpired: onCampaignSessionExpired,
@@ -717,6 +781,8 @@ export function DashboardView({
         {connected && dialog?.kind === "meals" && (
           <MealMenuModal
             today={today}
+            city={mealCity}
+            onCityChange={handleMealCityChange}
             onClose={closeDialog}
             onSessionExpired={onCampaignSessionExpired}
             loader={demoMealLoader}

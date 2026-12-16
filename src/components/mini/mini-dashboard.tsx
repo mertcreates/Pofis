@@ -6,9 +6,11 @@ import { useDesktopUpdate } from "../shell/desktop-update";
 import { shortRecordIssueLabel } from "../attendance/labels";
 import { needsSecondTick, type ClockCadence } from "@/data/clock";
 import { useClock } from "@/data/use-clock";
+import { readMealCity, subscribeMealCity } from "@/data/meal-city";
 import { usePdks } from "@/data/use-pdks";
 import { useWorkPlans } from "@/data/use-work-plans";
 import { useAppearance } from "@/data/use-appearance";
+import { readAnalyticsUserId } from "@/lib/analytics-identity";
 import { prepareReport } from "@/domain/report";
 import { dateKey, weekStart } from "@/domain/rules/calendar";
 import { targetExitAt, type WorkPlan } from "@/domain/rules/work-plan";
@@ -76,6 +78,14 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
   const [showMeal, setShowMeal] = useState(false);
   const [mealAttempt, setMealAttempt] = useState(0);
   const [mealLine, setMealLine] = useState<MiniMealLine | null>(null);
+  const accountKey = pdks.report ? readAnalyticsUserId(pdks.report) : null;
+  const [mealCity, setMealCity] = useState(() => readMealCity("live", accountKey));
+  useEffect(() => {
+    setMealCity(readMealCity("live", accountKey));
+    return subscribeMealCity(() => {
+      setMealCity(readMealCity("live", accountKey));
+    });
+  }, [accountKey]);
   const { update } = useDesktopUpdate();
   useEffect(() => { setWeek(weekStart(today)); }, [today]);
   useEffect(() => {
@@ -96,10 +106,10 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
     }
     const controller = new AbortController();
     setMealLine({ kind: "loading", text: ui.desktop.miniMealLoading });
-    void api(`/api/meals?${new URLSearchParams({ date: today })}`, { signal: controller.signal })
+    void api(`/api/meals?${new URLSearchParams({ date: today, city: mealCity })}`, { signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return;
-        const parsed = readMealApiResponse(result, today);
+        const parsed = readMealApiResponse(result, today, mealCity);
         setMealLine(formatMiniMealLine(parsed.menu));
       })
       .catch(() => {
@@ -108,7 +118,7 @@ export function MiniDashboard({ initialNow }: { initialNow: number }) {
         setMealLine({ kind: "error", text: ui.desktop.miniMealUnavailable });
       });
     return () => controller.abort();
-  }, [showMeal, pdks.connected, today, mealAttempt]);
+  }, [showMeal, pdks.connected, today, mealCity, mealAttempt]);
 
   const openMain = useCallback(() => {
     if (window.pofisMini) void window.pofisMini.openMain().catch(() => console.warn(ui.desktop.miniLoadFailed));

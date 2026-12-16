@@ -1,5 +1,6 @@
 import rawCatalog from "./image-catalog.json";
 import {
+  expandDishSuffixVariants,
   isGenericMealKey,
   normalizeMealLookupKey,
   stripLeadingQualifierChain,
@@ -9,29 +10,18 @@ export interface LocalMealAsset {
   file: string;
   src: string;
   bytes: number;
-  wikiTitle: string;
-  imageFile: string;
-  license: string;
-  licenseUrl: string | null;
-  artist: string | null;
-  attributionUrl: string | null;
 }
 
 export interface MealImageCatalog {
   generatedAt: string;
+  style: string;
   assets: Record<string, LocalMealAsset>;
   dishes: Record<string, string>;
 }
 
 export interface ResolvedMealImage {
-  source: "local" | "web";
   src: string;
-  assetId?: string;
-  wikiTitle: string;
-  license: string;
-  licenseUrl: string | null;
-  artist: string | null;
-  attributionUrl: string | null;
+  assetId: string;
 }
 
 export interface MealImageLookupOptions {
@@ -44,20 +34,17 @@ function resolveCatalogAsset(assetId: string): ResolvedMealImage | null {
   const asset = catalog.assets[assetId];
   if (!asset) return null;
   return {
-    source: "local",
     src: asset.src,
     assetId,
-    wikiTitle: asset.wikiTitle,
-    license: asset.license,
-    licenseUrl: asset.licenseUrl,
-    artist: asset.artist,
-    attributionUrl: asset.attributionUrl,
   };
 }
 
 function lookupCatalogKey(key: string): ResolvedMealImage | null {
-  const assetId = catalog.dishes[key];
-  return assetId ? resolveCatalogAsset(assetId) : null;
+  for (const variant of expandDishSuffixVariants(key)) {
+    const assetId = catalog.dishes[variant];
+    if (assetId) return resolveCatalogAsset(assetId);
+  }
+  return null;
 }
 
 /**

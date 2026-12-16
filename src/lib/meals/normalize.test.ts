@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { identifyFood } from "./commentary/foods";
 import {
+  expandDishSuffixVariants,
   isGenericMealKey,
   normalizeMealLookupKey,
-  planWikipediaLookup,
+  stripLeadingQualifierChain,
   toMealSlug,
 } from "./normalize";
 
@@ -27,8 +28,11 @@ test("catering kısaltmalarını ve VJT./SEÇ. işaretlerini ortak anahtara aça
   expect(normalizeMealLookupKey("Yoğ. Kereviz")).toBe("yoğurtlu kereviz");
   expect(normalizeMealLookupKey("Hav.Şehriye Tavuk Suyu")).toBe("havuçlu şehriye tavuk suyu");
   expect(normalizeMealLookupKey("Szm. Mercimek Çorba")).toBe("süzme mercimek çorba");
+  expect(normalizeMealLookupKey("TERB. MANTARÇORBA")).toBe("terbiyeli mantar çorba");
   expect(normalizeMealLookupKey("VJT. ZYT.Ispanak")).toBe("zeytinyağlı ıspanak");
   expect(normalizeMealLookupKey("Arnavut Çiğer (SEÇ.)")).toBe("arnavut ciğeri");
+  expect(normalizeMealLookupKey("Tavuk Şinitzel (El Yapımı)")).toBe("tavuk şinitzel");
+  expect(normalizeMealLookupKey("Ev Yapımı Mantı (El Yapımı)")).toBe("ev yapımı mantı");
 });
 
 test("gözlenen yazım hatalarını ve Türkçe İ/ı dönüşümünü düzeltir", () => {
@@ -60,51 +64,23 @@ test("dosya adı için ASCII slug üretir", () => {
   expect(toMealSlug("şehriyeli pirinç pilavı")).toBe("sehriyeli-pirinc-pilavi");
 });
 
-test("Wikipedia arama planı belirsiz yemekleri ayırır, iyelik ekini ve niteleyicileri üretir", () => {
-  expect(planWikipediaLookup("İçecek").skipReason).toBe("generic");
-  expect(planWikipediaLookup("Meyve").skipReason).toBe("generic");
-  expect(planWikipediaLookup("Tatlı").skipReason).toBe("generic");
+test("stripLeadingQualifierChain baştaki niteleyicileri aşamalı olarak düşürür", () => {
+  expect(stripLeadingQualifierChain("kremalı domates çorba")).toEqual(["domates çorba"]);
+  expect(stripLeadingQualifierChain("zeytinyağlı portakallı kereviz")).toEqual([
+    "portakallı kereviz",
+    "kereviz",
+  ]);
+  expect(stripLeadingQualifierChain("terbiyeli mantar çorba")).toEqual(["mantar çorba"]);
+  expect(stripLeadingQualifierChain("ev yapımı mantı")).toEqual(["mantı"]);
+  expect(stripLeadingQualifierChain("lahmacun")).toEqual([]);
+});
 
-  const gobek = planWikipediaLookup("Göbek");
-  expect(gobek.exactTitles[0]).toBe("Marul");
-
-  const kisir = planWikipediaLookup("Kısır");
-  expect(kisir.exactTitles[0]).toBe("Kısır (yemek)");
-
-  const soup = planWikipediaLookup("Mercimek Çorba");
-  expect(soup.exactTitles).toContain("Mercimek çorbası");
-
-  const celery = planWikipediaLookup("ZYT.Portakallı Kereviz");
-  expect(celery.key).toBe("zeytinyağlı portakallı kereviz");
-  expect(celery.exactTitles).toContain("Zeytinyağlı kereviz");
-  expect(celery.exactTitles).toContain("Kereviz");
-
-  const arnavut = planWikipediaLookup("Arnavut Çiğer");
-  expect(arnavut.key).toBe("arnavut ciğeri");
-  expect(arnavut.exactTitles[0]).toBe("Arnavut ciğeri");
-
-  expect(planWikipediaLookup("Bafra Pidesi").exactTitles[0]).toBe("Karadeniz pidesi");
-  expect(planWikipediaLookup("Dana Nuar").commonsFiles[0]).toBe("Roast topside of beef.jpg");
-  expect(planWikipediaLookup("Tavuk Baget").exactTitles[0]).toBe("Tavuk eti");
-
-  expect(planWikipediaLookup("Domates Çorba").enTitles).toEqual(["Tomato soup"]);
-  expect(planWikipediaLookup("Patates Bulancar").enTitles).toEqual(["Pommes boulangère"]);
-  expect(planWikipediaLookup("Patates Salatası").enTitles).toEqual(["Potato salad"]);
-  expect(planWikipediaLookup("Patates Salatası").exactTitles).toEqual([]);
-
-  expect(planWikipediaLookup("Etli Nohut").commonsFiles[0]).toBe("Nohut yahni.jpg");
-  expect(planWikipediaLookup("Ispanak Yemeği").commonsFiles[0]).toBe("Ispanak dish.jpg");
-  expect(planWikipediaLookup("Havuç Tarator").commonsFiles[0]).toBe("Carrot meze.jpg");
-  expect(planWikipediaLookup("Soğuk Çorba").commonsFiles[0]).toBe("Ayran aşı (cold soup from Turkey).jpg");
-  expect(planWikipediaLookup("Karışık Kızartma").commonsFiles[0]).toBe("Karisik kizartma (one serving).jpg");
-
-  expect(planWikipediaLookup("Süzme Mercimek").exactTitles[0]).toBe("Mercimek çorbası");
-  expect(planWikipediaLookup("Zeytinyağlı Brokoli").commonsFiles[0]).toBe(
-    "Steamed broccoli with dried tomatoes and crushed almonds (7494317812).jpg",
-  );
-  expect(planWikipediaLookup("Havuç Salata").commonsFiles[0]).toBe("French_grated_carrot_salad_(cropped).jpg");
-  expect(planWikipediaLookup("Musakka").commonsFiles[0]).toBe("Musakka 1.jpg");
-  expect(planWikipediaLookup("Yeşil Mercimek").exactTitles).toEqual(["Yeşil mercimek yemeği", "Yeşil mercimek"]);
+test("expandDishSuffixVariants Türkçe iyelik eklerini çift yönlü üretir ve ham salata köklerini korur", () => {
+  expect(expandDishSuffixVariants("tarhana çorbası")).toContain("tarhana çorba");
+  expect(expandDishSuffixVariants("orman kebap")).toContain("orman kebabı");
+  expect(expandDishSuffixVariants("ızgara balığı")).toContain("ızgara balık");
+  expect(expandDishSuffixVariants("türlü yemeği")).toContain("türlü");
+  expect(expandDishSuffixVariants("havuç yemeği")).toEqual(["havuç yemeği"]);
 });
 
 test("identifyFood yeni kısaltma ve yazım normalizasyonuyla tutarlı çalışır", () => {
@@ -122,9 +98,11 @@ test("identifyFood yeni kısaltma ve yazım normalizasyonuyla tutarlı çalış�
 test("isGenericMealKey genel kalemleri ayırır ve normalizeMealLookupKey tekrarlı çağrılarda tutarlı kalır", () => {
   expect(isGenericMealKey("")).toBe(true);
   expect(isGenericMealKey("içecek")).toBe(true);
+  expect(isGenericMealKey("meşrubat")).toBe(true);
   expect(isGenericMealKey("meyve")).toBe(true);
   expect(isGenericMealKey("tatlı")).toBe(true);
   expect(isGenericMealKey("karışık yeşillik")).toBe(true);
+  expect(isGenericMealKey("salata büfe")).toBe(true);
   expect(isGenericMealKey("lahmacun")).toBe(false);
 
   for (let i = 0; i < 3; i++) {
