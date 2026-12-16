@@ -85,6 +85,7 @@ const check = (condition: boolean, message: string) => { if (!condition) throw n
   main.setIndependentWeek(independent);
   main.setIndependentWeek({ ...independent, drafts: { 0: { ...independent.drafts[0], exit: "15:00" } } });
   await wait(() => !main.saving && accounts.A.plans.independentWeek?.drafts[0]?.exit === "15:00");
+  await wait(() => mini.independentWeek?.drafts[0]?.exit === "15:00");
   check(main.independentWeek?.drafts[0]?.exit === "15:00", "Latest independent draft did not reach the hook");
   check(main.serialized === notificationPlans, "Hypothetical draft changed notification plans");
   check(!demo.independentWeek, "Independent draft leaked to demo");
