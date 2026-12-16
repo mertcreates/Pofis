@@ -51,6 +51,7 @@ import {
 } from "@/domain/rules/annual-leave";
 import { TIME_ZONE, addDays, dateKey, isDateKey, weekday } from "@/domain/rules/calendar";
 import { POFI_ASSETS } from "@/domain/rules/pofi.js";
+import { publicHolidayForDate } from "@/domain/rules/public-holidays";
 import { SESSION_POLICY } from "@/domain/rules/session-policy";
 import { WORKING_DAY_COUNT, emptyWorkPlans, type WorkPlans } from "@/domain/rules/work-plan";
 import { product, ui } from "@/lib/ui-text.js";
@@ -110,15 +111,18 @@ export function resolveNextPlannerRangeOnStart({
   nextStart,
   currentEnd,
   wasBridgeSelected,
+  wasDefaultSelected = false,
 }: {
   nextStart: string;
   currentEnd: string;
   wasBridgeSelected: boolean;
+  wasDefaultSelected?: boolean;
 }): { start: string; end: string; openEndPicker: boolean } {
   const resetEnd =
     !currentEnd ||
     currentEnd < nextStart ||
     wasBridgeSelected ||
+    wasDefaultSelected ||
     calendarSpanDays(nextStart, currentEnd) > 21;
   return {
     start: nextStart,
@@ -127,14 +131,29 @@ export function resolveNextPlannerRangeOnStart({
   };
 }
 
-function defaultPlannerRange(today: string, defaultPlan: readonly number[]): { start: string; end: string } {
+/** Selects the next available workday after today, skipping full public holidays and active leaves. */
+export function resolveDefaultPlannerRange({
+  today,
+  defaultPlan,
+  activeCoveredDates,
+}: {
+  today: string;
+  defaultPlan: readonly number[];
+  activeCoveredDates?: ReadonlySet<string>;
+}): { start: string; end: string } {
   if (!isDateKey(today)) return { start: "", end: "" };
-  for (let offset = 1; offset <= 14; offset++) {
+  let firstNonHolidayWorkday = "";
+  for (let offset = 1; offset <= 60; offset++) {
     const candidate = addDays(today, offset);
     const wd = weekday(candidate);
-    if (wd < WORKING_DAY_COUNT && (defaultPlan[wd] ?? 0) > 0) {
-      return { start: candidate, end: candidate };
-    }
+    if (wd >= WORKING_DAY_COUNT || (defaultPlan[wd] ?? 0) <= 0) continue;
+    if (publicHolidayForDate(candidate)?.kind === "full") continue;
+    if (!firstNonHolidayWorkday) firstNonHolidayWorkday = candidate;
+    if (activeCoveredDates?.has(candidate)) continue;
+    return { start: candidate, end: candidate };
+  }
+  if (firstNonHolidayWorkday) {
+    return { start: firstNonHolidayWorkday, end: firstNonHolidayWorkday };
   }
   return { start: today, end: today };
 }
@@ -171,6 +190,7 @@ export function AnnualLeaveView({
   applyError = "",
   showCancelled,
   initialPlannerOpen = false,
+  initialPlannerRange = null,
   onToggleCancelled,
   onConnect,
   onRetry,
@@ -202,6 +222,7 @@ export function AnnualLeaveView({
   applyError?: string;
   showCancelled: boolean;
   initialPlannerOpen?: boolean;
+  initialPlannerRange?: { start: string; end: string } | null;
   onToggleCancelled: () => void;
   onConnect: (input: { username?: string; password: string; source?: "auto" | AnnualLeaveSourceId }) => Promise<void>;
   onRetry: () => void;
@@ -235,7 +256,9 @@ export function AnnualLeaveView({
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [showAllBridges, setShowAllBridges] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(initialPlannerOpen);
-  const [plannerRange, setPlannerRange] = useState<{ start: string; end: string } | null>(null);
+  const [plannerRange, setPlannerRange] = useState<{ start: string; end: string } | null>(
+    initialPlannerRange,
+  );
   const [openPicker, setOpenPicker] = useState<"start" | "end" | null>(null);
 
   const effectiveToday = useMemo(() => {
@@ -325,13 +348,14 @@ export function AnnualLeaveView({
     });
   }, [state, effectiveToday, plans.defaultPlan, holidayVersion]);
 
-  const fallbackRange = useMemo(
-    () =>
-      bridges[0]
-        ? { start: bridges[0].leaveStart, end: bridges[0].leaveEnd }
-        : defaultPlannerRange(effectiveToday, plans.defaultPlan),
-    [bridges, effectiveToday, plans.defaultPlan],
-  );
+  const fallbackRange = useMemo(() => {
+    void holidayVersion;
+    return resolveDefaultPlannerRange({
+      today: effectiveToday,
+      defaultPlan: plans.defaultPlan,
+      activeCoveredDates,
+    });
+  }, [effectiveToday, plans.defaultPlan, activeCoveredDates, holidayVersion]);
 
   const calcStart = plannerRange?.start ?? fallbackRange.start;
   const calcEnd = plannerRange?.end ?? fallbackRange.end;
@@ -1516,6 +1540,7 @@ export function AnnualLeaveView({
                               nextStart,
                               currentEnd: calcEnd,
                               wasBridgeSelected,
+                              wasDefaultSelected: plannerRange === null,
                             });
                             setPlannerRange({ start: next.start, end: next.end });
                             if (next.openEndPicker) setOpenPicker("end");

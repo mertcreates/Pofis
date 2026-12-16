@@ -47,6 +47,9 @@ test("ThemeSwitch renders accessible popover trigger and Sistem / Açık / Koyu 
 
   const modeButtons = html(`.appearance-segmented[aria-label="${ui.theme.modeLabel}"] button`);
   expect(modeButtons).toHaveLength(3);
+  expect(html(".appearance-section-label").map((_, el) => html(el).text().trim()).get()).toEqual([
+    ui.theme.paletteLabel,
+  ]);
   expect(
     modeButtons
       .map((_, el) => ({ text: html(el).text().trim(), pressed: html(el).attr("aria-pressed") }))
@@ -58,7 +61,7 @@ test("ThemeSwitch renders accessible popover trigger and Sistem / Açık / Koyu 
   ]);
 });
 
-test("ThemeSwitch groups palettes into 8+4 splits and renders 3-part miniature room swatches", () => {
+test("ThemeSwitch groups palettes into 6+4 splits and renders 3-part miniature room swatches", () => {
   const lightHtml = renderSwitch({
     theme: "light",
     mode: "light",
@@ -71,17 +74,23 @@ test("ThemeSwitch groups palettes into 8+4 splits and renders 3-part miniature r
   const lightGroups = lightHtml(".appearance-palette-group");
   expect(lightGroups).toHaveLength(2);
   expect(
-    lightGroups.map((_, el) => lightHtml(el).find(".appearance-group-label").text().trim()).get(),
+    lightGroups
+      .map((_, el) => lightHtml(el).find(".appearance-palette-grid").attr("aria-label"))
+      .get(),
   ).toEqual([ui.theme.dualModeGroup, ui.theme.lightOnlyGroup]);
-  expect(lightGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(8);
+  expect(
+    lightHtml(".appearance-group-label").map((_, el) => lightHtml(el).text().trim()).get(),
+  ).toEqual([ui.theme.lightOnlyGroup]);
+  expect(lightGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(6);
   expect(lightGroups.eq(1).find(".appearance-palette-tile")).toHaveLength(4);
+  expect(lightHtml(".appearance-palette-check")).toHaveLength(0);
 
   const expectedLightPalettes = [
     ...getPalettesForMode("light").filter(isDualModePalette),
     ...getPalettesForMode("light").filter((p) => !isDualModePalette(p)),
   ];
   const lightTiles = lightHtml(".appearance-palette-grid .appearance-palette-tile");
-  expect(lightTiles).toHaveLength(12);
+  expect(lightTiles).toHaveLength(10);
   expect(
     lightTiles
       .map((_, el) => {
@@ -108,7 +117,7 @@ test("ThemeSwitch groups palettes into 8+4 splits and renders 3-part miniature r
     }),
   );
   expect(lightHtml(".appearance-split-switch").attr("aria-checked")).toBe("false");
-  expect(lightHtml(`.appearance-segmented[aria-label="${ui.theme.editTargetLabel}"]`)).toHaveLength(0);
+  expect(lightHtml(`.appearance-target-tabs[aria-label="${ui.theme.editTargetLabel}"]`)).toHaveLength(0);
 
   const darkHtml = renderSwitch({
     theme: "dark",
@@ -122,9 +131,14 @@ test("ThemeSwitch groups palettes into 8+4 splits and renders 3-part miniature r
   const darkGroups = darkHtml(".appearance-palette-group");
   expect(darkGroups).toHaveLength(2);
   expect(
-    darkGroups.map((_, el) => darkHtml(el).find(".appearance-group-label").text().trim()).get(),
+    darkGroups
+      .map((_, el) => darkHtml(el).find(".appearance-palette-grid").attr("aria-label"))
+      .get(),
   ).toEqual([ui.theme.dualModeGroup, ui.theme.darkOnlyGroup]);
-  expect(darkGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(8);
+  expect(
+    darkHtml(".appearance-group-label").map((_, el) => darkHtml(el).text().trim()).get(),
+  ).toEqual([ui.theme.darkOnlyGroup]);
+  expect(darkGroups.eq(0).find(".appearance-palette-tile")).toHaveLength(6);
   expect(darkGroups.eq(1).find(".appearance-palette-tile")).toHaveLength(4);
 
   const expectedDarkPalettes = [
@@ -132,7 +146,7 @@ test("ThemeSwitch groups palettes into 8+4 splits and renders 3-part miniature r
     ...getPalettesForMode("dark").filter((p) => !isDualModePalette(p)),
   ];
   const darkTiles = darkHtml(".appearance-palette-grid .appearance-palette-tile");
-  expect(darkTiles).toHaveLength(12);
+  expect(darkTiles).toHaveLength(10);
   expect(
     darkTiles
       .map((_, el) => ({
@@ -163,7 +177,7 @@ test("ThemeSwitch exposes split-mode editor and reset action for mode-only light
 
   expect(splitHtml(".appearance-split-switch").attr("aria-checked")).toBe("true");
   const targetButtons = splitHtml(
-    `.appearance-segmented[aria-label="${ui.theme.editTargetLabel}"] button`,
+    `.appearance-target-tabs[aria-label="${ui.theme.editTargetLabel}"] button`,
   );
   expect(targetButtons).toHaveLength(2);
   expect(

@@ -128,9 +128,9 @@ function createFakeDomHarness(initialStorage: Record<string, string> = {}) {
 }
 
 test("every registered palette satisfies WCAG AA contrast rules and low-contrast tokens are flagged", () => {
-  expect(THEME_CATALOG).toHaveLength(16);
-  expect(getPalettesForMode("light")).toHaveLength(12);
-  expect(getPalettesForMode("dark")).toHaveLength(12);
+  expect(THEME_CATALOG).toHaveLength(14);
+  expect(getPalettesForMode("light")).toHaveLength(10);
+  expect(getPalettesForMode("dark")).toHaveLength(10);
 
   for (const palette of THEME_CATALOG) {
     expect(supportsThemeMode(palette, "light") || supportsThemeMode(palette, "dark")).toBe(true);
@@ -164,12 +164,12 @@ test("every registered palette satisfies WCAG AA contrast rules and low-contrast
   ]);
 });
 
-test("default velvet catalog stays synchronized with globals.css, current-contracts.css, and DESIGN.md", () => {
-  const velvet = getThemePalette(DEFAULT_PALETTE_ID);
-  expect(velvet.id).toBe("velvet");
-  expect(isDualModePalette(velvet)).toBe(true);
-  const velvetLight = velvet.modes.light!;
-  const velvetDark = velvet.modes.dark!;
+test("default admiral catalog stays synchronized with globals.css, current-contracts.css, and DESIGN.md", () => {
+  const admiral = getThemePalette(DEFAULT_PALETTE_ID);
+  expect(admiral.id).toBe("admiral");
+  expect(isDualModePalette(admiral)).toBe(true);
+  const admiralLight = admiral.modes.light!;
+  const admiralDark = admiral.modes.dark!;
 
   const globalsCss = readFileSync(resolve(REPO_ROOT, "src/app/globals.css"), "utf8");
   const contractsCss = readFileSync(resolve(REPO_ROOT, "src/app/current-contracts.css"), "utf8");
@@ -183,8 +183,8 @@ test("default velvet catalog stays synchronized with globals.css, current-contra
     const cssVar = THEME_TOKEN_CSS_VARS[key];
     const parsed = allCssVars.get(cssVar);
     expect(parsed, `Missing CSS variable ${cssVar}`).toEqual({
-      light: velvetLight[key],
-      dark: velvetDark[key],
+      light: admiralLight[key],
+      dark: admiralDark[key],
     });
   }
 
@@ -231,7 +231,7 @@ test("default velvet catalog stays synchronized with globals.css, current-contra
   };
 
   for (const [designKey, [mode, tokenKey]] of Object.entries(designMapping)) {
-    const modeTokens = mode === "light" ? velvetLight : velvetDark;
+    const modeTokens = mode === "light" ? admiralLight : admiralDark;
     expect(designColors[designKey], `DESIGN.md color mismatch for ${designKey}`).toBe(
       modeTokens[tokenKey],
     );
@@ -243,10 +243,13 @@ test("independent light and dark palette preferences compile dark sidebars and m
   expect(resolveThemeCssVariables(DEFAULT_PALETTE_PREFERENCES)).toEqual({});
   expect(buildThemeCssText(DEFAULT_PALETTE_PREFERENCES)).toBe("");
 
-  expect(isDualModePalette(getThemePalette("velvet"))).toBe(true);
+  expect(isDualModePalette(getThemePalette("admiral"))).toBe(true);
   expect(isDualModePalette(getThemePalette("botanical"))).toBe(true);
+  expect(isDualModePalette(getThemePalette("coral"))).toBe(true);
   expect(isDualModePalette(getThemePalette("library"))).toBe(false);
   expect(supportsThemeMode(getThemePalette("library"), "dark")).toBe(false);
+  expect(isDualModePalette(getThemePalette("lagoon"))).toBe(false);
+  expect(supportsThemeMode(getThemePalette("lagoon"), "dark")).toBe(false);
   expect(isDualModePalette(getThemePalette("bordeaux"))).toBe(false);
   expect(supportsThemeMode(getThemePalette("bordeaux"), "light")).toBe(false);
 
@@ -282,7 +285,7 @@ test("independent light and dark palette preferences compile dark sidebars and m
     ["admiral", "twilight"],
     ["botanical", "bordeaux"],
     ["paper", "aurora"],
-    ["greenhouse", "velvet"],
+    ["lagoon", "coral"],
     ["nord", "lavender"],
   ] as const;
   for (const [lightId, darkId] of pairedCases) {
@@ -365,10 +368,10 @@ test("preference normalization enforces mode availability and recovers gracefull
 
   const compact = serializePalettePreferences({
     lightPalette: "admiral",
-    darkPalette: "velvet",
+    darkPalette: "coral",
     custom: {},
   });
-  expect(JSON.parse(compact)).toEqual({ lightPalette: "admiral", darkPalette: "velvet" });
+  expect(JSON.parse(compact)).toEqual({ lightPalette: "admiral", darkPalette: "coral" });
 });
 
 test("themeInitScript and applyAppearanceToDocument apply valid palettes and reject mode-incompatible stored choices", () => {
@@ -414,14 +417,14 @@ test("themeInitScript and applyAppearanceToDocument apply valid palettes and rej
 
   applyAppearanceToDocument(
     "dark",
-    { lightPalette: "admiral", darkPalette: "twilight", custom: {} },
+    { lightPalette: "lagoon", darkPalette: "twilight", custom: {} },
     customRun.document as unknown as Document,
   );
   expect(customRun.root.dataset.theme).toBe("dark");
-  expect(customRun.root.dataset.paletteLight).toBe("admiral");
+  expect(customRun.root.dataset.paletteLight).toBe("lagoon");
   expect(customRun.root.dataset.paletteDark).toBe("twilight");
   expect(customRun.document.getElementById(THEME_RUNTIME_STYLE_ID)?.textContent).toBe(
-    buildThemeCssText({ lightPalette: "admiral", darkPalette: "twilight", custom: {} }),
+    buildThemeCssText({ lightPalette: "lagoon", darkPalette: "twilight", custom: {} }),
   );
 
   applyAppearanceToDocument(

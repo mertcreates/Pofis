@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import type { useAppearance } from "@/data/use-appearance";
 import {
   DEFAULT_PALETTE_ID,
@@ -65,9 +65,11 @@ export default function ThemeSwitch({ appearance }: { appearance: ShellAppearanc
   const dualPalettes = availablePalettes.filter(isDualModePalette);
   const modeOnlyPalettes = availablePalettes.filter((palette) => !isDualModePalette(palette));
   const paletteGroups = [
-    { label: ui.theme.dualModeGroup, items: dualPalettes },
+    { key: "dual", label: ui.theme.dualModeGroup, showLabel: false, items: dualPalettes },
     {
+      key: "exclusive",
       label: displayMode === "dark" ? ui.theme.darkOnlyGroup : ui.theme.lightOnlyGroup,
+      showLabel: true,
       items: modeOnlyPalettes,
     },
   ].filter((group) => group.items.length > 0);
@@ -156,7 +158,6 @@ export default function ThemeSwitch({ appearance }: { appearance: ShellAppearanc
         }}
       >
         <div className="appearance-section">
-          <span className="appearance-section-label">{ui.theme.modeLabel}</span>
           <div className="appearance-segmented" role="group" aria-label={ui.theme.modeLabel}>
             {(
               [
@@ -196,7 +197,7 @@ export default function ThemeSwitch({ appearance }: { appearance: ShellAppearanc
           {splitModes && (
             <div className="appearance-split-controls">
               <div
-                className="appearance-segmented appearance-segmented-two"
+                className="appearance-target-tabs"
                 role="group"
                 aria-label={ui.theme.editTargetLabel}
               >
@@ -224,8 +225,8 @@ export default function ThemeSwitch({ appearance }: { appearance: ShellAppearanc
           )}
 
           {paletteGroups.map((group) => (
-            <div key={group.label} className="appearance-palette-group">
-              <span className="appearance-group-label">{group.label}</span>
+            <div key={group.key} className="appearance-palette-group">
+              {group.showLabel && <span className="appearance-group-label">{group.label}</span>}
               <div className="appearance-palette-grid" role="group" aria-label={group.label}>
                 {group.items.map((palette) => {
                   const selected = selectedId === palette.id;
@@ -254,14 +255,6 @@ export default function ThemeSwitch({ appearance }: { appearance: ShellAppearanc
                         </span>
                       </span>
                       <span className="appearance-palette-name">{palette.name}</span>
-                      {selected && (
-                        <Check
-                          size={14}
-                          strokeWidth={2.25}
-                          className="appearance-palette-check"
-                          aria-hidden="true"
-                        />
-                      )}
                     </button>
                   );
                 })}

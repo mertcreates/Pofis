@@ -35,7 +35,7 @@
   color: var(--ink);
   box-shadow: var(--popover-shadow);
   display: none;
-  gap: 14px;
+  gap: 12px;
 }
 
 .appearance-popover:popover-open {
@@ -67,10 +67,6 @@
   padding: 3px;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
-}
-
-.appearance-segmented-two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .appearance-segmented button {
@@ -195,6 +191,63 @@
   gap: 6px;
 }
 
+.appearance-target-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.appearance-target-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 6px 6px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.appearance-target-tabs button:hover:not([aria-pressed="true"]):not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-bottom-color: transparent;
+}
+
+.appearance-target-tabs button[aria-pressed="true"] {
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.appearance-target-tabs button:focus:not(:focus-visible):not([aria-pressed="true"]) {
+  background: transparent;
+  color: var(--muted);
+  border-bottom-color: transparent;
+}
+
+.appearance-target-tabs button[aria-pressed="true"]:focus:not(:focus-visible) {
+  background: transparent;
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
+}
+
+.appearance-target-tabs button:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
 .appearance-hint {
   margin: 0;
   font-size: 12px;
@@ -205,6 +258,12 @@
 .appearance-palette-group {
   display: grid;
   gap: 6px;
+}
+
+.appearance-palette-group + .appearance-palette-group {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .appearance-group-label {
@@ -225,9 +284,9 @@
   gap: 7px;
   min-height: var(--control-compact);
   padding: 6px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
   font-size: 13px;
   font-weight: 500;
@@ -237,7 +296,7 @@
 
 .appearance-palette-tile:hover:not([aria-pressed="true"]):not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--control);
+  border-color: transparent;
 }
 
 .appearance-palette-tile[aria-pressed="true"] {
@@ -248,8 +307,8 @@
 }
 
 .appearance-palette-tile:focus:not(:focus-visible):not([aria-pressed="true"]) {
-  background: var(--surface);
-  border-color: var(--line);
+  background: transparent;
+  border-color: transparent;
   color: var(--ink);
 }
 
@@ -301,12 +360,6 @@
   white-space: nowrap;
 }
 
-.appearance-palette-check {
-  margin-left: auto;
-  flex-shrink: 0;
-  color: var(--accent-text);
-}
-
 .appearance-footer {
   padding-top: 8px;
   border-top: 1px solid var(--line);
@@ -342,6 +395,7 @@
 
 @media (pointer: coarse) {
   .appearance-segmented button,
+  .appearance-target-tabs button,
   .appearance-palette-tile,
   .appearance-split-switch,
   .appearance-reset {
@@ -351,6 +405,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .appearance-segmented button,
+  .appearance-target-tabs button,
   .appearance-split-switch,
   .appearance-switch-track,
   .appearance-switch-track::after,

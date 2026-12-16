@@ -2,41 +2,41 @@
 name: Pofis
 description: Mesaiye biraz Pofi
 colors:
-  primary: "#8338a8"
-  primary-hover: "#6b298c"
+  primary: "#1b52c2"
+  primary-hover: "#14409c"
   primary-content: "#ffffff"
-  soft: "#f3e9fa"
-  accent-text: "#632585"
-  duration-recorded: "#8338a8"
-  duration-estimated: "#ad578c"
-  dark-duration-recorded: "#cfa6f7"
-  dark-duration-estimated: "#b878a8"
-  page: "#f7f4fa"
-  sidebar: "#241934"
+  soft: "#e3eefc"
+  accent-text: "#143f99"
+  duration-recorded: "#1b52c2"
+  duration-estimated: "#16829b"
+  dark-duration-recorded: "#6cc5f0"
+  dark-duration-estimated: "#5e92d9"
+  page: "#f2f5fa"
+  sidebar: "#142034"
   surface: "#ffffff"
-  subtle: "#eee8f5"
-  border: "#e0d7eb"
-  control-border: "#827694"
-  text: "#1e1629"
-  secondary: "#584c69"
-  muted: "#685c7a"
+  subtle: "#e6ecf5"
+  border: "#d5dfee"
+  control-border: "#72849e"
+  text: "#121d2e"
+  secondary: "#475973"
+  muted: "#576a85"
   success: "#15795b"
   warning: "#a65308"
   error: "#b6494f"
-  dark-page: "#0e0e12"
-  dark-sidebar: "#2c1842"
-  dark-surface: "#16161c"
-  dark-subtle: "#22222b"
-  dark-border: "#2e2e3a"
-  dark-control-border: "#7c7c8c"
-  dark-text: "#f4f4f7"
-  dark-secondary: "#b8b8c4"
-  dark-muted: "#9999a8"
-  dark-primary: "#cfa6f7"
-  dark-primary-hover: "#dfc0fa"
-  dark-primary-content: "#160f21"
-  dark-soft: "#2a1e3b"
-  dark-accent-text: "#e6d0fc"
+  dark-page: "#0c0f14"
+  dark-sidebar: "#112442"
+  dark-surface: "#141820"
+  dark-subtle: "#1e2430"
+  dark-border: "#2b3342"
+  dark-control-border: "#77879c"
+  dark-text: "#f2f5fa"
+  dark-secondary: "#b2bfcf"
+  dark-muted: "#92a2b5"
+  dark-primary: "#6cc5f0"
+  dark-primary-hover: "#8fd4f5"
+  dark-primary-content: "#0a1624"
+  dark-soft: "#162d47"
+  dark-accent-text: "#b3e3fc"
   dark-success: "#81c9a6"
   dark-warning: "#e8ae72"
   dark-error: "#ea9a9d"
@@ -143,7 +143,7 @@ components:
 
 Pofis'in görsel karakteri sakin, özenli ve hafif oyuncudur. Nötr, hafif kırık beyaz yüzeyler ve koyu metinler arayüzün omurgasıdır. Renkler tutarlı rollerle kullanılır:
 
-- **Mor/lavanta:** Marka kimliği, seçili durum, odak ve birincil eylem.
+- **Marka vurgusu (varsayılan Amiral’de lacivert/kobalt):** Marka kimliği, seçili durum, odak ve birincil eylem.
 - **Nötr tonlar:** İçerik, raporlar, formlar ve boşluklar.
 - **Yeşil:** Başarılı işlem veya bağlı durum.
 - **Turuncu:** Dikkat gerektiren durum.
@@ -156,23 +156,23 @@ Durumlar renk yanında metin, simge veya dokuyla da anlaşılır.
 | Rol | Kullanım |
 | --- | --- |
 | `page` / `dark-page` | Sayfa zemini. |
-| `sidebar` / `dark-sidebar` | Varsayılan Mürdüm’de açıkta koyu mürdüm (`#241934`), koyuda derin mücevher mürdümü (`#2c1842`) yan menü ve ince sağ ayraç; tüm temalarda yan menü ile oda yüzeyi ayrımını koruyan dokuz `--sidebar-*` token’ıyla çalışır (giriş/public görünümünde `.app-shell-public .app-header` bunları yeniden `--surface` üzerine sıfırlar). |
+| `sidebar` / `dark-sidebar` | Varsayılan Amiral’de açıkta derin lacivert (`#142034`), koyuda derin mücevher laciverti (`#112442`) yan menü ve ince sağ ayraç; tüm temalarda yan menü ile oda yüzeyi ayrımını koruyan dokuz `--sidebar-*` token’ıyla çalışır (giriş/public görünümünde `.app-shell-public .app-header` bunları yeniden `--surface` üzerine sıfırlar). |
 | `surface` / `dark-surface` | Kart, modal ve form yüzeyleri. |
 | `subtle` / `dark-subtle` | Yardımcı yüzey, hover zemini, pasif ilerleme izi. |
 | `border` / `dark-border` | Dekoratif ayraçlar ve kart sınırları; düşük kontrast bilinçlidir. |
 | `control-border` / `dark-control-border` | Boş metin/sayı alanının veya seçicinin varlığını tanımlayan gerekli sınır. |
 | `text` / `dark-text` | Ana içerik, süre, yemek adı, hesap sonucu. |
-| `secondary` / `dark-secondary` | Etiketler, destekleyici simgeler ve ikincil açıklamalar; hafif mor alt tonlu nötr gri. |
+| `secondary` / `dark-secondary` | Etiketler, destekleyici simgeler ve ikincil açıklamalar; hafif lacivert-arduvaz alt tonlu nötr gri. |
 | `muted` / `dark-muted` | Okunur kontrastı koruyan yardımcı metin, tarih, birim ve düşük öncelikli bilgi. |
 | `primary` / `dark-primary` | Birincil buton, seçili kontrol, vurgu. |
 | `primary-content` / `dark-primary-content` | Dolgulu birincil butonun **üzerindeki metin/simge**. |
-| `soft` / `dark-soft` | Seçili satır, hafif mor etkileşim zemini, Pofi'ye ait küçük ayrıntılar. |
+| `soft` / `dark-soft` | Seçili satır, hafif vurgu etkileşim zemini, Pofi'ye ait küçük ayrıntılar. |
 | `accent-text` / `dark-accent-text` | `soft` yüzey üzerindeki metin ve bağlantılar. |
 | `success`, `warning`, `error` | Yalnızca gerçek durum semantiği; koyu temada `dark-*` eşleri. |
 
-Metin hiyerarşisi `text → secondary → muted` sırasını izler. `secondary`, varsayılan Mürdüm’de açık temada `#584c69`, koyu temada `#b8b8c4` olarak ortak token üzerinden uygulanır. Marka vurgusu `primary` ve `accent-text`, süre çubuğunun tahmin dolgusu ise `duration-estimated` rolündedir.
+Metin hiyerarşisi `text → secondary → muted` sırasını izler. `secondary`, varsayılan Amiral’de açık temada `#475973`, koyu temada `#b2bfcf` olarak ortak token üzerinden uygulanır. Marka vurgusu `primary` ve `accent-text`, süre çubuğunun tahmin dolgusu ise `duration-estimated` rolündedir.
 
-**Tema kuralı:** Açık ve koyu tokenlar aynı anlamsal rolleri sürdürür. Koyu temada açık mor dolgulu butonların metin/simgesi `dark-primary-content` kullanır.
+**Tema kuralı:** Açık ve koyu tokenlar aynı anlamsal rolleri sürdürür. Koyu temada parlak vurgu dolgulu butonların metin/simgesi `dark-primary-content` kullanır.
 
 Kontrol sınırı bileşenin rolüne göre seçilir:
 
@@ -187,14 +187,14 @@ Kontrol sınırı bileşenin rolüne göre seçilir:
 
 Mevcut `muted` ve koyu tema paleti korunur. Sınır kuralları ve hedef boyutları [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) ve [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) ayrımını izler.
 
-Açık temada `control-border`, varsayılan Mürdüm’de `surface` üzerinde 4,23:1, `page` üzerinde 3,88:1 ve `subtle` üzerinde 3,52:1 kontrast verir; `auditModeTokens` tüm 16 temada `surface` ve `page` üzerinde en az 3:1 kontrastı doğrular. Plan süre alanının çevresini stepper'ın `surface` zemini sağlar; +/- butonları kendi hafif yüzeylerini kullanır.
+Açık temada `control-border`, varsayılan Amiral’de `surface` üzerinde 3,81:1, `page` üzerinde 3,49:1 ve `subtle` üzerinde 3,21:1 kontrast verir; `auditModeTokens` tüm 14 temada `surface` ve `page` üzerinde en az 3:1 kontrastı doğrular. Plan süre alanının çevresini stepper'ın `surface` zemini sağlar; +/- butonları kendi hafif yüzeylerini kullanır.
 
 ### Kayıtlı ve tahmini süre
 
 [Kayıtlı süre ve anlık tahmin](docs/rules/duration.md) görsel olarak şu rollerle ayrılır:
 
-- **Kayıtlı:** Daha koyu marka mürdümü, `duration-recorded` (`#8338A8`).
-- **Tahmini:** Daha yumuşak gül-mürdüm tonu, `duration-estimated`.
+- **Kayıtlı:** Marka kobalt mavisi, `duration-recorded` (`#1B52C2`).
+- **Tahmini:** Komşu petrol-turkuaz tonu, `duration-estimated`.
 - Diğer atmosferik temalarda kayıtlı ve tahmini dilimler komşu iki uyumlu tonla ayrılabilir; her iki ton da `surface-subtle` üzerinde en az 3:1 kontrastı korur.
 - Koyu temada `dark-duration-recorded` ve `dark-duration-estimated` kullanılır.
 - Süre çubuklarında kayıtlı ve tahmini bölümleri bitişik, kesintisiz iki düz tonla göster. Günün akışında lejant `Kayıtlı / Tahmini` etiketlerini gösterir. Toplam süre ana okumada yer alır; günlük süre ve hedef fare, klavye ve dokunmayla açılan tooltip'te sunulur.
@@ -246,7 +246,7 @@ Yerel görsel ölçüler: haftalık grafik sütunlarının üst köşeleri 5 px,
 
 ### Etkileşim ve formlar
 
-- **Eylem hiyerarşisi:** Birincil eylem mor dolgulu; ikincil eylem hafif çerçeveli veya sade metin; tehlikeli eylem kırmızıdır.
+- **Eylem hiyerarşisi:** Birincil eylem vurgu dolgulu; ikincil eylem hafif çerçeveli veya sade metin; tehlikeli eylem kırmızıdır.
 - **Seçili durum:** `soft` yüzey + `accent-text` ve gerektiğinde birincil kontur; erişilebilir seçim durumu ve görünür işaret.
 - **Hover:** Hafif yüzey veya `primary-hover`; kontrolün konumu ve boyutu değişmez.
 - **Metin butonu:** [Ortak `.text-button` stili](src/app/globals.css) varsayılan olarak 8 px dikey, 12 px yatay iç boşluk kullanır; hover zemini bu alanı doldurur. Footer'daki kompakt güncelleme eylemi 4 px dikey, 8 px yatay boşluk ve küçük kontrol yüksekliğini kullanır. Satır içi bağlantılar renk ve alt çizgiyle geri bildirim verir. İkon kontrolleri kendi kare tıklama alanını korur.
@@ -259,7 +259,7 @@ Yerel görsel ölçüler: haftalık grafik sütunlarının üst köşeleri 5 px,
 
 ### Görsel yön ve sahipler
 
-Sakin, anlaşılır ve kullanıcıyı yargılamayan mesai ekranı. Açık yüzeyler, ölçülü lavanta ve özgün Pofi karakteri kullanılır. Sistem sayısal gerçeği söyler; Pofi ona eşlik eder.
+Sakin, anlaşılır ve kullanıcıyı yargılamayan mesai ekranı. Açık yüzeyler, ölçülü marka vurgusu ve özgün Pofi karakteri kullanılır. Sistem sayısal gerçeği söyler; Pofi ona eşlik eder.
 
 Görsel kararlar bu belgede yönetilir. [Arayüz sahipleri](docs/architecture/ui-components.md), [görsel kaynaklar](docs/brand/assets.md) ve [ton rehberi](docs/brand/pofi-tone-guide.md) ilgili kod ve içerik sahiplerini gösterir.
 
@@ -307,7 +307,7 @@ Sayısal veriler tabular gösterilir. Saat/dakika baskın, saniye ikincildir. Bi
 
 #### Haftalık toplam ve grafik
 
-[WeeklyTotal](src/components/dashboard/weekly-total.tsx), “toplam / hedef” değerlerini aynı satırda, yüzdeyi başlıkta dolgusuz mor metinle sunar. Güncel haftada özet ve kartlardan önce ortak [WeekLeaveBanner](src/components/dashboard/week-leave-banner.tsx) yer alır: haftada resmî tatil dışı izin gününe PDKS hareketi düşmüşse (geçmiş gün olsa bile) kapatılamayan `InlineNotice` uyarısı ve tek tıkla **İzni kaldır** / **Mesai planı** eylemleri; çakışma yoksa o haftanın izin gün kümesi değişene kadar kapatılabilir sakin `--surface-subtle` hatırlatma şeridi ve **Planı kontrol et** bağlantısı gösterilir. Hedef farkı kartın altındadır. Güncel haftada **Haftalık hedefe kalan**, geçmiş haftada **Hedefin altında**, eşitlikte **Hedefle aynı** görünür ve haftanın bilinen/anlık sürelerinden hesaplanarak her zaman gösterilir.
+[WeeklyTotal](src/components/dashboard/weekly-total.tsx), “toplam / hedef” değerlerini aynı satırda, yüzdeyi başlıkta dolgusuz vurgu metniyle sunar. Güncel haftada özet ve kartlardan önce ortak [WeekLeaveBanner](src/components/dashboard/week-leave-banner.tsx) yer alır: haftada resmî tatil dışı izin gününe PDKS hareketi düşmüşse (geçmiş gün olsa bile) kapatılamayan `InlineNotice` uyarısı ve tek tıkla **İzni kaldır** / **Mesai planı** eylemleri; çakışma yoksa o haftanın izin gün kümesi değişene kadar kapatılabilir sakin `--surface-subtle` hatırlatma şeridi ve **Planı kontrol et** bağlantısı gösterilir. Hedef farkı kartın altındadır. Güncel haftada **Haftalık hedefe kalan**, geçmiş haftada **Hedefin altında**, eşitlikte **Hedefle aynı** görünür ve haftanın bilinen/anlık sürelerinden hesaplanarak her zaman gösterilir.
 
 Küçük bir boşlukla ayrılan açık grubunda önce **Önceki günlerin açığı** görünür. İlk girişle birlikte kapatma saati ve varsa **Bugüne sığmayan açık** altta yer alır. Etiketler sola, değerler sağa hizalanır ve yazı boyutu haftalık farkla aynıdır. Grup tam kapanışta durum metnini, eşik aşıldığında açığı kapattıktan sonraki fazla mesaiyi gösterir. Canlı tahmine dayalı fazla süre etikette belirtilir. [Hesap ve gösterim koşulları](docs/rules/work-plan.md#açığı-bugün-kapatma-saati).
 
@@ -317,13 +317,13 @@ Yalnız güncel haftada gösterilen cetvelde açık ve izinli günler takvim sı
 
 ### Gezinme ve kontroller
 
-- **Görünüm ve gezinme:** Görünüm düğmesi giriş ekranında, masaüstü yan menü başında ve mobil üst çubukta `Pofis.` logosunun karşısında tek konumda bulunur (`17 px` güneş/ay ikonu ve aktif vurgu noktası; girişte ve mobilde `40×40 px`, masaüstünde `36×36 px`, dokunmatikte `44×44 px`). Tıklandığında arka planı karartmayan yerel `Görünüm` popover’ını (`popover="auto"`) açar: üstte `Sistem | Açık | Koyu` mod seçimi, altında seçili modun desteklediği temaları **Çift modlu** (8 — varsayılan **Mürdüm**) ve **Açık/Koyu temaya özel** (4+4) gruplarıyla 3 parçalı mini oda önizlemeleri olarak sunan 16 temalık katalog (`THEME_CATALOG`), isteğe bağlı **Açık ve koyu ayrı** anahtarı ve varsayılan dışında **Varsayılana dön** eylemi yer alır; değişiklikler canlı arka plan üzerinde anında önizlenir. Klavye odağı tema renginde belirgindir; tercihler `pofis:theme:v1` ve `pofis:appearance:v1` sahiplerinde tutulur. Bağlı oturumda yan menü üstte tam sayfa geçişlerini (`Mesaim`, `Yıllık izin`, `Bize Özel`, `Bildirimler`), altında `Hızlı erişim` ayracıyla modal açan araçları (`Yemek menüsü`, `Mesai planı`) ve altta tek satırlık eylem bölmesini (`header-actions`) gösterir: masaüstünde güncelleme denetimi/bildirimi yanında simge biçimli **Bağlantıyı kes** düğmesi, web/demoda etiketli **Bağlantıyı kes** düğmesi yer alır ve çıkış eylemi yalnızca hover/odakta uyarı tonuna geçer.
+- **Görünüm ve gezinme:** Görünüm düğmesi giriş ekranında, masaüstü yan menü başında ve mobil üst çubukta `Pofis.` logosunun karşısında tek konumda bulunur (`17 px` güneş/ay ikonu ve aktif vurgu noktası; girişte ve mobilde `40×40 px`, masaüstünde `36×36 px`, dokunmatikte `44×44 px`). Tıklandığında arka planı karartmayan yerel `Görünüm` popover’ını (`popover="auto"`) açar: üstte `Sistem | Açık | Koyu` mod seçimi, altında `Tema` satırıyla seçili modun desteklediği temaları ilk bölümde **Çift modlu** (6 — varsayılan **Amiral**), ince bir ayırıcı altında da **Açık/Koyu temaya özel** (4+4) grubuyla 3 parçalı mini oda önizlemeleri olarak sunan 14 temalık katalog (`THEME_CATALOG`), isteğe bağlı **Açık ve koyu ayrı** anahtarı (etkinken alt çizgili `Açık tema | Koyu tema` sekmeleri) ve varsayılan dışında **Varsayılana dön** eylemi yer alır; seçili olmayan karolar dinlenme hâlinde çerçevesiz kalır ve değişiklikler canlı arka plan üzerinde anında önizlenir. Klavye odağı tema renginde belirgindir; tercihler `pofis:theme:v1` ve `pofis:appearance:v1` sahiplerinde tutulur. Bağlı oturumda yan menü üstte tam sayfa geçişlerini (`Mesaim`, `Yıllık izin`, `Bize Özel`, `Bildirimler`), altında `Hızlı erişim` ayracıyla modal açan araçları (`Yemek menüsü`, `Mesai planı`) ve altta tek satırlık eylem bölmesini (`header-actions`) gösterir: masaüstünde güncelleme denetimi/bildirimi yanında simge biçimli **Bağlantıyı kes** düğmesi, web/demoda etiketli **Bağlantıyı kes** düğmesi yer alır ve çıkış eylemi yalnızca hover/odakta uyarı tonuna geçer.
 - **Giriş:** kullanıcı adı ve boş parola alanının placeholder'ı 14 px/400 ağırlık ve doğal harf aralığı kullanır; placeholder rengi `muted` tokenıdır. Kullanıcı adı ve açığa çıkarılan parola aynı 14 px/400 metin stilini korur. Yazılmış gizli parolanın maskesindeki noktalar 12 px görünür ve aralıklıdır. Şifre alanının sağındaki göz düğmesi şifreyi gösterir/gizler. Başlangıçta ve form gönderildiğinde şifre gizlidir. Düğme mevcut ikon, tema ve klavye odağı dilini kullanır; erişilebilir adı yapacağı eylemi söyler. Oturum doğrulanırken alan ve düğme devre dışıdır.
 - **Beni hatırla:** yalnız Electron girişinde, şifre alanının altında seçilmemiş onay kutusu bulunur. Etiket şifrenin cihazda saklanacağını açıklar; güvenli saklama hatası formda gösterilir. Saklama ve yeniden giriş [oturum politikasındadır](docs/rules/session-policy.md#electronda-beni-hatırla).
 - **Hafta seçici:** aylık native popover, ayla kesişen pazartesi haftaları ve güncel hafta dışındayken `< | hafta | >` kontrollerinin yanında tek dokunuşluk **Bu haftaya dön** kısayolu. Gelecek haftalar kapalıdır; demo veri aralığıyla sınırlıdır. Seçim kapanır ve odağı tetikleyiciye döndürür.
 - **Demo:** gün seçimi, sanal saat, hata ve durum mesajı senaryoları [demo rehberinde](docs/demo.md) yönetilir. Karşılaştırma demoları karar sonrasında temizlenir; durum demoları korunur.
 - **Bildirim bağlantısı:** uygulamadaki Telegram kurulumu ortak modalda açılır. Yardım, token, sohbet seçimi ve işlem geri bildirimi aynı modalda yer alır; Escape ve kapatma odağı başlatan düğmeye döndürür.
-- **Plan:** [PlanEditor](src/components/plan-editor.tsx), varsayılan plan ve tarih etiketli hafta sekmelerini üstte gösterir; seçilen kapsama ait bilgilendirme sekmelerin altında, çalışma günlerinden önce yer alır. Hafta ve şablon kapsamı [plan sözleşmesindedir](docs/rules/work-plan.md#kalıcılık-ve-navigasyon). Özel hafta noktası sekmededir. Pazartesi–cuma kartları tek sırada kalır. Açık gün nötr, gerçekleşmiş veya elle kilitlenmiş gün hafif nötr zemin ve kilit ikonlu, kapalı gün sakin nötrdür. Lavanta zemin, mor kenarlık ve mor metin yalnız seçili güne aittir. Seçili olmayan kilitli günün süre ve kilit ikonu ikincil renktedir; klavye odağı seçim rengine boyanmadan kenarlıkla görünür.
+- **Plan:** [PlanEditor](src/components/plan-editor.tsx), varsayılan plan ve tarih etiketli hafta sekmelerini üstte gösterir; seçilen kapsama ait bilgilendirme sekmelerin altında, çalışma günlerinden önce yer alır. Hafta ve şablon kapsamı [plan sözleşmesindedir](docs/rules/work-plan.md#kalıcılık-ve-navigasyon). Özel hafta noktası sekmededir. Pazartesi–cuma kartları tek sırada kalır. Açık gün nötr, gerçekleşmiş veya elle kilitlenmiş gün hafif nötr zemin ve kilit ikonlu, kapalı gün sakin nötrdür. Vurgu zemini, vurgu kenarlığı ve vurgu metni yalnız seçili güne aittir. Seçili olmayan kilitli günün süre ve kilit ikonu ikincil renktedir; klavye odağı seçim rengine boyanmadan kenarlıkla görünür.
 - **Plan düzenleme:** Gün adı, üç durumlu izin seçimi (**Mesai | Yarım gün | İzinli**) ve Planlayıcı eylemi solda; süreyi kilitleme düğmesi, serbest süre girişi ile +/- sağdadır. Yarım gün izni günün gereken süresini varsayılan şablonunun yarısına düşürür ve serbest süre girişini açık bırakır; haftanın diğer günlerindeki otomatik devir dondurulmaz. Kontroller kompakt 36 piksel yüksekliğinde hizalanır; seçili Yarım gün/İzinli/Kilitli durumu ve açık Planlayıcı yumuşak vurgu zemini kullanır. Gün adıyla eylemler arasında 12 piksel boşluk bulunur. Gün adı, eylemler ve süre kontrolü aynı üst satırda dikey ortalanır. Açık günlere uygula, ayrı alt satırda süre kontrolünün altında sağa hizalı, 12 piksel vurgu metni eylemidir; üst satırın dikey hizasını değiştirmez; süreyle aynı yatay alanı paylaşmaz. Zemin normal, hover ve odak durumlarında şeffaf kalır; klavye odağı kenarlık ve alt çizgiyle görünür. Dokunmatik hedef yüksekliği 44 pikseldir. Giriş tam dakika kabul eder; +/- 30 dakikalık çizgilere ilerler. Varsayılan sekmesinde Kapat–Aç kullanılır. Haftalık kart ve süre alanı aynı gereken süreyi gösterir. İzinli gün “İzinli”, şablondan kapalı gün “Kapalı”, sıfır süreli açık gün `0 sa` der. Kullanıcı kilidi süre kontrolünün yanındaki ikonlu düğmeyle yönetilir. Açık kilit düzenlenebilir, vurgulu kapalı kilit kilitli durumu gösterir. Düğmenin açıklaması ve erişilebilir adı Süreyi kilitle / Kilidi aç olur. Sabit düğme genişliği masaüstünde 36, dokunmatikte 44 pikseldir; durum değişimi düğmenin ölçüsünü değiştirmez. Kilitli günde süre düzenleyicisinin yerinde sabit süre görünür. Süre alanının ortak minimum yüksekliği düzenlenebilir, kilitli, izinli ve kapalı görünümde korunur; süre inputu genel form alanlarının üst marjını sıfırlar, kilitleme satır yüksekliğini değiştirmez. İzinli seçeneği seçiliyse sağdaki süre alanı boş kalır, minimum yüksekliği korunur ve aynı durum metni tekrarlanmaz. Geçmiş turnike kaydı bulunan gün ayrı kilitli gösterilir; gerçekleşen süre hesaplanamıyorsa “Süre eksik” görünür. Kayıtlı plan ve farklıysa şablon alt bilgide görünür.
 - **Plan toplamları:** Modalın adı “Mesai planı”, genel şablon sekmesinin adı “Çalışma düzeni”dir. Haftalık sekme güncel haftada “Bu hafta”, diğer haftalarda “Seçili hafta” ve tarih aralığını gösterir. Çalışma düzenindeki şablon toplamı “Haftalık süre”, seçili haftadaki izin sonrası referans “Haftalık hedef” olarak adlandırılır. Seçili haftada günlerden önce çerçevesiz tek özette “Haftalık hedef”, “Beklenen toplam” ve fark varsa “Hedefe kalan” veya “Hedefi aşan” bulunur. Hedef izin sonrası referanstır; kayıtlı özel hedef değişse de karşılaştırmanın dayanağı görünür kalır. Etiketler 12 piksel normal ağırlıkta, sağa hizalı süreler 14 piksel ve 600 ağırlığındadır; bütün değerler saniye hassasiyetindedir. Dar ekranda etiketler gizlenmez. Alt eylem alanı nötrdür; ana düğme 14 piksel ve vurgu rengindedir. Eylem sırası Planı sıfırla → hedefe düzenlemedir. Beklenen toplam hedefin altındaysa “40 saate tamamla”, hedefte veya üzerindeyse “40 saate ayarla” kullanılır; eşit toplam ve eşit kayıtlı hedefte ana eylem görünmez. Düğme iki dağıtım seçeneğini üstünde popover olarak açar; seçim, dışarı tıklama, odak çıkışı veya Escape kapatır. Kapasite yetmiyorsa eylem devre dışıdır; açıklaması altında sağa hizalanır. Üstte yalnız depolama hatası veya dağıtılamayan süre gibi sorunlar gösterilir. Görünürlük, hesap ve kayıt koşulları [plan sözleşmesindedir](docs/rules/work-plan.md).
 - **Mobil plan:** kontroller ve eylemler satır kırabilir; sayı ile birimi birlikte, üç durumlu izin kapsülü ise tek satırda kalır. Dokunmatik kontroller 44px olur; diğer ölçüler plan CSS sahibindedir. Tam süreler erişilebilir etiketlerde korunur.
@@ -349,7 +349,7 @@ Ortak [Tooltip](src/components/tooltip.tsx) portal üzerinden çizilir. Fare/kla
 
 Giriş, hata, yükleme ve 404 ortak shell/temayı kullanır. Beklenen giriş hatası formda; sistem hatası normal hata ekranında; rapor varken yenileme hatası rapor üzerinde sunulur. Yerel plan/tema sorunları kompakt [InlineNotice](src/components/inline-notice.tsx) kullanır; simge metnin ilk satırına hizalanır. `InlineNotice` kendi alt dış boşluğunu grid ve flex kapsayıcıların boşluk kuralları içinde sıfırlar; böylece ikincil bildirimlerde çift dikey boşluk oluşmaz.
 
-[RequestError](src/components/request-error.js) lavanta Pofi sahnesini, işleme uygun eylemi ve sürekli açık İz kaydını sunar. Tam sayfada Pofi masaüstünde sağda, dar ekranda üsttedir; bildirimde küçük Pofi sağda kalır. Teknik ayrıntılar kutusuz gruplar kullanır, uzun değerler satır kırar. Demo ve canlı ekranlar aynı bileşenleri kullanır.
+[RequestError](src/components/request-error.js) vurgu tonlu Pofi sahnesini, işleme uygun eylemi ve sürekli açık İz kaydını sunar. Tam sayfada Pofi masaüstünde sağda, dar ekranda üsttedir; bildirimde küçük Pofi sağda kalır. Teknik ayrıntılar kutusuz gruplar kullanır, uzun değerler satır kırar. Demo ve canlı ekranlar aynı bileşenleri kullanır.
 
 Hata sınıfları, form odağı, eski rapor, kopyalama ve yeniden deneme davranışı [hata sözleşmesinde](docs/pdks-errors.md); doğrulama yöntemi [doğrulama rehberinde](docs/verification.md) yönetilir.
 
@@ -408,6 +408,6 @@ Haftalık toplam, ilerleme ve **Pofis’i aç** eylemi bütün günlük görün�
 
 Mesai planındaki üçüncü sekme “Planlama”, tek tıklamayla geçilen kompakt “Bu hafta / Yeni hafta” kontrolünü kullanır. Native radyo alanları klavye oklarıyla da seçilebilir. Kontrol ana sekmelerden daha düşük görsel ağırlıkta, gölgesiz ve 12 px metinlidir. Kontrolün yanında tarih veya açıklama tekrarlanmaz. Hafta görünümü ve Planlama, ortak [PlanSummary](src/components/plan-summary.tsx) ile üstte Haftalık hedef, Beklenen toplam ve varsa Hedefe kalan/Hedefi aşan bilgisini aynı sırada gösterir. Hedef farkı altta tekrar edilmez. İki akışın saat taslakları ayrıdır. Elle saat taslağı bulunan günün başlığında küçük, erişilebilir adlı bir sıfırlama ikonu yalnız başlangıç saatleri veya izin durumundan farklıysa görünür; yalnız o günü sıfırlar. Başlangıca dönüldüğünde ikon gizlenir ve alan grubundan çıkıldığında eşdeğer saat taslağı kaldırılır. Mevcut modal genişliği ve beş günlük seçici korunur. Hafta görünümünde ve Planlama’da seçili günün detayı çerçevesiz, yuvarlatmasız ve iç dolgusuz olarak modalın içerik hizasında akar; gün adı, İzin eylemi, süre ve sıfırlama ikonu başlık satırında kalır. Gruplama boşlukla sağlanır; açılan Planlayıcı bölümünde üst ayraç kullanılmaz. Saat kontrollerinin alt çizgileri ve odak görünümü korunur. Planlama gün kartları sürenin altında bilinen giriş ve çıkış saatlerini gösterir. Dar ekranda saatler iki satıra geçebilir. Saatler seçili günün bölümlü saat/dakika kontrolünde düzenlenir. Planlama detayında “Giriş saati” ve “Çıkış saati” etiketleri kullanılır. Kullanıcının belirlediği saati temizleyen × düğmesi, normal Planlayıcı ile aynı kontrolü kullanır. Normal hafta Planlayıcısında bugünün kayıtlı giriş saati devre dışı alanda, ek etiketsiz görünür. Geçmiş günlerin ilk girişi ve son çıkışı aynı formatta, salt okunur gösterilir. Eksik saat boş kalır; plan saatinden üretilmez. İlk giriş ve tamamlanmış günler sabittir. “Çalışma düzeni” ve hafta sekmeleri mevcut düzenleyicileri açar. Yeni hafta taslağı kapatma ve yeniden başlatma sonrasında korunur; yalnız Hesabı sıfırla ile güncel çalışma düzeninden başlatılır. Bu hafta denemesi geçicidir; hesap ve saklama davranışı [saat denemesi sözleşmesindedir](docs/rules/week-schedule.md).
 
-İzin eylemi hafta görünümünde ve Planlama’da ortak [PlanDayAction](src/components/plan-day-action.tsx) ve `work-plan-day-options` stilini kullanır. İzinli durumda başlık yanındaki eylem lavanta zeminde “İzinli” olur; altında durum metni veya boş saat alanları tekrarlanmaz.
+İzin eylemi hafta görünümünde ve Planlama’da ortak [PlanDayAction](src/components/plan-day-action.tsx) ve `work-plan-day-options` stilini kullanır. İzinli durumda başlık yanındaki eylem vurgu zeminde “İzinli” olur; altında durum metni veya boş saat alanları tekrarlanmaz.
 
-Planlama’da saat ve izin değişiklikleri diğer günlere otomatik aktarılmaz. Üstteki farkın altında mevcut hafta görünümüyle ortak [PlanCompletion](src/components/plan-completion.tsx) düğmesi ve dağıtım seçenekleri kullanılır. Dağıtım kullanıcının seçimiyle önizlemeye uygulanır. **Bu hafta** sekmesinde değişiklik oluştuğunda tek mor birincil eylem olarak **Bu haftaya uygula** etkinleşir (PlanCompletion bu sekmede sakin ikincil roldedir); onaylandığında saatler, izinler ve güncel günlük dağılım seçili haftanın planına atomik olarak kaydedilir ve kısa onay durumu bildirilir.
+Planlama’da saat ve izin değişiklikleri diğer günlere otomatik aktarılmaz. Üstteki farkın altında mevcut hafta görünümüyle ortak [PlanCompletion](src/components/plan-completion.tsx) düğmesi ve dağıtım seçenekleri kullanılır. Dağıtım kullanıcının seçimiyle önizlemeye uygulanır. **Bu hafta** sekmesinde değişiklik oluştuğunda tek birincil eylem olarak **Bu haftaya uygula** etkinleşir (PlanCompletion bu sekmede sakin ikincil roldedir); onaylandığında saatler, izinler ve güncel günlük dağılım seçili haftanın planına atomik olarak kaydedilir ve kısa onay durumu bildirilir.

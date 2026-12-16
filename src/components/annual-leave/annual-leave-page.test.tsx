@@ -3,10 +3,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import AppShell from "@/components/shell/app-shell.js";
 import { createDemoAaAnnualLeaveData, createDemoAnnualLeaveData } from "@/demo/annual-leave";
-import { applyLeaveDatesToPlans, buildLeavePlanSuggestions, findStalePlanLeaves } from "@/domain/rules/annual-leave";
+import {
+  applyLeaveDatesToPlans,
+  buildLeavePlanSuggestions,
+  findStalePlanLeaves,
+  findUpcomingBridgeOpportunities,
+} from "@/domain/rules/annual-leave";
 import { emptyWorkPlans } from "@/domain/rules/work-plan";
 import { ui } from "@/lib/ui-text.js";
-import { AnnualLeaveView, resolveNextPlannerRangeOnStart } from "./annual-leave-page";
+import {
+  AnnualLeaveView,
+  resolveDefaultPlannerRange,
+  resolveNextPlannerRangeOnStart,
+} from "./annual-leave-page";
 import { LeaveDatePicker } from "./leave-date-picker";
 import {
   formatCompactDateList,
@@ -376,7 +385,7 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   // Planlayıcı modalı başlangıçta kapalıdır
   expect(html(".annual-leave-planner-modal")).toHaveLength(0);
 
-  // İzin planla modalı açıldığında başlık, özel tarih seçiciler, gün şeridi ve uzun tatil fırsatlarını içerir
+  // İzin planla modalı açıldığında varsayılan olarak sonraki ilk müsait iş gününü seçer; köprüler tek tıkla seçilir
   const modalHtml = load(
     renderToStaticMarkup(
       <AnnualLeaveView
@@ -402,18 +411,17 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   expect(modalHtml('.annual-leave-planner-fields input[type="date"]')).toHaveLength(0);
   expect(modalHtml("button.leave-date-trigger")).toHaveLength(2);
   expect(modalHtml("button.annual-leave-planner-clear").text()).toBe(ui.annualLeave.plannerClear);
-  expect(modalHtml(".leave-date-trigger-text").first().text()).toMatch(/\d+ \p{L}+ \d{4}/u);
-  expect(modalHtml(".annual-leave-day-strip .annual-leave-day-tile").length).toBeGreaterThanOrEqual(4);
-  expect(modalHtml(".annual-leave-day-tile-weekday").first().text()).toMatch(/^(Pzt|Sal|Çar|Per|Cum|Cmt|Paz)$/);
-  expect(modalHtml(".annual-leave-day-tile-role").text()).toContain("İzin");
-  expect(modalHtml(".annual-leave-day-tile-role").text()).toContain("Tatil");
-  expect(modalHtml('.annual-leave-day-tile[data-kind="weekend"] .annual-leave-day-tile-role')).toHaveLength(0);
+  expect(
+    modalHtml(".leave-date-trigger-text")
+      .map((_, el) => modalHtml(el).text())
+      .get(),
+  ).toEqual(["21 Eki 2026", "21 Eki 2026"]);
+  expect(modalHtml('.annual-leave-bridge-item[aria-pressed="true"]')).toHaveLength(0);
+  expect(modalHtml(".annual-leave-day-strip .annual-leave-day-tile")).toHaveLength(1);
+  expect(modalHtml(".annual-leave-day-tile-weekday").first().text()).toBe("Çar");
+  expect(modalHtml(".annual-leave-day-tile-role").text()).toBe("İzin");
   expect(modalHtml(".annual-leave-day-legend")).toHaveLength(0);
   expect(modalHtml(".annual-leave-calc-span").text()).toContain("·");
-  const factsText = modalHtml(".annual-leave-calc-facts").text();
-  expect(factsText).not.toContain("Arifesi");
-  expect(factsText).not.toContain("(1. Gün)");
-  expect(factsText).not.toContain("Arife yarım gün sayılır");
   expect(modalHtml(".annual-leave-bridge-item").length).toBeGreaterThanOrEqual(4);
   expect(modalHtml(".annual-leave-bridge-item").length).toBeLessThanOrEqual(5);
   expect(modalHtml(".annual-leave-bridge-item").first().text()).toContain("gün →");
@@ -421,15 +429,23 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
   expect(modalHtml(".annual-leave-bridge-item").first().text()).not.toContain("Alınacak");
   expect(modalHtml("button.annual-leave-bridges-more")).toHaveLength(0);
 
-  // Ramazan Bayramı aralığında tatil adı tekilleşir ve hafta sonu/arife notu yinelenmez
+  // Köprü veya çok günlü aralık seçildiğinde 3 satırlı gün şeridi, hafta sonu sadeleştirmesi ve tekilleşmiş tatil adı çalışır
+  const ramazanData = createDemoAnnualLeaveData("2027-02-01");
+  const ramazanBridge = findUpcomingBridgeOpportunities({
+    today: "2027-02-01",
+    remainingDays: ramazanData.summary.remainingAfterPlannedDays,
+    defaultPlan: plans.defaultPlan,
+    limit: 8,
+  })[0]!;
   const ramazanModalHtml = load(
     renderToStaticMarkup(
       <AnnualLeaveView
         visible
         initialPlannerOpen
+        initialPlannerRange={{ start: ramazanBridge.leaveStart, end: ramazanBridge.leaveEnd }}
         today="2027-02-01"
         plans={plans}
-        state={{ kind: "loaded", data: createDemoAnnualLeaveData("2027-02-01") }}
+        state={{ kind: "loaded", data: ramazanData }}
         refreshing={false}
         refreshError=""
         connecting={false}
@@ -441,7 +457,17 @@ test("AnnualLeaveView üst KKYS kısayolunu, İzin planla modalını, sıradaki 
       />,
     ),
   );
-  expect(ramazanModalHtml(".annual-leave-calc-facts").text()).toBe("Ramazan Bayramı");
+  expect(ramazanModalHtml('.annual-leave-bridge-item[aria-pressed="true"]')).toHaveLength(1);
+  expect(ramazanModalHtml(".annual-leave-day-strip .annual-leave-day-tile").length).toBeGreaterThanOrEqual(4);
+  expect(ramazanModalHtml(".annual-leave-day-tile-weekday").first().text()).toMatch(/^(Pzt|Sal|Çar|Per|Cum|Cmt|Paz)$/);
+  expect(ramazanModalHtml(".annual-leave-day-tile-role").text()).toContain("İzin");
+  expect(ramazanModalHtml(".annual-leave-day-tile-role").text()).toContain("Tatil");
+  expect(ramazanModalHtml('.annual-leave-day-tile[data-kind="weekend"] .annual-leave-day-tile-role')).toHaveLength(0);
+  const factsText = ramazanModalHtml(".annual-leave-calc-facts").text();
+  expect(factsText).toBe("Ramazan Bayramı");
+  expect(factsText).not.toContain("Arifesi");
+  expect(factsText).not.toContain("(1. Gün)");
+  expect(factsText).not.toContain("Arife yarım gün sayılır");
   expect(ramazanModalHtml(".annual-leave-bridge-item")).toHaveLength(4);
   expect(ramazanModalHtml("button.annual-leave-bridges-more")).toHaveLength(0);
 
@@ -1118,6 +1144,45 @@ test("resolveNextPlannerRangeOnStart ve LeaveDatePicker boş durum ile akıllı 
       wasBridgeSelected: false,
     }),
   ).toEqual({ start: "2026-12-21", end: "2026-12-25", openEndPicker: true });
+
+  expect(
+    resolveNextPlannerRangeOnStart({
+      nextStart: "2026-12-17",
+      currentEnd: "2026-12-21",
+      wasBridgeSelected: false,
+      wasDefaultSelected: true,
+    }),
+  ).toEqual({ start: "2026-12-17", end: "", openEndPicker: true });
+
+  const standardPlan = emptyWorkPlans().defaultPlan;
+  expect(
+    resolveDefaultPlannerRange({
+      today: "2026-10-16",
+      defaultPlan: standardPlan,
+    }),
+  ).toEqual({ start: "2026-10-19", end: "2026-10-19" });
+
+  expect(
+    resolveDefaultPlannerRange({
+      today: "2026-12-31",
+      defaultPlan: standardPlan,
+    }),
+  ).toEqual({ start: "2027-01-04", end: "2027-01-04" });
+
+  expect(
+    resolveDefaultPlannerRange({
+      today: "2026-10-27",
+      defaultPlan: standardPlan,
+    }),
+  ).toEqual({ start: "2026-10-28", end: "2026-10-28" });
+
+  expect(
+    resolveDefaultPlannerRange({
+      today: "2026-10-16",
+      defaultPlan: standardPlan,
+      activeCoveredDates: new Set(["2026-10-19", "2026-10-20"]),
+    }),
+  ).toEqual({ start: "2026-10-21", end: "2026-10-21" });
 
   const emptyPickerHtml = load(
     renderToStaticMarkup(
