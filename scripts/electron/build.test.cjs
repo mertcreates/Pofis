@@ -12,6 +12,7 @@ test("standalone build aynı Bun mimarisini korur ve eski çıktıyı temizleyer
     }
     await copyFile(join(__dirname, "build.cjs"), join(root, "scripts/electron/build.cjs"));
     await copyFile(join(__dirname, "build-notifications.cjs"), join(root, "scripts/electron/build-notifications.cjs"));
+    await copyFile(join(__dirname, "standalone.cjs"), join(root, "scripts/electron/standalone.cjs"));
     await mkdir(join(root, "src/desktop"), { recursive: true });
     await writeFile(join(root, "src/desktop/install-notifications.ts"), "export const installDesktopNotifications = () => 'fixture-notifications';");
     await writeFile(join(root, "src/desktop/scenario-runtime.ts"), "export const createScenarioRuntime = () => 'fixture-scenarios';");

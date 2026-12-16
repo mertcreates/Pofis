@@ -1,6 +1,7 @@
 const { spawn } = require("node:child_process");
 const { cp, rm } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
+const { ensureStandaloneExternals } = require("./standalone.cjs");
 
 async function build() {
   const root = resolve(__dirname, "../..");
@@ -15,11 +16,15 @@ async function build() {
     child.once("exit", code => code === 0 ? resolve() : reject(new Error(`Next.js derlemesi başarısız (${code}).`)));
   });
   const standalone = join(root, ".next", "standalone");
-  await Promise.all([
+  const [, , , copied] = await Promise.all([
     require("./build-notifications.cjs").buildNotifications(standalone),
     cp(join(root, "public"), join(standalone, "public"), { recursive: true }),
     cp(join(root, ".next", "static"), join(standalone, ".next", "static"), { recursive: true }),
+    ensureStandaloneExternals(root, standalone),
   ]);
+  if (copied.length > 0) {
+    console.log(`Standalone eksik çalışma zamanı dosyaları tamamlandı: ${copied.length}`);
+  }
 }
 
 build().catch(error => { console.error(error.message); process.exitCode = 1; });

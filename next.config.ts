@@ -15,9 +15,13 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./node_modules/next/dist/compiled/next-server/app-page-turbo.runtime.prod.js",
+      "./node_modules/next/dist/build/adapter/setup-node-env.external.js",
       ...(desktopBuild ? [] : ["./node_modules/@img/sharp-*/lib/**/*"]),
     ],
-    "/api/*": ["./node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js"],
+    "/api/*": [
+      "./node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js",
+      "./node_modules/next/dist/build/adapter/setup-node-env.external.js",
+    ],
   },
   poweredByHeader: false,
   devIndicators: false,
