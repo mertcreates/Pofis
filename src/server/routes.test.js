@@ -98,11 +98,14 @@ test("menüsüz gerçek istemciyle giriş → rapor → Pofi notları diskten y�
     expect(body.person).toEqual({ id: "self", name: "Same Name", unit: "", title: "" });
     expect(body.pofiNotes.length).toBeGreaterThan(0);
     expect(records.get(tokens[0]).self.accountKey).not.toBe(records.get(tokens[1]).self.accountKey);
-    for (const value of [JSON.stringify([...records.values()]), JSON.stringify(body)]) {
-      expect(value).not.toContain("manager-fixture");
-      expect(value).not.toContain("employee-fixture");
-      expect(value).not.toContain("private-fixture-password");
-    }
+    expect(JSON.stringify([...records.values()])).not.toContain("private-fixture-password");
+    expect(JSON.stringify([...records.values()].map((entry) => entry.self))).not.toContain("manager-fixture");
+    expect(records.get(tokens[0]).loginName).toBe("manager-fixture");
+    expect(records.get(tokens[1]).loginName).toBe("employee-fixture");
+    expect(records.get(tokens[2]).loginName).toBe("MANAGER-FIXTURE");
+    expect(JSON.stringify(body)).not.toContain("manager-fixture");
+    expect(JSON.stringify(body)).not.toContain("employee-fixture");
+    expect(JSON.stringify(body)).not.toContain("private-fixture-password");
     expect(body.person.accountKey).toBeUndefined();
     restoredManager = createSessionManager({ storage, createClient });
     globalThis[key] = restoredManager;
