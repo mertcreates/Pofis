@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { product, ui } from "@/lib/ui-text.js";
 import Icon from "../ui-icon.js";
-import ThemeSwitch from "./theme-switch.js";
+import ThemeSwitch from "./theme-switch";
 
 export default function AppHeader({
   connected,
@@ -73,13 +73,7 @@ export default function AppHeader({
           </span>
         </a>
         <div className="header-brand-controls">
-          <ThemeSwitch
-            theme={appearance.theme}
-            ready={appearance.ready}
-            onToggle={() =>
-              appearance.save(appearance.theme === "dark" ? "light" : "dark")
-            }
-          />
+          <ThemeSwitch appearance={appearance} />
           {connected && (
             <button
               className="mobile-menu-toggle"

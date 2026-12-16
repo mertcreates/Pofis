@@ -6,7 +6,7 @@ Pofis, Next.js standalone uygulamasını Electron'un dahili Node.js runtime'ıyl
 
 Masaüstü hedefleri kilitli `43.8.1` Electron sürümünü kullanır. [Electron 44](https://www.electronjs.org/blog/electron-44-0) macOS alt sınırını 13'e yükseltir; 43 ile hedef alt sınır macOS Monterey 12'dir. Motor değişikliklerinde açılış, imza/Gatekeeper ve profil geçişi aşağıdaki [motor geçişi kabulüyle](#motor-geçişi-kabulü) doğrulanır.
 
-Masaüstü sunucusu JavaScript ve statik dosyalardan oluşur. Görseller doğrudan sunulur (`images.unoptimized`); sharp/libvips bağımlılıkları masaüstü çıktısından çıkarılır. Paket kabulü görsel baytlarını ve Geist fontunun yüklenmesini doğrular.
+Masaüstü sunucusu JavaScript ve statik dosyalardan oluşur. Görseller doğrudan sunulur (`images.unoptimized`); sharp/libvips bağımlılıkları masaüstü çıktısından çıkarılır. Paket kabulü görsel baytlarını ve Figtree fontunun yüklenmesini doğrular.
 
 Tek dağıtım kanalı ve hedef başına manifest kullanılır. Profil yolu, paketli uygulamanın `app.pofis.client` kimliği, sabit `http://127.0.0.1:3210` origin'i ve veri şemaları korunur. Motor değişiminde installer uygulama sürümünü karşılaştırır; yeni paket daha yüksek Pofis sürümü taşır. Motor seçimi hedef işletim sistemi, gerekli özellikler ve somut hata/backport durumuyla değerlendirilir.
 

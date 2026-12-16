@@ -4,7 +4,7 @@
   padding: 20px;
   background: var(--surface);
   color: var(--ink);
-  font-family: var(--font-geist-sans), sans-serif;
+  font-family: var(--font-sans);
   display: flex;
   flex-direction: column;
   gap: 16px;

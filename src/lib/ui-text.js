@@ -659,6 +659,27 @@ export const ui = {
     appearance: "Görünüm",
     switchToLight: "Açık görünüme geç",
     switchToDark: "Koyu görünüme geç",
+    openAppearance: "Görünüm ve renkler",
+    panelTitle: "Görünüm",
+    modeLabel: "Tema modu",
+    modes: {
+      system: "Sistem",
+      light: "Açık",
+      dark: "Koyu",
+    },
+    paletteLabel: "Tema",
+    dualModeGroup: "Çift modlu",
+    lightOnlyGroup: "Açık temaya özel",
+    darkOnlyGroup: "Koyu temaya özel",
+    separateModes: "Açık ve koyu ayrı",
+    editTargetLabel: "Düzenlenen tema",
+    editingLight: "Açık tema",
+    editingDark: "Koyu tema",
+    editingInactiveHint: (target) =>
+      target === "dark"
+        ? "Koyu tema seçimi koyu görünüme geçince görünür."
+        : "Açık tema seçimi açık görünüme geçince görünür.",
+    resetPalettes: "Varsayılana dön",
   },
   pofiCall: [
     ["Beni mi çağırdın?", "Buradayım."],

@@ -1,6 +1,6 @@
 :root {
-  --duration-recorded: light-dark(#6554c0, #b4a5fa);
-  --duration-estimated: light-dark(#9182ba, #8278ab);
+  --duration-recorded: light-dark(#8338a8, #cfa6f7);
+  --duration-estimated: light-dark(#ad578c, #b878a8);
 }
 .duration-track {
   position: relative;

@@ -116,7 +116,7 @@
   padding: 6px 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--sidebar);
+  background: var(--surface);
   color: var(--secondary);
   font-size: 12px;
 }
@@ -172,7 +172,7 @@
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--sidebar);
+  background: var(--surface);
 }
 .work-plan-editor-top {
   display: flex;

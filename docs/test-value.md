@@ -34,6 +34,7 @@ Bu kurallar [totoloji denetleyicisi](../scripts/electron/tautology-guard.cjs) ve
 | İstemci yaşam döngüsü | [Yanıt yarışları ve temizleme](../src/data/pdks-lifecycle.test.ts), [durum geçişleri](../src/data/pdks-state.test.ts), [plan depolama](../src/data/work-plans.test.ts) |
 | Yemek menüsü ve görselleri | [API](../src/server/meals-route.test.ts), [kaynak adaptörü](../src/server/meals.test.ts), [istemci doğrulama](../src/lib/meals/response.test.ts), [sunum](../src/lib/meals/presentation.test.ts), [normalizasyon](../src/lib/meals/normalize.test.ts), [yerel katalog](../src/lib/meals/images.test.ts), [şehir tercihi](../src/data/meal-city.test.ts), [modal](../src/components/meals/menu-modal.test.tsx) |
 | Ölçüm | [GA4 veri alanları](../src/lib/analytics.test.ts) |
+| Tema ve görünüm | [Tema motoru ve WCAG denetimi](../src/lib/theme/theme.test.ts), [Görünüm seçici](../src/components/shell/theme-switch.test.tsx) |
 | Masaüstü güven sınırları | [Pencere ve IPC](../electron/mini-window.test.cjs), [izinler](../electron/permissions.test.cjs), [taşıma](../electron/transport.test.cjs), [bildirim zamanı ve hesap ayrımı](../src/desktop/notification-runtime.test.ts) |
 | Paketleme ve kurulum | [Arşiv sınırları](../scripts/electron/install-archive.test.cjs), [süreç temizliği](../scripts/electron/ci-processes.test.cjs), [kurulumda kapanış](../scripts/electron/install-close.test.cjs), [profil koruma](../scripts/electron/uninstall.test.cjs), [yayın girdileri](../scripts/electron/publish.test.cjs) |
 

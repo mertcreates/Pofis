@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
     await document.fonts.ready;
     const response = await fetch('/echo?probe=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"fixture":true}' });
     const data = await response.json();
-    return { origin: location.origin, fontLoaded: [...document.fonts].some(font => font.family === 'Geist' && font.status === 'loaded'),
+    return { origin: location.origin, fontLoaded: [...document.fonts].some(font => font.family.replace(/^["']|["']$/g, '') === 'Figtree Variable' && font.status === 'loaded'),
       data, cookieVisible: document.cookie.includes('transport_fixture=') };
   })()`);
   assert.equal(result.origin, ORIGIN);

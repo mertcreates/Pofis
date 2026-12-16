@@ -19,7 +19,7 @@ import { AnnualLeavePage } from "../annual-leave/annual-leave-page";
 /**
  * @param {{
  *   children: import('react').ReactNode,
- *   appearance: ReturnType<typeof import('@/data/use-appearance').useAppearance>,
+ *   appearance: import('./theme-switch').ShellAppearance,
  *   connected?: boolean,
  *   busy?: boolean,
  *   onDisconnect?: () => void,

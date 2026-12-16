@@ -1,8 +1,12 @@
-.header-actions .desktop-update-trigger,
+.header-actions .desktop-update-trigger {
+  color: var(--sidebar-accent);
+}
 .app-footer .desktop-update-trigger {
   color: var(--accent);
 }
-.header-actions .desktop-update-check,
+.header-actions .desktop-update-check {
+  color: var(--sidebar-secondary);
+}
 .app-footer .desktop-update-check {
   color: var(--secondary);
 }

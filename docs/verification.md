@@ -31,6 +31,8 @@ Release değişikliklerinde `bun test --parallel=4 ./scripts/electron ./electron
 
 Giriş → footer sürüm numarası → **Girişe dön** zincirini ve güncelleme modalındaki metin eylemlerini açık/koyu temada, masaüstü ve dar ekranda kontrol edin. Hover sırasında kontrolün ölçüsü ve iç boşluğu değişmemeli; zemin, [tasarım sözleşmesindeki](../DESIGN.md#etkileşim-ve-formlar) boşluğu korumalıdır. Tab/Shift+Tab ile odak görünürlüğünü ve Enter/Space ile butonun beklenen eylemini doğrulayın. Bildirim ekranındaki etkin ve devre dışı kontrolleri de karşılaştırın; sayfa yatay taşmamalıdır.
 
+Tema değişikliklerinde `bun test src/lib/theme/theme.test.ts src/components/shell/theme-switch.test.tsx` tüm katalog için 24 kurallı WCAG AA denetimini, `globals.css`/`DESIGN.md` eşleşmesini, mod uyumluluğunu ve ilk boyama betiğini doğrular. Tarayıcıda **Görünüm** popover’ından `Sistem | Açık | Koyu` ve **Açık ve koyu ayrı** geçişlerini, koyu yan menülü bir açık temada giriş ekranı (`.app-shell-public`) ile **Mesai planı** modalı kontrastını ve sayfa yenilemesinde `pofis:appearance:v1` tercihinin kayıpsız korunduğunu kontrol edin.
+
 ### Ortak kural ve adaptör testleri
 
 | Test | Kanıtladığı davranış |

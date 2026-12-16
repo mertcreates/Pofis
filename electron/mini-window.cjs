@@ -99,7 +99,7 @@ function createMiniWindow({ app, BrowserWindow, screen, ipcMain, preload, platfo
     mini = new BrowserWindow({
       icon, width, height, show: false, paintWhenInitiallyHidden: false, frame: false, resizable: false,
       minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
-      backgroundColor: "#FAF9FD",
+      backgroundColor: "#F7F4FA",
       ...(platform === "darwin" ? { type: "panel" } : {}),
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload, additionalArguments },
     });

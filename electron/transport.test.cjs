@@ -32,12 +32,12 @@ test("gerçek Electron farklı portta fontu yükler; sabit origin ve HttpOnly ot
     const url = new URL(request.url);
     if (url.pathname === "/font.woff2") {
       origins.push(request.headers.get("Origin"));
-      return new Response(Bun.file(resolve(__dirname, "../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2")),
+      return new Response(Bun.file(resolve(__dirname, "../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")),
         { headers: { "Content-Type": "font/woff2" } });
     }
     if (url.pathname === "/echo") return Response.json({ url: url.pathname + url.search,
       body: await request.text(), cookie: request.headers.get("Cookie") });
-    return new Response('<!DOCTYPE html><style>@font-face{font-family:Geist;src:url(/font.woff2)}body{font-family:Geist}</style>Transport fixture',
+    return new Response("<!DOCTYPE html><style>@font-face{font-family:'Figtree Variable';src:url(/font.woff2)}body{font-family:'Figtree Variable',sans-serif}</style>Transport fixture",
       { headers: { "Content-Type": "text/html", "Set-Cookie": "transport_fixture=isolated; HttpOnly; SameSite=Strict; Path=/" } });
   } });
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;

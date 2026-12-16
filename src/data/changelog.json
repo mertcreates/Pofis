@@ -2,7 +2,7 @@
   {
     "version": "1.5.0",
     "publishedOn": "2026-12-16",
-    "summary": "Yıllık izin takibi, izin planlayıcı, yenilenen çok şehirli yemek menüsü, Ofis Yılı Özeti ve canlı bildirim önizlemesi.",
+    "summary": "Yıllık izin takibi, izin planlayıcı, yenilenen çok şehirli yemek menüsü, 16 görünüm teması, Ofis Yılı Özeti ve canlı bildirim önizlemesi.",
     "features": [
       "Yıllık izin: ÖHT (KKYS) veya AA (Yeni Medya Portalı) hesabındaki kalan iznini, varsa sendikal veya diğer izin bakiyelerini ve izin geçmişini tek ekranda görebilir, geçmişi yıl ve aya göre süzebilirsin. Hesabına uygun kaynak ilk açılışta otomatik bağlanır.",
       "İzin planlayıcı: Seçtiğin tarih aralığında kaç gün izin harcayacağını, resmî tatillerle birleşen toplam tatil süresini ve sonrasında kalan iznini görebilirsin. Yaklaşan uzun tatil fırsatlarını da tek tıkla deneyebilirsin.",
@@ -13,7 +13,8 @@
       "Telegram /izin ve sabah özeti hatırlatması: Bağlı Telegram sohbetinden /izin yazarak kalan iznini ve sıradaki iznini görebilirsin. Yarın planlı izin veya resmî tatil olduğunda sabah özetinde ek hatırlatma satırı alırsın.",
       "Güncel resmî tatiller: 2026–2028 Türkiye resmî tatilleri ve arife günleri otomatik güncellenir.",
       "Ofis Yılı Özeti: Pofi’nin odasındaki Ofis ritmi kartında son 90 güne ek olarak takvim yılının aylık akışını, en yoğun ayını, en uzun mesai gününü ve kesintisiz çalışma serisini görebilirsin. Özetler gün içinde cihazında saklanır. Aynı gün yeniden açıldığında beklemeden görünür.",
-      "Pofi özel günleri: Millî bayramlar ile Ramazan ve Kurban Bayramı’nın ilk gününe özel Pofi notları eklendi. Özel gün notları gününde Pofi panelinden de görünür ve hafta sonuna denk geldiğinde yeni hafta başında defterde açılır."
+      "Pofi özel günleri: Millî bayramlar ile Ramazan ve Kurban Bayramı’nın ilk gününe özel Pofi notları eklendi. Özel gün notları gününde Pofi panelinden de görünür ve hafta sonuna denk geldiğinde yeni hafta başında defterde açılır.",
+      "Görünüm ve temalar: 16 tema arasından seçim yapabilir, açık ve koyu mod için farklı temalar belirleyebilirsin. Çift modlu temalara ek olarak koyu yan menülü açık temalar ve koyu moda özel temalar eklendi."
     ],
     "fixes": [
       "Windows, macOS ve Linux kurulum komutlarındaki indirme zaman aşımları yeniden deneme ve kaldığı yerden devam desteğiyle düzeltildi.",
@@ -22,6 +23,7 @@
     "maintenance": [
       "Yemek menüsü: TRT kaynağının yalnızca bugünün menüsünü sunması üzerine tarih seçici ve haftalık görünüm kaldırıldı.",
       "Yan menü ve modal başlıkları sadeleştirildi. Masaüstü açılışı, geçmiş hafta geçişleri ve genel arayüz akıcılığı hızlandırıldı.",
+      "Arayüz yazı tipi Figtree’ye geçti ve varsayılan tema Mürdüm olarak güncellendi.",
       "Next.js 16.5.1 sürümüne yükseltildi."
     ]
   },

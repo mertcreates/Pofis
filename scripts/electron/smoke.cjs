@@ -306,8 +306,8 @@ async function run() {
     assert.equal(await evaluate("location.origin"), ORIGIN);
     const checkFont = async () => {
       const fontLoaded = await evaluate(`document.fonts.ready.then(() =>
-        [...document.fonts].some(font => font.family === 'GeistSans' && font.status === 'loaded'))`);
-      assert.equal(fontLoaded, true, "Geist fontu yüklenmeli.");
+        [...document.fonts].some(font => font.family.replace(/^["']|["']$/g, '') === 'Figtree Variable' && font.status === 'loaded'))`);
+      assert.equal(fontLoaded, true, "Figtree fontu yüklenmeli.");
     };
     await checkFont();
     await cdp.send("Page.navigate", { url: `${ORIGIN}/demo` });

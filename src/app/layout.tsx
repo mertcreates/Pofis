@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
+import "@fontsource-variable/figtree";
 import Script from "next/script";
 import "./globals.css";
 import "./pofis.css";
@@ -9,7 +9,7 @@ import "@/components/pofi/room.css";
 import "./current-contracts.css";
 import "@/components/request-error.css";
 import "@/components/inline-notice.css";
-import { themeInitScript } from "@/lib/theme.js";
+import { themeInitScript } from "@/lib/theme";
 import { ui } from "@/lib/ui-text.js";
 import { GoogleAnalytics } from "@/components/google-analytics";
 
@@ -28,7 +28,6 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      className={GeistSans.variable}
       data-theme="system"
       suppressHydrationWarning
     >

@@ -25,7 +25,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname.startsWith("/api/")) trace.push(`${request.method} ${url.pathname} ${logins}`);
   if (url.pathname === "/") {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end('<!doctype html><html lang="tr"><head><meta charset="utf-8"><link rel="stylesheet" href="/globals.css"><link rel="stylesheet" href="/pofis.css"><link rel="stylesheet" href="/modal.css"><link rel="stylesheet" href="/fixture.css"><style>@font-face{font-family:FixtureGeist;src:url(/fixture-font.woff2)}:root{--font-geist-sans:FixtureGeist}</style></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');
+    response.end('<!doctype html><html lang="tr"><head><meta charset="utf-8"><link rel="stylesheet" href="/globals.css"><link rel="stylesheet" href="/pofis.css"><link rel="stylesheet" href="/modal.css"><link rel="stylesheet" href="/fixture.css"><style>@font-face{font-family:FixtureFigtree;src:url(/fixture-font.woff2)}:root{--font-sans:FixtureFigtree,sans-serif}</style></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');
     return;
   }
   if (["/fixture.js", "/fixture.css", "/globals.css", "/pofis.css", "/modal.css"].includes(url.pathname)) {
@@ -35,7 +35,7 @@ const server = createServer(async (request, response) => {
   }
   if (url.pathname === "/fixture-font.woff2" || ["/pofi/states/idle.webp", "/pofi/states/working.webp"].includes(url.pathname)) {
     const file = url.pathname === "/fixture-font.woff2"
-      ? resolve(__dirname, "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2")
+      ? resolve(__dirname, "../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")
       : resolve(__dirname, "../../../public", url.pathname.slice(1));
     response.writeHead(200, { "content-type": url.pathname.endsWith(".woff2") ? "font/woff2" : "image/webp" });
     response.end(await readFile(file));

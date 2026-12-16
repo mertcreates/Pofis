@@ -2,98 +2,98 @@
 name: Pofis
 description: Mesaiye biraz Pofi
 colors:
-  primary: "#6554c0"
-  primary-hover: "#5140ab"
-  primary-content: "#fcfcfd"
-  soft: "#f1eeff"
-  accent-text: "#4f3fa0"
-  duration-recorded: "#6554c0"
-  duration-estimated: "#9182ba"
-  dark-duration-recorded: "#b4a5fa"
-  dark-duration-estimated: "#8278ab"
-  page: "#f7f8fa"
-  sidebar: "#fcfcfd"
-  surface: "#fcfcfd"
-  subtle: "#f1f3f7"
-  border: "#e2e6ee"
-  control-border: "#8690a0"
-  text: "#151821"
-  secondary: "#595565"
-  muted: "#646c7d"
+  primary: "#8338a8"
+  primary-hover: "#6b298c"
+  primary-content: "#ffffff"
+  soft: "#f3e9fa"
+  accent-text: "#632585"
+  duration-recorded: "#8338a8"
+  duration-estimated: "#ad578c"
+  dark-duration-recorded: "#cfa6f7"
+  dark-duration-estimated: "#b878a8"
+  page: "#f7f4fa"
+  sidebar: "#241934"
+  surface: "#ffffff"
+  subtle: "#eee8f5"
+  border: "#e0d7eb"
+  control-border: "#827694"
+  text: "#1e1629"
+  secondary: "#584c69"
+  muted: "#685c7a"
   success: "#15795b"
   warning: "#a65308"
   error: "#b6494f"
-  dark-page: "#17151d"
-  dark-sidebar: "#1c1923"
-  dark-surface: "#221f2a"
-  dark-subtle: "#2b2636"
-  dark-border: "#3c3749"
-  dark-control-border: "#777184"
-  dark-text: "#f1eff7"
-  dark-secondary: "#b8b3c6"
-  dark-muted: "#9992ab"
-  dark-primary: "#b4a5fa"
-  dark-primary-hover: "#c6bbff"
-  dark-primary-content: "#17151d"
-  dark-soft: "#322a45"
-  dark-accent-text: "#d4c9ff"
+  dark-page: "#0e0e12"
+  dark-sidebar: "#2c1842"
+  dark-surface: "#16161c"
+  dark-subtle: "#22222b"
+  dark-border: "#2e2e3a"
+  dark-control-border: "#7c7c8c"
+  dark-text: "#f4f4f7"
+  dark-secondary: "#b8b8c4"
+  dark-muted: "#9999a8"
+  dark-primary: "#cfa6f7"
+  dark-primary-hover: "#dfc0fa"
+  dark-primary-content: "#160f21"
+  dark-soft: "#2a1e3b"
+  dark-accent-text: "#e6d0fc"
   dark-success: "#81c9a6"
   dark-warning: "#e8ae72"
   dark-error: "#ea9a9d"
 typography:
   body:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "14px"
     lineHeight: 1.5
   page-title:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "30px"
     fontWeight: 700
     lineHeight: 1.2
   section-title:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "18px"
     fontWeight: 600
     lineHeight: 1.3
   modal-title:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "20px"
     fontWeight: 600
     lineHeight: 1.3
   label:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.4
   helper:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "12px"
     lineHeight: 1.4
   compact:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "13px"
     lineHeight: 1.4
   card-title:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.4
   character-title:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "26px"
     fontWeight: 600
   identity-name:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "24px"
     fontWeight: 600
   metric:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "29px"
     fontWeight: 700
     fontVariantNumeric: "tabular-nums"
     lineHeight: 1.15
   metric-unit:
-    fontFamily: "Geist Sans, sans-serif"
+    fontFamily: "Figtree Variable, sans-serif"
     fontSize: "15px"
     fontWeight: 500
     fontVariantNumeric: "tabular-nums"
@@ -156,7 +156,7 @@ Durumlar renk yanında metin, simge veya dokuyla da anlaşılır.
 | Rol | Kullanım |
 | --- | --- |
 | `page` / `dark-page` | Sayfa zemini. |
-| `sidebar` / `dark-sidebar` | Açık temada `surface` ile aynı navigasyon zemini ve ince sağ ayraç; koyu temada mevcut mürdüm tonu. |
+| `sidebar` / `dark-sidebar` | Varsayılan Mürdüm’de açıkta koyu mürdüm (`#241934`), koyuda derin mücevher mürdümü (`#2c1842`) yan menü ve ince sağ ayraç; tüm temalarda yan menü ile oda yüzeyi ayrımını koruyan dokuz `--sidebar-*` token’ıyla çalışır (giriş/public görünümünde `.app-shell-public .app-header` bunları yeniden `--surface` üzerine sıfırlar). |
 | `surface` / `dark-surface` | Kart, modal ve form yüzeyleri. |
 | `subtle` / `dark-subtle` | Yardımcı yüzey, hover zemini, pasif ilerleme izi. |
 | `border` / `dark-border` | Dekoratif ayraçlar ve kart sınırları; düşük kontrast bilinçlidir. |
@@ -170,7 +170,7 @@ Durumlar renk yanında metin, simge veya dokuyla da anlaşılır.
 | `accent-text` / `dark-accent-text` | `soft` yüzey üzerindeki metin ve bağlantılar. |
 | `success`, `warning`, `error` | Yalnızca gerçek durum semantiği; koyu temada `dark-*` eşleri. |
 
-Metin hiyerarşisi `text → secondary → muted` sırasını izler. `secondary`, açık temada `#595565`, koyu temada `#b8b3c6` olarak ortak token üzerinden uygulanır. Marka vurgusu `primary` ve `accent-text`, süre çubuğunun tahmin dolgusu ise `duration-estimated` rolündedir.
+Metin hiyerarşisi `text → secondary → muted` sırasını izler. `secondary`, varsayılan Mürdüm’de açık temada `#584c69`, koyu temada `#b8b8c4` olarak ortak token üzerinden uygulanır. Marka vurgusu `primary` ve `accent-text`, süre çubuğunun tahmin dolgusu ise `duration-estimated` rolündedir.
 
 **Tema kuralı:** Açık ve koyu tokenlar aynı anlamsal rolleri sürdürür. Koyu temada açık mor dolgulu butonların metin/simgesi `dark-primary-content` kullanır.
 
@@ -187,14 +187,15 @@ Kontrol sınırı bileşenin rolüne göre seçilir:
 
 Mevcut `muted` ve koyu tema paleti korunur. Sınır kuralları ve hedef boyutları [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) ve [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) ayrımını izler.
 
-Açık temada `control-border`, `surface` üzerinde 3,15:1 ve `page` üzerinde 3:1 üzerindedir; `subtle` üzerinde 2,90:1'dir. Bu nedenle sınırı gerekli input'un yakın dış zemini `surface` veya `page` olmalıdır. Plan süre alanının çevresini stepper'ın `surface` zemini sağlar; +/- butonları kendi hafif yüzeylerini kullanır.
+Açık temada `control-border`, varsayılan Mürdüm’de `surface` üzerinde 4,23:1, `page` üzerinde 3,88:1 ve `subtle` üzerinde 3,52:1 kontrast verir; `auditModeTokens` tüm 16 temada `surface` ve `page` üzerinde en az 3:1 kontrastı doğrular. Plan süre alanının çevresini stepper'ın `surface` zemini sağlar; +/- butonları kendi hafif yüzeylerini kullanır.
 
 ### Kayıtlı ve tahmini süre
 
 [Kayıtlı süre ve anlık tahmin](docs/rules/duration.md) görsel olarak şu rollerle ayrılır:
 
-- **Kayıtlı:** Daha koyu marka moru, `duration-recorded` (`#6554C0`).
-- **Tahmini:** Daha sakin, daha düşük doygunluklu lavanta, `duration-estimated`.
+- **Kayıtlı:** Daha koyu marka mürdümü, `duration-recorded` (`#8338A8`).
+- **Tahmini:** Daha yumuşak gül-mürdüm tonu, `duration-estimated`.
+- Diğer atmosferik temalarda kayıtlı ve tahmini dilimler komşu iki uyumlu tonla ayrılabilir; her iki ton da `surface-subtle` üzerinde en az 3:1 kontrastı korur.
 - Koyu temada `dark-duration-recorded` ve `dark-duration-estimated` kullanılır.
 - Süre çubuklarında kayıtlı ve tahmini bölümleri bitişik, kesintisiz iki düz tonla göster. Günün akışında lejant `Kayıtlı / Tahmini` etiketlerini gösterir. Toplam süre ana okumada yer alır; günlük süre ve hedef fare, klavye ve dokunmayla açılan tooltip'te sunulur.
 - Zemin ile anlamlı grafik bölümleri arasında en az **3:1** kontrast hedefle. Dolgu anlamları lejant etiketleriyle açıklanır.
@@ -264,6 +265,8 @@ Görsel kararlar bu belgede yönetilir. [Arayüz sahipleri](docs/architecture/ui
 
 | Alan | Yürütülen kaynak |
 | --- | --- |
+| Tema motoru, token kataloğu ve WCAG denetimi | [src/lib/theme/](src/lib/theme/index.ts) |
+| Görünüm seçici popover’ı | [theme-switch.css](src/components/shell/theme-switch.css) |
 | Semantik renkler, metin seçimi ve ortak odak | [globals.css](src/app/globals.css) |
 | Yerleşim, kartlar ve duyarlı kırılımlar | [pofis.css](src/app/pofis.css) |
 | Süre ve grafik görünümü | [current-contracts.css](src/app/current-contracts.css) |
@@ -275,7 +278,7 @@ Görsel kararlar bu belgede yönetilir. [Arayüz sahipleri](docs/architecture/ui
 | Bize Özel | [campaigns.css](src/components/campaigns/campaigns.css) |
 | Bildirimler | [settings.css](src/components/notifications/settings.css) |
 
-Renkler `light-dark()` ve semantik CSS değişkenlerinden gelir. `html[data-theme]` açık/koyu/sistem tercihini taşır. Geist Sans yerel paketten yüklenir. Statik görseller boyutları belirtilmiş standart `<img>` ile sunulur; Next görsel optimizasyonu kapalıdır. Ana giriş/panel Pofi görseli yüksek yükleme önceliği kullanır. Hareketler reduced-motion tercihine uyar.
+Renkler `light-dark()` ve semantik CSS değişkenlerinden gelir. `html[data-theme]` açık/koyu/sistem tercihini taşır; modüler tema altyapısı ([src/lib/theme/](src/lib/theme/index.ts)) bağımsız açık/koyu palet seçimlerini ve isteğe bağlı özel token geçersiz kılmalarını `pofis:appearance:v1` üzerinden ilk boyamadan önce `light-dark()` olarak uygular. Figtree yerel paketten yüklenir. Statik görseller boyutları belirtilmiş standart `<img>` ile sunulur; Next görsel optimizasyonu kapalıdır. Ana giriş/panel Pofi görseli yüksek yükleme önceliği kullanır. Hareketler reduced-motion tercihine uyar.
 
 ### Yerleşim
 
@@ -314,7 +317,7 @@ Yalnız güncel haftada gösterilen cetvelde açık ve izinli günler takvim sı
 
 ### Gezinme ve kontroller
 
-- **Görünüm ve gezinme:** Tema değiştirme düğmesi giriş ekranında, masaüstü yan menü başında ve mobil üst çubukta `Pofis.` logosunun karşısında tek konumda bulunur (`17 px` güneş/ay ikonu; girişte ve mobilde `40×40 px`, masaüstünde `36×36 px`, dokunmatikte `44×44 px`). Güneş açık, ay koyu görünümü belirtir; erişilebilir ad ve ipucu geçilecek görünümü söyler. Klavye odağı tema renginde belirgindir; tercih mevcut depolama sahibinde tutulur. Bağlı oturumda yan menü üstte tam sayfa geçişlerini (`Mesaim`, `Yıllık izin`, `Bize Özel`, `Bildirimler`), altında `Hızlı erişim` ayracıyla modal açan araçları (`Yemek menüsü`, `Mesai planı`) ve altta tek satırlık eylem bölmesini (`header-actions`) gösterir: masaüstünde güncelleme denetimi/bildirimi yanında simge biçimli **Bağlantıyı kes** düğmesi, web/demoda etiketli **Bağlantıyı kes** düğmesi yer alır ve çıkış eylemi yalnızca hover/odakta uyarı tonuna geçer.
+- **Görünüm ve gezinme:** Görünüm düğmesi giriş ekranında, masaüstü yan menü başında ve mobil üst çubukta `Pofis.` logosunun karşısında tek konumda bulunur (`17 px` güneş/ay ikonu ve aktif vurgu noktası; girişte ve mobilde `40×40 px`, masaüstünde `36×36 px`, dokunmatikte `44×44 px`). Tıklandığında arka planı karartmayan yerel `Görünüm` popover’ını (`popover="auto"`) açar: üstte `Sistem | Açık | Koyu` mod seçimi, altında seçili modun desteklediği temaları **Çift modlu** (8 — varsayılan **Mürdüm**) ve **Açık/Koyu temaya özel** (4+4) gruplarıyla 3 parçalı mini oda önizlemeleri olarak sunan 16 temalık katalog (`THEME_CATALOG`), isteğe bağlı **Açık ve koyu ayrı** anahtarı ve varsayılan dışında **Varsayılana dön** eylemi yer alır; değişiklikler canlı arka plan üzerinde anında önizlenir. Klavye odağı tema renginde belirgindir; tercihler `pofis:theme:v1` ve `pofis:appearance:v1` sahiplerinde tutulur. Bağlı oturumda yan menü üstte tam sayfa geçişlerini (`Mesaim`, `Yıllık izin`, `Bize Özel`, `Bildirimler`), altında `Hızlı erişim` ayracıyla modal açan araçları (`Yemek menüsü`, `Mesai planı`) ve altta tek satırlık eylem bölmesini (`header-actions`) gösterir: masaüstünde güncelleme denetimi/bildirimi yanında simge biçimli **Bağlantıyı kes** düğmesi, web/demoda etiketli **Bağlantıyı kes** düğmesi yer alır ve çıkış eylemi yalnızca hover/odakta uyarı tonuna geçer.
 - **Giriş:** kullanıcı adı ve boş parola alanının placeholder'ı 14 px/400 ağırlık ve doğal harf aralığı kullanır; placeholder rengi `muted` tokenıdır. Kullanıcı adı ve açığa çıkarılan parola aynı 14 px/400 metin stilini korur. Yazılmış gizli parolanın maskesindeki noktalar 12 px görünür ve aralıklıdır. Şifre alanının sağındaki göz düğmesi şifreyi gösterir/gizler. Başlangıçta ve form gönderildiğinde şifre gizlidir. Düğme mevcut ikon, tema ve klavye odağı dilini kullanır; erişilebilir adı yapacağı eylemi söyler. Oturum doğrulanırken alan ve düğme devre dışıdır.
 - **Beni hatırla:** yalnız Electron girişinde, şifre alanının altında seçilmemiş onay kutusu bulunur. Etiket şifrenin cihazda saklanacağını açıklar; güvenli saklama hatası formda gösterilir. Saklama ve yeniden giriş [oturum politikasındadır](docs/rules/session-policy.md#electronda-beni-hatırla).
 - **Hafta seçici:** aylık native popover, ayla kesişen pazartesi haftaları ve güncel hafta dışındayken `< | hafta | >` kontrollerinin yanında tek dokunuşluk **Bu haftaya dön** kısayolu. Gelecek haftalar kapalıdır; demo veri aralığıyla sınırlıdır. Seçim kapanır ve odağı tetikleyiciye döndürür.
