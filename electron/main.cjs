@@ -162,6 +162,8 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
       onUnexpectedExit: fail,
     });
     const serverReady = server.start();
+    // Keep any early startup rejection handled if synchronous setup below throws before await.
+    serverReady.catch(() => {});
     const preload = app.isPackaged ? join(__dirname, "..", "server", "preload.cjs")
       : join(__dirname, "..", ".next", "standalone", "preload.cjs");
     const runtimePath = app.isPackaged ? join(__dirname, "..", "server", "pofis-notifications.cjs")

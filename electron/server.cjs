@@ -56,7 +56,7 @@ async function stopProcessTree(child, { platform = process.platform, processGrou
   });
 }
 
-function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUnexpectedExit, port = PORT, timeoutMs = 30000, stopTimeoutMs = 2500 }) {
+function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUnexpectedExit, port = PORT, timeoutMs = 30000, stopTimeoutMs = 2500, mirrorStderr = process.env.POFIS_SMOKE_SERVER_STDERR === "1", onStderr = chunk => { try { process.stderr.write(`[pofis-server] ${String(chunk)}`); } catch {} } }) {
   let child;
   let exited = false;
   let exitPromise;
@@ -107,10 +107,13 @@ function createDesktopServer({ root, fork, sessionDirectory, planDirectory, onUn
       child = fork(join(__dirname, "server-entry.cjs"), [String(selectedPort)], {
         cwd: root,
         serviceName: "Pofis Sunucusu",
-        stdio: "ignore",
+        stdio: mirrorStderr ? ["ignore", "ignore", "pipe"] : "ignore",
         env: { ...process.env, NODE_ENV: "production", POFIS_SESSION_DIR: sessionDirectory, POFIS_PLAN_DIR: planDirectory,
           POFIS_PARENT_PID: String(process.pid), POFIS_DESKTOP_TOKEN: token, NEXT_TELEMETRY_DISABLED: "1" },
       });
+      if (mirrorStderr) {
+        child.stderr?.on?.("data", onStderr);
+      }
       exitPromise = new Promise(resolve => child.once("exit", () => { exited = true; resolve(); }));
       child.once("error", () => {
         failure = new Error(ui.desktop.serverStartFailed);

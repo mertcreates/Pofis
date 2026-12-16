@@ -26,6 +26,7 @@ async function run() {
   const appArgs = sourceMode ? [root] : [];
   const env = { ...process.env, PATH: target.platform === "win32" ? join(process.env.SystemRoot, "System32") : "/usr/bin:/bin:/usr/sbin:/sbin" };
   env.POFIS_TEST_BLOCK_ANALYTICS = "1";
+  env.POFIS_SMOKE_SERVER_STDERR = "1";
   delete env.ELECTRON_RUN_AS_NODE;
   const fromIndex = process.argv.indexOf("--from");
   const previous = fromIndex === -1 ? null : resolve(process.argv[fromIndex + 1]);
@@ -41,46 +42,135 @@ async function run() {
   let serverOrigin;
   let occupied;
   const launch = async (packageFolder = folder) => {
-    let output = "";
+    let outputHead = "";
+    let outputTail = "";
+    let outputTruncated = false;
+    let spawnError = null;
+    debugOrigin = undefined;
+    const appendOutput = chunk => {
+      const text = String(chunk);
+      if (!outputTruncated && outputHead.length + text.length <= 16384) {
+        outputHead += text;
+        return;
+      }
+      if (!outputTruncated) {
+        outputTruncated = true;
+        outputTail = outputHead.slice(4096) + text;
+        outputHead = outputHead.slice(0, 4096);
+      } else {
+        outputTail += text;
+      }
+      if (outputTail.length > 12288) outputTail = outputTail.slice(-12288);
+    };
+    const combinedOutput = () => (outputTruncated ? `${outputHead}\n...[truncated]...\n${outputTail}` : outputHead);
     const id = randomBytes(16).toString("hex");
     child = spawn(packageFolder === folder ? executable : join(packageFolder, target.executable),
       [...appArgs, `--user-data-dir=${profile}`, `--startup-id=${id}`, "--remote-debugging-port=0", "--inspect=127.0.0.1:0"],
       { env, cwd: packageFolder, windowsHide: false, stdio: ["ignore", "ignore", "pipe"] });
-    child.stderr.on("data", chunk => { output += chunk; });
-    child.on("error", error => { output += error.message; });
-    const address = await until(() => output.match(/DevTools listening on (ws:\/\/[^\s]+)/)?.[1]);
-    mainDebugUrl = await until(() => output.match(/Debugger listening on (ws:\/\/[^\s]+)/)?.[1]);
-    debugOrigin = address.replace(/^ws:/, "http:").split("/devtools/")[0];
-    const pageTarget = await until(async signal => {
-      const targets = await (await fetch(`${debugOrigin}/json/list`, { signal })).json();
-      return targets.find(target => target.type === "page" && target.url === `${ORIGIN}/`);
+    child.stderr.on("data", appendOutput);
+    child.on("error", error => {
+      spawnError = error;
+      appendOutput(error.message);
     });
-    cdp = await connect(pageTarget.webSocketDebuggerUrl);
-    // A CDP target URL can be assigned while its document is still about:blank.
-    await until(async () => {
-      const result = await cdp.send("Runtime.evaluate", {
-        expression: `location.origin === ${JSON.stringify(ORIGIN)} && document.readyState === 'complete' && !!document.body`,
-        returnByValue: true,
-      });
-      return result.result?.value === true;
-    });
-    const receipt = await until(() => readFile(join(profile, "launch-results", `${id}.json`), "utf8").then(JSON.parse, () => false));
-    assert.equal(receipt.status, "ready");
-    serverOrigin = receipt.origin;
-    const mainDebugger = await connect(mainDebugUrl);
+    const assertChildAlive = () => {
+      if (spawnError) throw spawnError;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`Pofis süreci beklenmeden kapandı (kod=${child.exitCode}, sinyal=${child.signalCode}).`);
+      }
+    };
+    let stage = "spawn";
     try {
-      mainWindowId = await until(async () => {
-        const state = await mainDebugger.send("Runtime.evaluate", {
-          expression: `(() => {
-            const { app, BrowserWindow } = process.mainModule.require('electron');
-            const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL() === ${JSON.stringify(`${ORIGIN}/`)});
-            return window && window.isVisible() && !window.isMinimized() && (process.platform !== 'darwin' || !app.isHidden()) ? window.id : false;
-          })()`, returnByValue: true,
+      stage = "devtools";
+      const address = await until(() => {
+        const match = combinedOutput().match(/DevTools listening on (ws:\/\/[^\s]+)/)?.[1];
+        if (match) return match;
+        assertChildAlive();
+        return false;
+      }, 30000, "Pofis açılışında DevTools adresi zaman aşımına uğradı.");
+      debugOrigin = address.replace(/^ws:/, "http:").split("/devtools/")[0];
+      stage = "debugger";
+      mainDebugUrl = await until(() => {
+        const match = combinedOutput().match(/Debugger listening on (ws:\/\/[^\s]+)/)?.[1];
+        if (match) return match;
+        assertChildAlive();
+        return false;
+      }, 30000, "Pofis açılışında ana süreç hata ayıklayıcı adresi zaman aşımına uğradı.");
+      stage = "page-target";
+      const pageTarget = await until(async signal => {
+        assertChildAlive();
+        const targets = await (await fetch(`${debugOrigin}/json/list`, { signal })).json();
+        return targets.find(target => target.type === "page" && target.url === `${ORIGIN}/`);
+      }, 30000, `Pofis açılışında ana pencere hedefi (${ORIGIN}/) zaman aşımına uğradı.`);
+      stage = "cdp-connect";
+      cdp = await connect(pageTarget.webSocketDebuggerUrl);
+      // A CDP target URL can be assigned while its document is still about:blank.
+      stage = "document-ready";
+      await until(async () => {
+        assertChildAlive();
+        const result = await cdp.send("Runtime.evaluate", {
+          expression: `location.origin === ${JSON.stringify(ORIGIN)} && document.readyState === 'complete' && !!document.body`,
+          returnByValue: true,
         });
-        assert.equal(state.exceptionDetails, undefined);
-        return state.result.value;
-      }, 30000, "Pofis açılışında pencere gizli veya küçültülmüş kaldı.");
-    } finally { mainDebugger.close(); }
+        return result.result?.value === true;
+      }, 30000, `Pofis açılışında ana sayfa yüklemesi (${ORIGIN}) zaman aşımına uğradı.`);
+      stage = "launch-receipt";
+      const receipt = await until(async () => {
+        const found = await readFile(join(profile, "launch-results", `${id}.json`), "utf8").then(JSON.parse, () => false);
+        if (found) return found;
+        assertChildAlive();
+        return false;
+      }, 30000, "Pofis açılış kaydı (launch-results) zaman aşımına uğradı.");
+      assert.equal(receipt.status, "ready", receipt.message || "Pofis açılış kaydı hazır değil.");
+      serverOrigin = receipt.origin;
+      stage = "window-visible";
+      const mainDebugger = await connect(mainDebugUrl);
+      try {
+        mainWindowId = await until(async () => {
+          assertChildAlive();
+          const state = await mainDebugger.send("Runtime.evaluate", {
+            expression: `(() => {
+              const { app, BrowserWindow } = process.mainModule.require('electron');
+              const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL() === ${JSON.stringify(`${ORIGIN}/`)});
+              return window && window.isVisible() && !window.isMinimized() && (process.platform !== 'darwin' || !app.isHidden()) ? window.id : false;
+            })()`, returnByValue: true,
+          });
+          assert.equal(state.exceptionDetails, undefined);
+          return state.result.value;
+        }, 30000, "Pofis açılışında pencere gizli veya küçültülmüş kaldı.");
+      } finally { mainDebugger.close(); }
+    } catch (error) {
+      if (child?.stderr && !child.stderr.readableEnded && (child.exitCode !== null || child.signalCode !== null)) {
+        await Promise.race([
+          new Promise(done => child.stderr.once("end", done)),
+          new Promise(done => setTimeout(done, 100)),
+        ]);
+      }
+      console.error(`[smoke launch diagnostics] stage=${stage} pid=${child?.pid ?? "none"} exitCode=${child?.exitCode ?? "null"} signalCode=${child?.signalCode ?? "null"} debugOrigin=${debugOrigin || "none"}`);
+      const receiptText = await readFile(join(profile, "launch-results", `${id}.json`), "utf8").catch(() => null);
+      if (receiptText !== null) console.error(`[smoke launch diagnostics] launch-results: ${receiptText}`);
+      if (debugOrigin && child && child.exitCode === null && child.signalCode === null) {
+        try {
+          const targets = await (await fetch(`${debugOrigin}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
+          console.error(`[smoke launch diagnostics] targets: ${targets.map(item => `${item.type}:${item.url}`).join(", ") || "(yok)"}`);
+        } catch (fetchError) {
+          console.error(`[smoke launch diagnostics] targets okunamadı: ${fetchError.message}`);
+        }
+      }
+      const stderrTail = combinedOutput().trim().slice(-4000);
+      console.error(`[smoke launch diagnostics] stderr:\n${stderrTail || "(boş)"}`);
+      if (target.platform === "darwin" && child?.pid && child.exitCode === null && child.signalCode === null) {
+        try {
+          const samplePath = join(profile, `sample-${child.pid}.txt`);
+          await promisify(execFile)("/usr/bin/sample", [String(child.pid), "1", "-file", samplePath], { timeout: 8000 });
+          const sample = await readFile(samplePath, "utf8");
+          const start = sample.indexOf("Call graph:");
+          console.error(`[smoke launch diagnostics] sample PID ${child.pid}:\n${sample.slice(start < 0 ? 0 : start).split("\n").slice(0, 65).join("\n")}`);
+        } catch (sampleError) {
+          console.error(`[smoke launch diagnostics] macOS sample alınamadı: ${sampleError.message}`);
+        }
+      }
+      throw error;
+    }
   };
   const evaluate = async expression => {
     const result = await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -119,8 +209,8 @@ async function run() {
     assert.equal(child.signalCode, null, "Pencere kapatması uygulamaya çıkış sinyali göndermemeli.");
     const quit = spawn(executable, [...appArgs, `--user-data-dir=${profile}`, "--pofis-quit"],
       { env, cwd: folder, windowsHide: true, stdio: "ignore" });
-    await until(() => quit.exitCode !== null || quit.signalCode !== null, 15000);
-    await until(() => child.exitCode !== null || child.signalCode !== null, 15000);
+    await until(() => quit.exitCode !== null || quit.signalCode !== null, 15000, "Pofis çıkış komutu zaman aşımına uğradı.");
+    await until(() => child.exitCode !== null || child.signalCode !== null, 15000, "Pofis ana süreci kapanış isteğinde zaman aşımına uğradı.");
     cdp.close();
     cdp = null;
     assert.equal(await fetch(`${serverOrigin}/api/health`, { signal: AbortSignal.timeout(500) }).then(() => true, () => false), false);
@@ -186,7 +276,7 @@ async function run() {
   let currentSessionRecord;
   let transitionPlanSaved = false;
   const checkTransition = async (currentPackage = false) => {
-    await until(() => evaluate("document.documentElement.dataset.theme === 'dark'"));
+    await until(() => evaluate("document.documentElement.dataset.theme === 'dark'"), 30000, "Geçiş kabulünde koyu tema uygulanmadı.");
     assert.equal(await evaluate("localStorage.getItem('pofis:theme:v1')"), "dark");
     assert.equal(await evaluate("localStorage.getItem('pofis:work-plans:v1')"), plan);
     assert.equal(await evaluate("localStorage.getItem('demo:pofis:work-plans:v1')"), demoPlan);
@@ -270,7 +360,7 @@ async function run() {
     assert.deepEqual(Buffer.from(await image.arrayBuffer()), await readFile(join(root, "public/pofi/pofi-mark-256.png")));
     assert.equal((await fetch(`${serverOrigin}/_next/image?url=%2Fpofi%2Fpofi-mark-256.png&w=256&q=75`)).status, 404);
     console.log("PASS: paketli görsel aynı baytlarla sunuluyor; görseller doğrudan yükleniyor.");
-    await until(() => evaluate("!!document.querySelector('input[name=username]') && !document.querySelector('input[name=username]').disabled"));
+    await until(() => evaluate("!!document.querySelector('input[name=username]') && !document.querySelector('input[name=username]').disabled"), 30000, "Pofis giriş ekranındaki kullanıcı adı alanı hazır olmadı.");
     assert.equal(await evaluate("typeof require + ':' + typeof process"), "undefined:undefined");
     assert.equal(await evaluate("typeof window.pofisScenario"), "undefined");
     assert.equal(await evaluate("typeof window.pofisUpdates"), "object");
@@ -295,7 +385,7 @@ async function run() {
     await evaluate("localStorage.setItem('desktop-smoke', 'persisted'); true");
     const second = spawn(executable, [...appArgs, `--user-data-dir=${profile}`],
       { env, cwd: folder, windowsHide: true, stdio: "ignore" });
-    await until(() => second.exitCode !== null || second.signalCode !== null, 10000);
+    await until(() => second.exitCode !== null || second.signalCode !== null, 10000, "Tek örnek kabulünde ikinci Pofis süreci kapanmadı.");
     assert.equal(child.exitCode, null);
     assert.equal((await fetch(`${ORIGIN}/api/health`)).headers.get("X-Pofis-Desktop"), identity);
     const targets = await (await fetch(`${debugOrigin}/json/list`)).json();
@@ -311,7 +401,7 @@ async function run() {
     };
     await checkFont();
     await cdp.send("Page.navigate", { url: `${ORIGIN}/demo` });
-    await until(() => evaluate("!!document.body && (!!document.querySelector('.dashboard') || document.body.innerText.includes('Kayıtlı süre'))"));
+    await until(() => evaluate("!!document.body && (!!document.querySelector('.dashboard') || document.body.innerText.includes('Kayıtlı süre'))"), 30000, "Pofis demo sayfası zaman aşımına uğradı.");
     await checkFont();
     // Open the actual native mini window, inspect its isolated renderer and exercise both IPC actions.
     const miniMain = await connect(mainDebugUrl);
@@ -412,7 +502,7 @@ async function run() {
     assert.equal(await evaluate("localStorage.getItem('desktop-smoke')"), "persisted");
     const fallbackIdentity = (await fetch(`${serverOrigin}/api/health`)).headers.get("X-Pofis-Desktop");
     const fallbackSecond = spawn(executable, [...appArgs, `--user-data-dir=${profile}`], { env, cwd: folder, windowsHide: true, stdio: "ignore" });
-    await until(() => fallbackSecond.exitCode !== null || fallbackSecond.signalCode !== null);
+    await until(() => fallbackSecond.exitCode !== null || fallbackSecond.signalCode !== null, 30000, "Alternatif portta ikinci Pofis süreci kapanmadı.");
     assert.equal((await fetch(`${serverOrigin}/api/health`)).headers.get("X-Pofis-Desktop"), fallbackIdentity);
     assert.equal(await (await fetch(ORIGIN)).text(), "another app");
     await close();
@@ -441,7 +531,7 @@ async function run() {
     await until(() => rm(profile, { recursive: true, force: true }).then(() => true, error => {
       if (error.code !== "EBUSY" && error.code !== "EPERM" && error.code !== "ENOTEMPTY") throw error;
       return false;
-    }), 10000);
+    }), 10000, "Smoke test profili temizlenemedi.");
   }
 }
 

@@ -6,7 +6,7 @@ const { tmpdir } = require("node:os");
 const { createServer } = require("node:net");
 const { createDesktopServer } = require("./server.cjs");
 
-async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200 } = {}) {
+async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200, mirrorStderr, onStderr } = {}) {
   const root = await mkdtemp(join(tmpdir(), "pofis-desktop-test-"));
   await copyFile(join(__dirname, "fixtures", "next.cjs"), join(root, "server.js"));
   const probe = createServer();
@@ -14,22 +14,44 @@ async function fixture(mode, run, { timeoutMs = 1800, stopTimeoutMs = 200 } = {}
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
   const exits = [];
+  const forkOptions = [];
   const fork = (_entry, args, options) => {
+    forkOptions.push(options);
     const emitter = new EventEmitter();
+    const pipeStderr = Array.isArray(options.stdio) && options.stdio[2] === "pipe";
     const proc = Bun.spawn([process.execPath, join(root, "server.js"), ...args], {
       cwd: options.cwd, env: { ...options.env, POFIS_DESKTOP_TEST_MODE: mode },
-      stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true, ipc() {},
+      stdin: "ignore", stdout: "ignore", stderr: pipeStderr ? "pipe" : "ignore", windowsHide: true, ipc() {},
     });
     emitter.pid = proc.pid;
     emitter.postMessage = message => { try { proc.send(message); } catch {} };
     emitter.kill = signal => { try { proc.kill(signal); } catch {} };
-    proc.exited.then(code => emitter.emit("exit", code));
+    let stderrDone = Promise.resolve();
+    if (pipeStderr && proc.stderr) {
+      emitter.stderr = new EventEmitter();
+      const decoder = new TextDecoder();
+      stderrDone = (async () => {
+        for await (const chunk of proc.stderr) {
+          emitter.stderr.emit("data", decoder.decode(chunk, { stream: true }));
+        }
+        const tail = decoder.decode();
+        if (tail) emitter.stderr.emit("data", tail);
+      })().catch(() => {});
+    }
+    proc.exited.then(async code => {
+      await stderrDone;
+      emitter.emit("exit", code);
+    });
     return emitter;
   };
-  const options = { root, fork, sessionDirectory: join(root, "sessions"), planDirectory: join(root, "work-plans"), port,
-    timeoutMs, stopTimeoutMs, onUnexpectedExit: error => exits.push(error) };
+  const options = {
+    root, fork, sessionDirectory: join(root, "sessions"), planDirectory: join(root, "work-plans"), port,
+    timeoutMs, stopTimeoutMs, onUnexpectedExit: error => exits.push(error),
+    ...(mirrorStderr !== undefined ? { mirrorStderr } : {}),
+    ...(onStderr !== undefined ? { onStderr } : {}),
+  };
   const server = createDesktopServer(options);
-  try { await run({ server, options, exits }); }
+  try { await run({ server, options, exits, forkOptions }); }
   finally {
     await server.stop();
     await rm(root, { recursive: true, force: true });
@@ -89,3 +111,17 @@ test.concurrent("kapanış mesajını ve SIGTERM'i yok sayan sunucuyu zorla kapa
   await server.stop();
   expect(() => process.kill(body.pid, 0)).toThrow();
 }), 15000);
+
+test.concurrent("yalnızca smoke istendiğinde sunucu stderr akışını açar ve hata çıktısını iletir", async () => {
+  await fixture("ok", async ({ server, forkOptions }) => {
+    await server.start();
+    expect(forkOptions[0].stdio).toBe("ignore");
+  });
+
+  const chunks = [];
+  await fixture("exit-stderr", async ({ server, forkOptions }) => {
+    await expect(server.start()).rejects.toThrow("23");
+    expect(forkOptions[0].stdio).toEqual(["ignore", "ignore", "pipe"]);
+    expect(chunks.join("")).toContain("pofis-test-stderr-marker");
+  }, { mirrorStderr: true, onStderr: chunk => chunks.push(String(chunk)) });
+});
