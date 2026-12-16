@@ -125,7 +125,7 @@ Beklenen sonuçlar [Planlama kurallarındaki](rules/week-schedule.md) örneklerd
 3. Bir günü iki saatle 7 saate sabitleyin, kalan günlerden birinde yalnız giriş belirleyin. Dağıtımdan önce diğer günlerin süreleri değişmemeli. Eşit dağıtım iki saati belirlenmiş günü korumalı ve uygun tek saatli günün karşı saatini güncellemeli. Aynı girdide son güne dağıtımı ve kapasite yetersizliğini de kontrol edin.
 4. Yeni hafta taslağına saat, izin ve dağıtım ekleyin. Sekme, modal ve sayfa yeniden açıldığında taslak geri gelmeli. Masaüstünde aynı hesabı yeniden açın ve başka hesabın taslağı görmediğini doğrulayın. **Hesabı sıfırla** sonrasında boş taslak yeniden yüklemede korunmalı. **Bu hafta** denemesinde **Bu haftaya uygula** seçili haftanın planını güncellemeden çıkmaz ve uygulandı mesajını gösterir; uygulanmayan Bu hafta denemesi modal kapanınca sona ermeli.
 5. Dar ekranda karttaki saatlerin, saat/dakika alanlarının ve temizleme düğmelerinin yatay taşma yapmadığını kontrol edin. Klavyeyle temizleme düğmelerine erişin ve alanların açık/kapalı durumunu doğrulayın.
-6. Hafta seçici WeekPicker geçmiş haftada **Bu haftaya dön**, Mesai planında **Mesai | Yarım izin | İzinli**, giriş–çıkış raporunda satır içi **İzinli işaretle / İzni kaldır**, [Yemek menüsünde](../src/components/meals/menu-modal.tsx) bugünün menüsü ve [Mini kartta](../src/components/mini/mini-dashboard.tsx) açık kapatma + Yenile düğmesi tarayıcıda ve birim testlerde ([hafta seçici](../src/components/dashboard/week-picker.test.tsx), [Mini kart](../src/components/mini/mini-dashboard.test.tsx), [yemek yanıtı](../src/lib/meals/response.test.ts), [yemek rotası](../src/server/meals-route.test.ts), [yemek modalı](../src/components/meals/menu-modal.test.tsx), [şehir tercihi](../src/data/meal-city.test.ts), [Planlama](../src/components/week-schedule-preview.test.tsx), [Rapor](../src/components/attendance/report-table.test.tsx)) doğrulanır.
+6. Hafta seçici WeekPicker geçmiş haftada **Bu haftaya dön**, Mesai planında **Mesai | Yarım izin | İzinli**, giriş–çıkış raporunda satır içi **İzinli işaretle / İzni kaldır**, [Yemek menüsünde](../src/components/meals/menu-modal.tsx) bugünün menüsü ve [Mini kartta](../src/components/mini/mini-dashboard.tsx) açık kapatma + Yenile düğmesi tarayıcıda ve birim testlerde ([Mini kart](../src/components/mini/mini-dashboard.test.tsx), [yemek yanıtı](../src/lib/meals/response.test.ts), [yemek rotası](../src/server/meals-route.test.ts), [yemek modalı](../src/components/meals/menu-modal.test.tsx), [şehir tercihi](../src/data/meal-city.test.ts), [Planlama](../src/components/week-schedule-preview.test.tsx), [Rapor](../src/components/attendance/report-table.test.tsx)) doğrulanır.
 
 ## Tarayıcı ve gerçek kaynak
 
@@ -193,15 +193,12 @@ Davranışın sahibi [masaüstü rehberi](desktop.md#pofi-mini-ve-macos-menü-ç
 
 | Kontrol | Kapsam |
 | --- | --- |
-| [Pencere](../electron/mini-window.test.cjs) | Gizli hazırlık, gösterme öncesi macOS uygulama odağı, tek yükleme/pencere, hızlı aç/kapat, sabitleme, sınırlar, yükleme/renderer hatasından toparlanma, IPC yetkisi ve kapanış |
-| [macOS pencere yarışı](../tests/local/mini-window-macos.test.cjs) | Gecikmiş odak kaybı, gerçek odak kaybı ve taşınan panelin ekran sınırı değişimindeki konumu; yalnız yerelde çalışır |
+| [Pencere](../electron/mini-window.test.cjs) | Gizli hazırlık, gösterme öncesi macOS uygulama odağı, tek yükleme/pencere, hızlı aç/kapat, sabitleme, sınırlar, gecikmiş odak kaybı ve taşınan panelin ekran sınırı değişimindeki konumu, yükleme/renderer hatasından toparlanma, IPC yetkisi ve kapanış |
 | [Tray ve menü](../electron/background.test.cjs) | macOS hızlı tıklama adaptörü, sağ tık, ana pencereye dönüş ve çıkış |
 | [PDKS yaşam döngüsü](../src/data/pdks-lifecycle.test.ts) | İzole React/Electron ortamında gizli hazırlık, istek paylaşımı, rapor/oturum yarışı ve yeniden yükleme; hafta ve hesap değişimi, başarısız işlemler, oturum bitişi ve dinleyici temizliği |
 | [Bildirim adaptörü](../src/desktop/install-notifications.test.ts), [plan depolama](../src/data/work-plans.test.ts), [saat](../src/data/clock.test.ts) | Pencereler arası rapor/plan aktarımı, oturum olayları ve görünürlüğe bağlı saat |
 | [Senaryo kabulü](../scripts/electron/scenario-acceptance.cjs) | Yerelde gerçek Electron'da sürüm, uygulama kökü ve simge; gizli hazırlık ve aynı pencerenin gösterilmesi, macOS'ta gizli uygulamadan Mini açılışı, tema/plan senkronizasyonu, sekiz mesai senaryosu, bağlantı/oturum toparlanması, native menü, sandbox ve kapanış |
 | [Smoke](../scripts/electron/smoke.cjs) | Mini açılışı, sabitleme, IPC köprüsü ve ana pencereye dönüş |
-
-macOS pencere yarışını yerelde `bun test ./tests/local/mini-window-macos.test.cjs` ile çalıştırın; bu kontrol sürüm akışına ve pakete dâhil değildir.
 
 Güncel paketle senaryo kabulünü çalıştırın:
 

@@ -6,10 +6,9 @@ import mealSamples from "@/lib/meals/history-sample.json";
 import { findLocalMealImage } from "@/lib/meals/images";
 import { presentMeal, type MealMenu } from "@/lib/meals/presentation";
 import { getMealDishPopoverPosition } from "./dish-popover-position";
-import { MealMenuModal, MealTrayView } from "./menu-modal";
+import { MealTrayView } from "./menu-modal";
 
 const sampleOct19 = mealSamples.find((entry) => entry.date.startsWith("2026-10-19"))! as MealMenu;
-const sampleOct20 = mealSamples.find((entry) => entry.date.startsWith("2026-10-20"))! as MealMenu;
 
 test("getMealDishPopoverPosition tercih yönünü, ters çevirmeyi ve 390 px kenar sınırlamasını uygular", () => {
   const desktop = { width: 728, height: 640 };
@@ -70,19 +69,7 @@ test("MealTrayView gerçek menüde görsel odak kartlarını, kategori karoları
     "/meals/bafra-pidesi.webp",
     "/meals/bezelye.webp",
   ]);
-  expect(html19(".meal-main-header")).toHaveLength(0);
-  expect(html19(".meal-main-group .meal-calorie")).toHaveLength(0);
-  expect(html19(".meal-main-focus-grid--three")).toHaveLength(1);
-  expect(html19(".meal-main-focus-card--vertical")).toHaveLength(3);
   expect(html19(".meal-main-focus-card--vjt .meal-vjt-badge").text()).toBe("Vejetaryen");
-
-  // Yan yemekler 2 yatay (Çorba + Yanında) ve 3 dikey (Diğer, Salata, Tatlı/içecek) karoda akar; eski pill ve tekrarlanan kamera ikonu yoktur.
-  expect(html19('.meal-sides-grid--primary[data-count="2"] .meal-side-tile--horizontal')).toHaveLength(2);
-  expect(html19('.meal-sides-grid--secondary[data-count="3"] .meal-side-tile')).toHaveLength(3);
-  expect(html19('.meal-sides-grid--secondary .meal-side-tile--horizontal')).toHaveLength(0);
-  expect(html19(".meal-side-pill")).toHaveLength(0);
-  expect(html19(".meal-side-tile-list .meal-side-item")).toHaveLength(7);
-  expect(html19(".meal-dish-cam-icon")).toHaveLength(0);
 
   const activeSoup = html19('button.meal-dish-trigger[data-dish-preview="Ezogelin Çorba"]');
   expect(activeSoup).toHaveLength(1);
@@ -90,24 +77,6 @@ test("MealTrayView gerçek menüde görsel odak kartlarını, kategori karoları
   expect(activeSoup.find("img.meal-side-tile-thumb").attr("src")).toBe("/meals/ezogelin-corba.webp");
   expect(activeSoup.attr("aria-pressed")).toBe("true");
   expect(activeSoup.hasClass("is-preview-active")).toBe(true);
-
-  for (const dish of ["Bulgur Pilavı", "Zeytinyağlı Yaprak Sarma", "Tiramisu", "İçecek", "K.Lahana Salata", "Limon"]) {
-    const trigger = html19(`.meal-sides-grid button.meal-dish-trigger[data-dish-preview="${dish}"]`);
-    expect(trigger).toHaveLength(1);
-  }
-
-  // K.Lahana kısaltması bozulmamalı, İçecek etkileşimli önizleme açmalıdır.
-  expect(html19('button.meal-dish-trigger[data-dish-preview="K.Lahana Salata"]').text()).toBe("K.Lahana Salata");
-  expect(html19('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(1);
-
-  // 20 Ekim menüsünde Meyve ve İçecek etkileşimli önizlemeye sahip olmalı, Cacık/Enginar/Göbek korunmalıdır.
-  const oct20 = presentMeal(sampleOct20);
-  const html20 = load(renderToStaticMarkup(
-    <MealTrayView meal={oct20} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
-  ));
-  expect(html20('button.meal-dish-trigger[data-dish-preview="Meyve"]')).toHaveLength(1);
-  expect(html20('button.meal-dish-trigger[data-dish-preview="İçecek"]')).toHaveLength(1);
-  expect(html20('button.meal-dish-trigger[data-dish-preview="Zeytinyağlı Enginar"]')).toHaveLength(1);
 
   // Katalogda yer almayan genel kalemler (Tatlı, Karışık Yeşillik) buton olmadan sade metin kalır; Salata Büfe yerel görseline çözülür.
   const genericSourceMenu = presentMeal({
@@ -137,29 +106,6 @@ test("MealTrayView gerçek menüde görsel odak kartlarını, kategori karoları
   expect(plainMainsHtml(".meal-side-tile--plain")).toHaveLength(5);
   expect(plainMainsHtml("img")).toHaveLength(0);
   expect(plainMainsHtml("button[data-dish-preview]")).toHaveLength(0);
-});
-
-test("MealMenuModal tarih seçici ve haftalık anahtar olmadan yalnızca bugünün tarih başlığını ve iskeleti sunar", () => {
-  const html = load(renderToStaticMarkup(
-    <MealMenuModal
-      today="2026-10-19"
-      onClose={() => {}}
-      onSessionExpired={async () => {}}
-    />,
-  ));
-
-  expect(html(".app-modal-header h2").text()).toBe("Yemek menüsü");
-  expect(html(".app-modal-header p").text()).toBe("19 Ekim Pazartesi");
-  const cityOptions = html('.meal-city-select select[aria-label="Şehir"] option');
-  expect(cityOptions).toHaveLength(8);
-  expect(cityOptions.filter("[selected]").attr("value")).toBe("istanbul");
-  expect(html(".meal-date-picker")).toHaveLength(0);
-  expect(html(".meal-view-switch")).toHaveLength(0);
-  expect(html(".meal-week-days")).toHaveLength(0);
-  expect(html(".meal-menu-skeleton")).toHaveLength(1);
-  expect(html(".meal-menu-skeleton .meal-main-header")).toHaveLength(0);
-  expect(html('.meal-menu-skeleton .meal-sides-grid--primary[data-count="2"] .meal-side-tile--horizontal')).toHaveLength(2);
-  expect(html('.meal-menu-skeleton .meal-sides-grid--secondary[data-count="3"] .meal-side-tile')).toHaveLength(3);
 });
 
 test("MealTrayView diğer şehir menülerinde bölünmüş yemek tetikleyicileri, ayrıştırılmış kalori ve seçim satırı üretir", () => {

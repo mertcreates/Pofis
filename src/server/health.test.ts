@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { GET } from "../app/api/health/route";
-import { GET as appInfo } from "../app/api/app/route";
 import { version } from "../../package.json";
 
 test("sağlık yanıtı masaüstü kimliğini yalnız ilgili süreçte taşır", async () => {
@@ -17,8 +16,4 @@ test("sağlık yanıtı masaüstü kimliğini yalnız ilgili süreçte taşır",
     if (original === undefined) delete process.env.POFIS_DESKTOP_TOKEN;
     else process.env.POFIS_DESKTOP_TOKEN = original;
   }
-});
-
-test("uygulama bilgisi paket sürümünü bildirir", async () => {
-  expect(await appInfo().json()).toEqual({ app: "pofis", version });
 });

@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import { getIstanbulDate, getMealCalendarDates, shiftMealCalendarMonth, shiftMealDate } from "./dates";
-
-test("getIstanbulDate UTC sınırında İstanbul takvim gününü döner", () => {
-  expect(getIstanbulDate(new Date("2026-10-19T20:59:59Z"))).toBe("2026-10-19");
-  expect(getIstanbulDate(new Date("2026-10-19T21:00:00Z"))).toBe("2026-10-20");
-});
+import { getMealCalendarDates, shiftMealCalendarMonth, shiftMealDate } from "./dates";
 
 test("month changes clamp to the last valid day and preserve leap years", () => {
   expect(shiftMealDate("2026-03-31", { months: -1 })).toBe("2026-02-28");

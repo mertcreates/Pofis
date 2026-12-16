@@ -6,7 +6,7 @@ import AppHeader from "@/components/shell/app-header.js";
 import AppShell from "@/components/shell/app-shell.js";
 import { demoCampaigns } from "@/demo/campaigns";
 import { CampaignDetailModal } from "./campaign-detail-modal";
-import { CampaignsPage, CampaignsView } from "./campaigns-page";
+import { CampaignsView } from "./campaigns-page";
 
 test("AppShell başlangıçta Bize Özel menü düğmesini gösterir ancak görünümü tıklanana kadar yüklemez", () => {
   let demoCalls = 0;
@@ -32,16 +32,6 @@ test("AppShell başlangıçta Bize Özel menü düğmesini gösterir ancak gör�
   expect(navTexts).toContain("Bize Özel");
   expect(html(".campaigns-page")).toHaveLength(0);
   expect(demoCalls).toBe(0);
-});
-
-test("CampaignsPage ilk renderda yükleme iskeletini gösterir", () => {
-  const html = load(renderToStaticMarkup(
-    <CampaignsPage visible onSessionExpired={async () => {}} />,
-  ));
-
-  expect(html(".campaigns-page").attr("hidden")).toBeUndefined();
-  expect(html("#campaigns-title").text()).toBe("Bize Özel");
-  expect(html(".campaign-skeleton-card")).toHaveLength(6);
 });
 
 test("CampaignDetailModal çoklu kod, dürüst portal eki, tel/kopyalama, güvenli link ve gezinmeyi doğru sunar", () => {

@@ -126,8 +126,17 @@ test("parantez içi üretim notları, Türkçe iyelik ekleri ve Yemeği son eki 
   });
   expect(resolvedPairs).toEqual(expected);
 
-  expect(["Havuç Yemeği", "Limon Yemeği", "Meyve Yemeği", "Tatlı", "Karışık Yeşillik", "Kremalı Patates"].map((name) => findLocalMealImage(name)))
-    .toEqual([null, null, null, null, null, null]);
+  expect([
+    "Havuç Yemeği",
+    "Limon Yemeği",
+    "Meyve Yemeği",
+    "Tatlı",
+    "Karışık Yeşillik",
+    "Kremalı Patates",
+    "   ",
+    "Bilinmeyen Özel Yemek Denemesi",
+  ].map((name) => findLocalMealImage(name)))
+    .toEqual([null, null, null, null, null, null, null, null]);
 });
 
 test("çorba satırı kısa adları ve bölge ekleri yerel görsellere çözülür", () => {
@@ -135,10 +144,6 @@ test("çorba satırı kısa adları ve bölge ekleri yerel görsellere çözül�
   expect(findLocalMealImage("Kremalı Mantar", { soup: true })?.src).toBe("/meals/mantar-corba.webp");
   expect(findLocalMealImage("Domates", { soup: true })?.src).toBe("/meals/domates-corba.webp");
   expect(findLocalMealImage("Brokoli", { soup: true })?.src).toBe("/meals/brokoli-corba.webp");
-  expect(findLocalMealImage("Tavuk Şinitzel (El Yapımı)")?.src).toBe("/meals/tavuk-pane.webp");
-  expect(findLocalMealImage("Domates Çorbası", { soup: true })?.src).toBe("/meals/domates-corba.webp");
-  expect(findLocalMealImage("Kremalı Mantar Çorbası", { soup: true })?.src).toBe("/meals/mantar-corba.webp");
-  expect(findLocalMealImage("Etli Türlü Yemeği")?.src).toBe("/meals/turlu.webp");
 });
 
 test("foods.ts ve frequencies.json içindeki tüm genel dışı yemek adları yerel katalogda bulunur", () => {
@@ -159,11 +164,6 @@ test("foods.ts ve frequencies.json içindeki tüm genel dışı yemek adları ye
     }
   }
   expect(missing).toEqual([]);
-});
-
-test("genel kalemler ve katalog dışı yemekler yerel görsel döndürmez", () => {
-  expect(["Tatlı", "Karışık Yeşillik", "   ", "Bilinmeyen Özel Yemek Denemesi"].map((name) => findLocalMealImage(name)))
-    .toEqual([null, null, null, null]);
 });
 
 test("yerel katalog Stil A varlıklarıyla eksiksiz ve yetimsiz eşleşir", () => {

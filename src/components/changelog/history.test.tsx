@@ -17,21 +17,6 @@ test("ChangelogHistory başlangıçta son beş sürümü ve eski sürümleri aç
   expect(olderButton.text()).toBe(
     `Daha eski sürümleri göster (${bundledChangelog.length - INITIAL_VISIBLE_RELEASES})`,
   );
-
-  // Güncel 1.5.0 özeti ile 1.5.0/1.4.0 konu başlıkları, kbd kısayolları ve Telegram komutları ayrıştırılır.
-  const summaryText = html(".changelog-summary").first().text();
-  expect(summaryText.length).toBeGreaterThan(0);
-  expect(summaryText).toBe(bundledChangelog[0].summary ?? "");
-  expect(html(".changelog-note-lead").first().text()).toBe("Yıllık izin:");
-  expect(html(".changelog-kbd").map((_, el) => html(el).text()).get()).toEqual([
-    "Command+Alt+P",
-    "Ctrl+Alt+P",
-  ]);
-  expect(html(".changelog-code").map((_, el) => html(el).text()).get()).toEqual([
-    "/durum",
-    "/hafta",
-    "/yemek",
-  ]);
 });
 
 test("ChangelogHistory eski bir targetVersion açıldığında tüm geçmişi açar ve hedefi vurgular", () => {

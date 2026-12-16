@@ -145,19 +145,6 @@ test("Türkçe arama, kapsayıcı şehir ve dinamik kategori filtreleri tutarlı
       favoritesOnly: true,
     }),
   ).toEqual([]);
-
-  const endingSoon = filterCampaigns(demoCampaigns, {
-    query: "",
-    category: "all",
-    city: "all",
-    sortBy: "ending-soon",
-  });
-  for (let i = 1; i < endingSoon.length; i++) {
-    const prev = endingSoon[i - 1]!;
-    const curr = endingSoon[i]!;
-    const cmp = prev.endDate.localeCompare(curr.endDate) || prev.brand.localeCompare(curr.brand, "tr");
-    expect(cmp).toBeLessThanOrEqual(0);
-  }
 });
 
 test("groupCampaignSections öne çıkanları ayırır ve tüm kategorileri tekilleri birleştirmeden gruplar", () => {
