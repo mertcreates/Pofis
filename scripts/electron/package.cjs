@@ -4,7 +4,7 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { platformTarget } = require("../../electron/platform.cjs");
 const { versionParts } = require("../../electron/release-manifest.cjs");
-const { rebrandMacBundle, signMacBundle } = require("./macos.cjs");
+const { rebrandMacBundle, signMacBundle, buildNotificationPermission } = require("./macos.cjs");
 const { prepareIcons } = require("./icons.cjs");
 const { assertPortableStandalone } = require("./standalone.cjs");
 
@@ -81,6 +81,7 @@ async function prepare(arch = process.arch, platform = process.platform) {
     mkdir(join(payload, "electron"), { recursive: true }),
     mkdir(join(payload, "public", "pofi"), { recursive: true }),
   ]);
+  if (target.platform === "darwin") await buildNotificationPermission(join(payload, "electron"), target.arch);
   const electronFiles = ["main.cjs", "scenarios.cjs", "ui-text.cjs", "background.cjs", "mini-window.cjs", "menu-clock.cjs", "login-item.cjs", "taskbar-progress.cjs", "transport.cjs", "server.cjs", "server-entry.cjs", "startup.cjs", "platform.cjs", "release-manifest.cjs", "updates.cjs", "update-bridge.cjs", "external-links.cjs", "permissions.cjs", "acceptance-network.cjs"];
   await Promise.all([
     ...["LICENSE", "ASSET-LICENSE.md"].map(file => copyFile(join(root, file), join(payload, file))),

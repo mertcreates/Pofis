@@ -4,7 +4,7 @@ import { createNotificationStore, emptyNotificationAccount, type NotificationAcc
 import { changeWeekPlan, emptyWorkPlans } from "@/domain/rules/work-plan";
 import { defaultNotificationPreferences, type NotificationGoal } from "@/domain/rules/notifications";
 import type { AnnualLeaveSnapshotResult } from "./telegram-commands";
-import type { NotificationReport, NotificationSession, NotificationStatus } from "./notification-contract";
+import type { NativePermission, NotificationReport, NotificationSession, NotificationStatus } from "./notification-contract";
 import { createTelegram, DeliveryError } from "./telegram";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -152,7 +152,9 @@ function fixture() {
     async save(id, value) { records.set(id, structuredClone(value)); },
   };
   const deps = {
-    store, now: () => clock, nativeSupported: true, secureStorageAvailable: () => true,
+    store, now: () => clock, nativeSupported: true,
+    readNativePermission: undefined as (() => Promise<NativePermission>) | undefined,
+    secureStorageAvailable: () => true,
     async readSession() { return identity; },
     async readReport() {
       reports++; if (offline) throw new Error("offline");
@@ -170,6 +172,41 @@ function fixture() {
     time: (value: string) => { clock = at(value); }, offline: () => { offline = true; },
     identity: (value: NotificationSession | null) => { identity = value; }, reports: () => reports };
 }
+
+test("macOS izin kapalıyken denemeyi ve kaydı engeller, Telegram devam eder ve izin açılınca geçerli bildirim gider", async () => {
+  const f = fixture();
+  await f.runtime.sync(plans);
+  await f.runtime.connectTelegram({});
+  await f.enable();
+  await f.runtime.refresh();
+  f.deps.readNativePermission = async () => "denied";
+  await expect(f.runtime.test("native")).rejects.toThrow("Bildirim izni kapalı.");
+  expect(f.runtime.status().nativePermission).toBe("denied");
+  f.time("16:50:00"); await f.runtime.tick();
+  expect(f.sent).toEqual(["telegram"]);
+  expect(f.records.get("a".repeat(64))?.deliveries["2026-10-21:approaching:native"]).toBeUndefined();
+  f.deps.readNativePermission = async () => "authorized";
+  f.time("16:50:10"); await f.runtime.tick();
+  expect(f.sent).toEqual(["telegram", "native"]);
+  await f.runtime.test("native");
+  expect(f.sent).toEqual(["telegram", "native", "native"]);
+});
+
+test("macOS izin yanıtı beklerken çıkış yapılırsa bildirim gönderilmez", async () => {
+  const f = fixture();
+  await f.runtime.sync(plans);
+  f.deps.readNativePermission = async () => "undetermined";
+  await expect(f.runtime.test("native")).rejects.toThrow("bildirim isteğine yanıt ver");
+  f.deps.readNativePermission = async () => { throw new Error("private system error"); };
+  await expect(f.runtime.test("native")).rejects.toThrow("Bildirim izni kontrol edilemedi");
+  const permission = Promise.withResolvers<NativePermission>();
+  f.deps.readNativePermission = () => permission.promise;
+  const pending = f.runtime.test("native");
+  f.runtime.pause();
+  permission.resolve("authorized");
+  await expect(pending).rejects.toThrow();
+  expect(f.sent).toEqual([]);
+});
 
 test("Telegram bekleme taşması disk kaydını bozmaz ve erken göndermez", async () => {
   for (const seconds of [1e306]) {

@@ -139,7 +139,7 @@ const webStatus: NotificationStatus = {
   secureStorageAvailable: false, lastRefreshAt: null, refreshError: "", recordError: "", deliveryErrors: {},
 };
 
-type FeedbackTarget = "save" | NotificationChannel;
+type FeedbackTarget = "save" | "settings" | NotificationChannel;
 type Feedback = { kind: "success" | "error"; message: string };
 
 export function NotificationSettings({ source, visible }: {
@@ -179,6 +179,21 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
   const lastSyncedPrefs = useRef(JSON.stringify(status.preferences));
   const changed = JSON.stringify(preferences) !== JSON.stringify(status.preferences);
   const disabled = !!busy || !status.active || !actions;
+  const checkPermission = status.nativePermission !== undefined;
+  const permissionDenied = status.nativePermission === "denied";
+  const openSettings = actions?.openNotificationSettings;
+  useEffect(() => {
+    if (!visible || !checkPermission || !actions?.refreshNativePermission) return;
+    const refresh = () => {
+      setFeedback(current => current.native || current.settings ? { ...current, native: undefined, settings: undefined } : current);
+      void actions.refreshNativePermission?.().catch(() => {
+        setFeedback(current => ({ ...current, native: { kind: "error", message: ui.notificationErrors.nativePermissionUnknown } }));
+      });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [visible, checkPermission, actions]);
   useEffect(() => {
     const incoming = JSON.stringify(status.preferences);
     if (incoming === lastSyncedPrefs.current) return;
@@ -195,7 +210,7 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
     setFeedback(current => ({ ...current, [target]: undefined }));
     try {
       await operation();
-      setFeedback(current => ({ ...current, [target]: { kind: "success", message: success } }));
+      if (success) setFeedback(current => ({ ...current, [target]: { kind: "success", message: success } }));
     } catch (error) {
       const message = error instanceof Error ? error.message : ui.notifications.actionFailed;
       setFeedback(current => ({ ...current, [target]: { kind: "error", message } }));
@@ -512,11 +527,15 @@ function NotificationForm({ status, connectionError, actions, mode, visible }: {
         <h2 id="channels-title">{ui.notifications.channelsTitle}</h2>
         <div className="notification-channel notification-native-channel">
           <div className="notification-channel-info"><h3>{ui.notifications.native}</h3><span>{status.nativeSupported ? ui.notifications.thisDevice : ui.notifications.unsupported}</span></div>
-          <button className="text-button" type="button" disabled={disabled || !status.nativeSupported}
+          {permissionDenied && openSettings ? <button className="text-button" type="button" disabled={disabled}
+            aria-describedby="notification-native-feedback"
+            onClick={() => void perform("settings", "open-settings", openSettings, "")}>{ui.notifications.openNotificationSettings}</button>
+          : <button className="text-button" type="button" disabled={disabled || !status.nativeSupported}
             aria-busy={busy === "test-native"} aria-describedby="notification-native-feedback"
-            onClick={() => void test("native")}>{busy === "test-native" ? ui.notifications.sending : ui.notifications.testNative}</button>
+            onClick={() => void test("native")}>{busy === "test-native" ? ui.notifications.sending : ui.notifications.testNative}</button>}
           <ActionFeedback id="notification-native-feedback" result={feedback.native}
-            deliveryError={busy === "test-native" ? undefined : status.deliveryErrors.native} />
+            deliveryError={permissionDenied ? (feedback.settings?.message ?? ui.notificationErrors.nativeDenied)
+              : busy === "test-native" ? undefined : status.deliveryErrors.native} />
         </div>
         <div className="notification-channel notification-telegram-channel">
           <div className="notification-channel-info"><h3>{ui.notifications.telegram}</h3><span>{status.telegram.connected ? status.telegram.label : ui.notifications.disconnected}</span></div>

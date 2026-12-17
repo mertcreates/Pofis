@@ -17,7 +17,7 @@ import { readReportResponse } from "@/data/report-response";
 import type { WorkPlans } from "@/domain/rules/work-plan";
 import { createNotificationReportEvaluator, type DesktopProgressSnapshot } from "./notification-report";
 import type { NotificationStore, NotificationAccount } from "./notification-store";
-import type { NotificationSession, NotificationReport, NotificationStatus } from "./notification-contract";
+import type { NativePermission, NotificationSession, NotificationReport, NotificationStatus } from "./notification-contract";
 import { DeliveryError, type TelegramCredentials, type TelegramPollResult } from "./telegram";
 import {
   formatTelegramHelpReply,
@@ -48,6 +48,7 @@ type Dependencies = {
   onExpired?(): void;
   onUnavailable?(): void;
   nativeSupported: boolean;
+  readNativePermission?(): Promise<NativePermission>;
   secureStorageAvailable(): boolean;
   seal(value: TelegramCredentials): string | Promise<string>;
   unseal(value: string): TelegramCredentials | Promise<TelegramCredentials>;
@@ -113,9 +114,23 @@ export function createNotificationRuntime(deps: Dependencies) {
     return report.from === weekStart(today) && report.to >= today ? report : null;
   }
 
+  let nativePermission: NativePermission | undefined = deps.readNativePermission ? "unknown" : undefined;
+  let permissionCheck: Promise<NativePermission> | undefined;
+  async function refreshNativePermission() {
+    if (!deps.readNativePermission) return;
+    // Settings focus and a scheduled reminder can ask for the same system state.
+    permissionCheck ??= deps.readNativePermission().catch(() => "unknown" as const)
+      .finally(() => { permissionCheck = undefined; });
+    const next = await permissionCheck;
+    if (nativePermission !== next) {
+      nativePermission = next;
+      deps.onChange(status());
+    }
+    return next;
+  }
   function status(): NotificationStatus {
     return { active: session !== null, preferences: account?.preferences ?? defaultNotificationPreferences(),
-      telegram: { connected: !!credentials, label: credentials?.label ?? "" }, nativeSupported: deps.nativeSupported,
+      telegram: { connected: !!credentials, label: credentials?.label ?? "" }, nativeSupported: deps.nativeSupported, nativePermission,
       secureStorageAvailable: deps.secureStorageAvailable(), lastRefreshAt, refreshError, recordError, deliveryErrors: { ...deliveryErrors } };
   }
   const publishGoal = (goal = reportEvaluator.goal(activeWeekReport(), plans, now())) => deps.onGoal?.(goal);
@@ -533,6 +548,12 @@ export function createNotificationRuntime(deps: Dependencies) {
           const key = `${event.key}:${channel}`;
           const previous = account.deliveries[key];
           if (previous && (previous.state !== "failed" || previous.attempts >= NOTIFICATION_POLICY.maxAttempts || previous.retryAt > now())) continue;
+          if (channel === "native" && deps.readNativePermission) {
+            const permission = await refreshNativePermission();
+            if (current.generation !== generation || !session || session.expiresAt <= now() ||
+                (account.preferencesRevision ?? 0) !== current.preferencesRevision) return;
+            if (permission !== "authorized") break;
+          }
           const attempts = (previous?.attempts ?? 0) + 1;
           await persist(value => {
             if ((value.preferencesRevision ?? 0) !== current.preferencesRevision) return value;
@@ -642,7 +663,7 @@ export function createNotificationRuntime(deps: Dependencies) {
     }
   }
   const implementation = {
-    status, sync, pause, refresh, tick,
+    status, sync, pause, refresh, tick, refreshNativePermission,
     async resume() {
       eligibleSince = now();
       lastHeartbeatAt = 0;
@@ -723,10 +744,17 @@ export function createNotificationRuntime(deps: Dependencies) {
       delete deliveryErrors.telegram; publish(); return status();
     },
     async test(channel: NotificationChannel) {
-      requireAccount();
+      const current = requireAccount();
       if (channel !== "native" && channel !== "telegram") throw new Error(ui.notificationErrors.invalidChannel);
       if (channel === "native") {
         if (!deps.nativeSupported) throw new Error(ui.notificationErrors.nativeUnsupported);
+        if (deps.readNativePermission) {
+          const permission = await refreshNativePermission();
+          if (requireAccount().generation !== current.generation) throw new NotificationAccountChanged(ui.notificationErrors.accountChanged);
+          if (permission === "denied") throw new Error(ui.notificationErrors.nativeDenied);
+          if (permission === "undetermined") throw new Error(ui.notificationErrors.nativeUndetermined);
+          if (permission !== "authorized") throw new Error(ui.notificationErrors.nativePermissionUnknown);
+        }
         await deps.sendNative(ui.notificationMessages.testTitle, ui.notificationMessages.nativeTestBody);
       } else {
         if (!credentials) throw new Error(ui.notificationErrors.telegramRequired);

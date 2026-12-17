@@ -15,6 +15,7 @@ async function build() {
     child.once("error", reject);
     child.once("exit", code => code === 0 ? resolve() : reject(new Error(`Next.js derlemesi başarısız (${code}).`)));
   });
+  if (process.platform === "darwin") await require("./macos.cjs").buildNotificationPermission(join(root, ".next"), process.arch);
   const standalone = join(root, ".next", "standalone");
   const [, , , copied] = await Promise.all([
     require("./build-notifications.cjs").buildNotifications(standalone),

@@ -338,7 +338,17 @@ if (!app.requestSingleInstanceLock() || process.argv.includes("--pofis-quit")) {
         callback({ cancel: blockAnalytics });
       });
     }
-    notifications = installDesktopNotifications({ app, ipcMain, session: session.defaultSession,
+    const nativeSettings = process.platform === "darwin" ? {
+      read: () => new Promise(resolve => {
+        const readPermission = require(join(app.isPackaged ? __dirname : join(__dirname, "..", ".next"), "notification-permission.node"));
+        const timeout = setTimeout(() => resolve("unknown"), 3000);
+        readPermission(state => { clearTimeout(timeout); resolve(state); });
+      }),
+      open: () => shell.openExternal(process.getSystemVersion().startsWith("12.")
+        ? "x-apple.systempreferences:com.apple.preference.notifications"
+        : "x-apple.systempreferences:com.apple.Notifications-Settings.extension"),
+    } : undefined;
+    notifications = installDesktopNotifications({ app, ipcMain, session: session.defaultSession, nativeSettings,
       Notification, safeStorage, powerMonitor, getWindow: () => window, getMiniWindow: () => mini.getWindow(), origin: ORIGIN,
       fetchOrigin: scenario ? ORIGIN : serverOrigin, bypassCustomProtocolHandlers: !scenario, showWindow,
       onGoal: goal => background?.setGoal(goal),

@@ -59,6 +59,12 @@ macOS durum yanıtındaki güvenli saklama alanı Keychain desteğini belirtir; 
 
 Gönderilen içerik bildirim başlığıyla hesaplanan çıkış saatini, günlük menüyü ve kullanıcının kendi sohbetinden `/izin` istendiğinde kalan izin bakiyesiyle yaklaşan izin tarihlerini taşıyan kısa metindir. Telegram'a PDKS kullanıcı adı, parola, kaynak çerezi, sicil veya raporun tamamı gönderilmez.
 
+## macOS bildirim izni
+
+Electron ilk izin isteğini yönetir. [Pofis ana süreci](../../electron/main.cjs) [yerel modül](../../electron/notification-permission.m) üzerinden kendi bildirim iznini okur. Bildirimler açıldığında, pencere yeniden odaklandığında ve gönderim öncesinde izin güncellenir. İzin kapalıysa **Bildirim izni kapalı.** uyarısı ve **Bildirim ayarlarını aç** eylemi görünür. Eylem yalnız ana pencereden sistemin Bildirimler bölümünü açar.
+
+İzin reddedilmişse, yanıt bekleniyorsa veya okunamıyorsa masaüstü gönderimi başlamaz ve deneme başarılı sayılmaz. Zamanlanmış bildirim kayıt veya deneme hakkı tüketmez. Sonraki kontrolde izin verilmişse yalnız hâlâ geçerli olaylar gönderilir. Telegram ve kayıtlı tercihler değişmez. İzin açıkken sistemin isteği kabul etmesi, Odak veya banner ayarları nedeniyle bildirimin ekranda göründüğünü garanti etmez.
+
 ## Sunum ve uygulama kimliği
 
 İşlem geri bildirimi kendi eyleminin yanında gösterilir: tercih kaydı kaydetme satırında, masaüstü ve Telegram deneme/bağlantı sonuçları ilgili kanal satırında yer alır. Başarı mesajları beş saniye sonra kaybolur; hatalar yeniden denemeye kadar kalır. Arka plan gönderim hataları da kendi kanalında görünür. İşlem sürerken ilgili eylem bekleme metni gösterir. Sonuçlar kalıcı canlı durum alanlarıyla duyurulur; kurulum hataları Telegram modalında kalır. Bağlantı/oturum hataları sayfanın üstünde gösterilir.

@@ -44,6 +44,15 @@ async function rebrandMacBundle(bundle, version, icon) {
   }
 }
 
+async function buildNotificationPermission(output, arch, run = execute) {
+  const cpu = arch === "x64" ? "x86_64" : "arm64";
+  await run("/usr/bin/xcrun", ["clang", "-arch", cpu, "-mmacosx-version-min=12.0",
+    "-bundle", "-undefined", "dynamic_lookup", "-fobjc-arc", "-fblocks",
+    "-framework", "Foundation", "-framework", "UserNotifications",
+    "-I", require("node-api-headers").include_dir,
+    join(__dirname, "../../electron/notification-permission.m"), "-o", join(output, "notification-permission.node")]);
+}
+
 async function signMacBundle(bundle, run = execute) {
   const magic = new Set([0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe,
     0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca]);
@@ -82,4 +91,4 @@ async function signMacBundle(bundle, run = execute) {
   await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
 }
 
-module.exports = { rebrandMacBundle, signMacBundle };
+module.exports = { rebrandMacBundle, signMacBundle, buildNotificationPermission };

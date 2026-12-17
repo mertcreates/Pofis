@@ -68,6 +68,8 @@ if (process.versions.electron) {
     installUpdateBridge({ ipcMain, getWindow: () => window, isPackaged: true, platform: process.platform, writeClipboard() {} });
     const shown = [];
     const nativeNotifications = [];
+    let permission = process.argv.includes("--verify") ? "denied" : "authorized";
+    let settingsOpened = 0;
     class FakeNotification extends EventEmitter {
       static isSupported() { return true; }
       constructor(value) { super(); this.value = value; }
@@ -78,6 +80,7 @@ if (process.versions.electron) {
     notifications = require(resolve(__dirname, "../../.next/standalone/pofis-notifications.cjs")).installDesktopNotifications({
       app, ipcMain, session: session.defaultSession, safeStorage, powerMonitor, Notification: FakeNotification,
       getWindow: () => window, origin: ORIGIN, showWindow,
+      nativeSettings: { read: async () => permission, open: async () => { settingsOpened++; } },
       telegramFetch: async (url, options) => {
         if (failTelegram) throw new Error("fixture offline");
         const body = JSON.parse(options.body);
@@ -108,17 +111,48 @@ if (process.versions.electron) {
     await click(`.notification-settings form button[type=submit]`);
     await until(`document.querySelector('#notification-save-feedback')?.textContent.includes('kaydedildi')`, "Tercihler kaydedilmedi");
     assert.equal((await evaluate(`window.pofisNotifications.get()`)).preferences.approaching.native, true);
-    await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Masaüstünde dene').click()`);
+    await until(`document.querySelector('#notification-native-feedback')?.textContent === 'Bildirim izni kapalı.'`, "İzin uyarısı eksik");
+    assert.equal(await evaluate(`document.querySelector('.notification-native-channel button').textContent`), "Bildirim ayarlarını aç");
+    const preview = require('node:fs/promises');
+    await preview.mkdir(resolve(__dirname, '../../work/notification-preview'), { recursive: true });
+    for (const width of [1280, 390]) {
+      window.setSize(width, 844);
+      const bounds = await evaluate(`(async () => {
+        const channel = document.querySelector(".notification-native-channel");
+        channel.scrollIntoView({block: "center", behavior: "instant"});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const { x, y, width, height } = channel.getBoundingClientRect();
+        return { x: Math.floor(x), y: Math.floor(y), width: Math.ceil(width), height: Math.ceil(height) };
+      })()`);
+      await preview.writeFile(resolve(__dirname, `../../work/notification-preview/denied-${width}.png`), (await window.webContents.capturePage(bounds)).toPNG());
+    }
+    window.setSize(1280, 950);
+    await click(".notification-native-channel button");
+    await until(`!document.querySelector('.notification-native-channel button').disabled`, "Ayarlar açılamadı");
+    assert.equal(settingsOpened, 1);
+    assert.equal(shown.length, 0);
+    permission = "authorized";
+    await evaluate(`window.dispatchEvent(new Event("focus"))`);
+    await until(`document.querySelector('.notification-native-channel button').textContent === 'Masaüstünde dene'`, "İzin yenilenmedi");
+    // Permission can change between the focus event and the actual send.
+    permission = "denied";
+    await click(".notification-native-channel button");
+    await until(`document.querySelector('.notification-native-channel button').textContent === 'Bildirim ayarlarını aç' && !document.querySelector('.notification-native-channel button').disabled`, "Denemede izin yeniden okunmadı");
+    assert.equal(shown.length, 0);
+    permission = "authorized";
+    await evaluate(`window.dispatchEvent(new Event("focus"))`);
+    await until(`document.querySelector('.notification-native-channel button').textContent === 'Masaüstünde dene' && !document.querySelector('#notification-native-feedback').textContent`, "İzin uyarısı temizlenmedi");
+    await click(".notification-native-channel button");
     await until(`document.querySelector('#notification-native-feedback')?.textContent.includes('Deneme bildirimi gönderildi')`, "Native deneme tamamlanmadı");
     assert.equal(shown.length, 1);
     assert.equal(shown[0].title, "Pofis bildirimi hazır");
     assert.equal(shown[0].body, "Mesai hatırlatmaların burada görünecek.");
-    assert.equal(require("node:fs").existsSync(shown[0].icon), true);
-    assert.deepEqual(require("node:fs").readFileSync(shown[0].icon), require("node:fs").readFileSync(resolve(__dirname, "../../public/pofi/pofi-mark-256.png")));
+    if (process.platform === "darwin") assert.equal(shown[0].icon, undefined);
+    else {
+      assert.deepEqual(require("node:fs").readFileSync(shown[0].icon), require("node:fs").readFileSync(resolve(__dirname, "../../public/pofi/pofi-mark-256.png")));
+    }
     await click('.notification-setup-toggle');
     assert.equal(await evaluate(`document.querySelector('#telegram-setup').hidden`), false);
-    const preview = require('node:fs/promises');
-    await preview.mkdir(resolve(__dirname, '../../work/notification-preview'), { recursive: true });
     window.setSize(390, 844);
     await evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
     assert.equal(await evaluate(`document.documentElement.scrollWidth > window.innerWidth`), false);
@@ -162,6 +196,8 @@ if (process.versions.electron) {
     const evil = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true, preload: resolve(__dirname, "../../.next/standalone/preload.cjs") } });
     await evil.loadURL(`${ORIGIN}/demo`);
     assert.equal(await evil.webContents.executeJavaScript(`window.pofisNotifications.get().then(() => false, () => true)`), true);
+    assert.equal(await evil.webContents.executeJavaScript(`window.pofisNotifications.openNotificationSettings().then(() => false, () => true)`), true);
+    assert.equal(settingsOpened, 1);
     evil.destroy();
     await click(`input[aria-label='Hedef çıkış saatinde · Masaüstü']`);
     await click('.sidebar-nav button');
@@ -195,7 +231,7 @@ if (process.versions.electron) {
     const openSettings = `Array.from(document.querySelectorAll('.sidebar-nav button')).find(button => button.textContent === 'Bildirimler').click()`;
     await browserEvaluate(openSettings);
     assert.equal(await browserEvaluate(`document.querySelector('.notification-context').textContent.includes('masaüstü uygulamasını aç')`), true);
-    assert.equal(await browserEvaluate(`Array.from(document.querySelectorAll('.notification-settings input, .notification-settings button')).every(element => element.matches(':disabled'))`), true);
+    assert.equal(await browserEvaluate(`Array.from(document.querySelectorAll('.notification-settings input, .notification-settings select, .notification-settings button:not(.notification-preview-toggle)')).every(element => element.matches(':disabled'))`), true);
     await browserOnly.loadURL(`${ORIGIN}/demo`);
     await browserEvaluate(`new Promise(resolve => { const check = () => document.querySelector('.sidebar-nav button') ? resolve() : setTimeout(check, 50); check(); })`);
     assert.equal(await browserEvaluate(`Array.from(document.querySelectorAll('.sidebar-nav button')).some(button => button.textContent === 'Bildirimler')`), true);

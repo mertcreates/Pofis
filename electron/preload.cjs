@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld("pofisNotifications", {
   connectTelegram: input => invokeNotification("connectTelegram", input),
   telegramChats: token => invokeNotification("telegramChats", token),
   disconnectTelegram: () => invokeNotification("disconnectTelegram"),
+  refreshNativePermission: () => invokeNotification("refreshNativePermission"),
+  openNotificationSettings: () => invokeNotification("openNotificationSettings"),
   test: channel => invokeNotification("test", channel),
   subscribe: callback => subscribeNotification("status", callback),
   onReport: callback => subscribeNotification("report", callback),

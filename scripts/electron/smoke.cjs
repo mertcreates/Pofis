@@ -366,6 +366,11 @@ async function run() {
     assert.equal(await evaluate("typeof window.pofisUpdates"), "object");
     assert.equal(await evaluate("typeof window.pofisNotifications"), "object");
     assert.equal((await evaluate("window.pofisNotifications.get()")).active, false);
+    if (target.platform === "darwin" && !sourceMode) {
+      await evaluate("window.pofisNotifications.refreshNativePermission()");
+      const permission = await evaluate("window.pofisNotifications.get().then(status => status.nativePermission)");
+      assert.ok(["authorized", "denied", "undetermined"].includes(permission), "Pofis macOS bildirim iznini okuyamadı.");
+    }
     if (!sourceMode) {
       assert.deepEqual(await evaluate("Object.keys(window.pofisUpdates).sort()"), UPDATE_BRIDGE_KEYS);
       // Read through the real packaged authorization gate without changing the system clipboard.

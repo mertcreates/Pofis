@@ -9,6 +9,7 @@ import { DEFAULT_MEAL_CITY } from "@/lib/meals/cities";
 import { formatMealNotification, formatMealSummary, formatMealText } from "@/lib/meals/presentation";
 import { readMealApiResponse } from "@/lib/meals/response";
 import { readAnnualLeaveApiResponse } from "@/lib/annual-leave/response";
+import type { NativePermission } from "./notification-contract";
 import { createNotificationRuntime } from "./notification-runtime";
 import { type DesktopProgressSnapshot } from "./notification-report";
 import { createNotificationStore } from "./notification-store";
@@ -21,7 +22,7 @@ import { readTelegramInput } from "@/lib/telegram-input";
 import { NOTIFICATION_POLICY, type NotificationChannel, type NotificationGoal } from "@/domain/rules/notifications";
 import type { NotificationPreferences } from "@/domain/rules/notifications";
 
-export function installDesktopNotifications({ app, ipcMain, session, safeStorage, Notification, powerMonitor, getWindow, getMiniWindow, origin, fetchOrigin = origin, bypassCustomProtocolHandlers = false, showWindow, onGoal, onProgress, telegramFetch, now, rememberEnabled = false }: {
+export function installDesktopNotifications({ app, ipcMain, session, safeStorage, Notification, powerMonitor, getWindow, getMiniWindow, origin, fetchOrigin = origin, bypassCustomProtocolHandlers = false, showWindow, nativeSettings, onGoal, onProgress, telegramFetch, now, rememberEnabled = false }: {
   app: App; ipcMain: IpcMain; session: Session; safeStorage: SafeStorage;
   Notification: typeof ElectronNotification; powerMonitor: PowerMonitor;
   getWindow(): BrowserWindow | undefined; origin: string; fetchOrigin?: string; bypassCustomProtocolHandlers?: boolean; showWindow(): void;
@@ -30,6 +31,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
   onProgress?: (snapshot: DesktopProgressSnapshot | null) => void;
   telegramFetch?: Parameters<typeof createTelegram>[0];
   now?: () => number;
+  nativeSettings?: { read(): Promise<NativePermission>; open(): Promise<void> };
   rememberEnabled?: boolean;
 }) {
   const telegram = createTelegram(telegramFetch);
@@ -182,6 +184,7 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
     now,
     store: createNotificationStore(join(app.getPath("userData"), "notifications")),
     nativeSupported: Notification.isSupported(),
+    readNativePermission: nativeSettings?.read,
     secureStorageAvailable: () => {
       if (cachedSecureStorageAvailable) return true;
       cachedSecureStorageAvailable = secureStorageAvailable(safeStorage);
@@ -280,6 +283,12 @@ export function installDesktopNotifications({ app, ipcMain, session, safeStorage
   });
   const operations = {
     get: () => runtime.status(),
+    refreshNativePermission: async () => { await runtime.refreshNativePermission(); },
+    openNotificationSettings: async () => {
+      if (!nativeSettings || !runtime.status().active) throw new Error(ui.notificationErrors.forbidden);
+      try { await nativeSettings.open(); }
+      catch { throw new Error(ui.notificationErrors.nativeSettingsFailed); }
+    },
     sync: (input: unknown) => {
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(ui.notificationErrors.plansUnreadable);
       const { plans, session } = input as { plans?: unknown; session?: unknown };
