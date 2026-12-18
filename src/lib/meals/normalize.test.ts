@@ -54,6 +54,15 @@ test("gözlenen yazım hatalarını ve Türkçe İ/ı dönüşümünü düzeltir
   expect(normalizeMealLookupKey("Sebzeli Bulgur Pilav")).toBe("sebzeli bulgur pilavı");
   expect(normalizeMealLookupKey("Kaşık Salat")).toBe("kaşık salata");
   expect(normalizeMealLookupKey("KabakTarator")).toBe("kabak tarator");
+  expect(normalizeMealLookupKey("Kabuska")).toBe("kapuska");
+  expect(normalizeMealLookupKey("Kıymalı Kabuska")).toBe("kıymalı kapuska");
+  expect(normalizeMealLookupKey("K.Mercimek Çorba")).toBe("kırmızı mercimek çorba");
+  expect(normalizeMealLookupKey("K. Mercimek Çorbası")).toBe("kırmızı mercimek çorbası");
+  expect(normalizeMealLookupKey("VJT Nohut")).toBe("nohut");
+  expect(normalizeMealLookupKey("Vejeteryan Nohut")).toBe("vejetaryen nohut");
+  expect(normalizeMealLookupKey("Antalya Usulü Piyaz Yumurtalı/Yumurtasız")).toBe("antalya usulü piyaz");
+  expect(normalizeMealLookupKey("Ezme Acılı/Acısız")).toBe("ezme");
+  expect(normalizeMealLookupKey("Göbek/Roka")).toBe("göbek/roka");
   expect(normalizeMealLookupKey("İÇECEK / ISPANAK")).toBe("içecek/ıspanak");
 });
 
@@ -65,11 +74,23 @@ test("stripLeadingQualifierChain baştaki niteleyicileri aşamalı olarak düş�
   ]);
   expect(stripLeadingQualifierChain("terbiyeli mantar çorba")).toEqual(["mantar çorba"]);
   expect(stripLeadingQualifierChain("ev yapımı mantı")).toEqual(["mantı"]);
+  expect(stripLeadingQualifierChain("etsiz nohut")).toEqual(["nohut"]);
+  expect(stripLeadingQualifierChain("vejetaryen kapuska")).toEqual(["kapuska"]);
+  expect(stripLeadingQualifierChain("antalya usulü piyaz")).toEqual(["piyaz"]);
+  expect(stripLeadingQualifierChain("antalya usulü piyaz yumurtalı")).toEqual([
+    "piyaz yumurtalı",
+    "antalya usulü piyaz",
+    "piyaz",
+  ]);
+  expect(stripLeadingQualifierChain("piyaz yumurtasız")).toEqual(["piyaz"]);
+  expect(stripLeadingQualifierChain("köy usulü tarhana çorbası")).toEqual(["tarhana çorbası"]);
+  expect(stripLeadingQualifierChain("ezme acılı")).toEqual(["ezme"]);
   expect(stripLeadingQualifierChain("lahmacun")).toEqual([]);
 });
 
 test("expandDishSuffixVariants Türkçe iyelik eklerini çift yönlü üretir ve ham salata köklerini korur", () => {
   expect(expandDishSuffixVariants("tarhana çorbası")).toContain("tarhana çorba");
+  expect(expandDishSuffixVariants("antalya piyazı")).toContain("antalya piyaz");
   expect(expandDishSuffixVariants("orman kebap")).toContain("orman kebabı");
   expect(expandDishSuffixVariants("ızgara balığı")).toContain("ızgara balık");
   expect(expandDishSuffixVariants("türlü yemeği")).toContain("türlü");

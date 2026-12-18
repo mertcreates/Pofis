@@ -162,3 +162,93 @@ test("MealTrayView çorba satırında Çorba sözcüğü olmayan adları yerel �
   expect(html('.meal-side-tile--soup button.meal-dish-trigger[data-dish-preview="Süzme Mercimek"]')).toHaveLength(1);
   expect(html('.meal-side-tile--soup button.meal-dish-trigger[data-dish-preview="Kremalı Mantar"]')).toHaveLength(1);
 });
+
+test("MealTrayView Et Çökertme'yi eşler ve vejetaryen kartlarda etli fotoğraf yerine etsiz görseli veya düz kartı kullanır", () => {
+  const renderTray = (mainLine: string, thirdLine: string) => {
+    const presented = presentMeal({
+      date: "2026-12-18",
+      city: "ISTANBUL",
+      dishes: [
+        { name: "Mercimek Çorba", calorie: 95 },
+        { name: mainLine, calorie: 460 },
+        { name: thirdLine, calorie: 340 },
+        { name: "Meyve - İçecek", calorie: 120 },
+        { name: "Yoğurt", calorie: 110 },
+        { name: "Göbek - Limon", calorie: 40 },
+      ],
+    });
+    return load(renderToStaticMarkup(
+      <MealTrayView meal={presented} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
+    ));
+  };
+
+  const nohutHtml = renderTray("Et Çökertme (SEÇ.) Etli Nohut", "VJT. Nohut - Pirinç Pilavı");
+  expect(nohutHtml(".meal-main-focus-card:not(.meal-main-focus-card--vjt) img.meal-main-focus-thumb")
+    .map((_, el) => nohutHtml(el).attr("src"))
+    .get()).toEqual([
+    "/meals/cokertme-kebabi.webp",
+    "/meals/etli-nohut.webp",
+  ]);
+  expect(nohutHtml(".meal-main-focus-card--vjt img.meal-main-focus-thumb").attr("src")).toBe("/meals/nohut.webp");
+
+  const blockedVegHtml = renderTray("Et Çökertme", "VJT. Sebzeli Kebap - Pirinç Pilavı");
+  expect(blockedVegHtml(".meal-main-focus-card--vjt").hasClass("meal-main-focus-card--plain")).toBe(true);
+  expect(blockedVegHtml(".meal-main-focus-card--vjt img")).toHaveLength(0);
+
+  const kabuskaHtml = renderTray("Izgara Köfte", "VJT. Kabuska - Pirinç Pilavı");
+  expect(kabuskaHtml(".meal-main-focus-card--vjt img.meal-main-focus-thumb").attr("src")).toBe("/meals/etsiz-kapuska.webp");
+
+  const beansHtml = renderTray("Izgara Köfte", "VJT. Kuru Fasulye - Pirinç Pilavı");
+  expect(beansHtml(".meal-main-focus-card--vjt img.meal-main-focus-thumb").attr("src")).toBe("/meals/kuru-fasulye.webp");
+});
+
+test("MealTrayView çorbasız Diyarbakır menüsünü ve aynı adlı ana/vejetaryen kart basılı durumunu izole eder", () => {
+  const diyarbakir = presentMeal({
+    date: "2026-12-18",
+    city: "DIYARBAKIR",
+    dishes: [
+      { name: "FIRINDA KUZU PİRZOLA", calorie: null },
+      { name: "BULGUR PİLAVI", calorie: null },
+      { name: "YOĞURT", calorie: null },
+      { name: "MEYVE-ELMA", calorie: null },
+    ],
+  });
+  const diyarbakirHtml = load(renderToStaticMarkup(
+    <MealTrayView meal={diyarbakir} getImage={findLocalMealImage} activeDish={null} pinnedDish={null} />,
+  ));
+  expect(diyarbakirHtml(".meal-main-focus-card--feature img.meal-main-focus-thumb").attr("src")).toBe("/meals/kuzu-pirzola.webp");
+  expect(diyarbakirHtml(".meal-side-tile img.meal-side-tile-thumb")
+    .map((_, el) => diyarbakirHtml(el).attr("src"))
+    .get()).toEqual([
+    "/meals/bulgur-pilavi.webp",
+    "/meals/yogurt.webp",
+    "/meals/meyve.webp",
+  ]);
+
+  const sameNameMenu = presentMeal({
+    date: "2026-12-18",
+    city: "ISTANBUL",
+    dishes: [
+      { name: "Mercimek Çorba", calorie: 95 },
+      { name: "Bamya", calorie: 320 },
+      { name: "VJT. Bamya - Pirinç Pilavı", calorie: 280 },
+      { name: "Meyve - İçecek", calorie: 120 },
+      { name: "Yoğurt", calorie: 110 },
+      { name: "Göbek - Limon", calorie: 40 },
+    ],
+  });
+  const sameNameHtml = load(renderToStaticMarkup(
+    <MealTrayView
+      meal={sameNameMenu}
+      getImage={findLocalMealImage}
+      activeDish="Bamya"
+      pinnedDish="Bamya"
+      activeIsVegetarian={true}
+      pinnedIsVegetarian={true}
+    />,
+  ));
+  expect(sameNameHtml(".meal-main-focus-card:not(.meal-main-focus-card--vjt)").attr("aria-pressed")).toBe("false");
+  expect(sameNameHtml(".meal-main-focus-card--vjt").attr("aria-pressed")).toBe("true");
+  expect(sameNameHtml(".meal-main-focus-card:not(.meal-main-focus-card--vjt) img").attr("src")).toBe("/meals/etli-bamya.webp");
+  expect(sameNameHtml(".meal-main-focus-card--vjt img").attr("src")).toBe("/meals/zeytinyagli-bamya.webp");
+});

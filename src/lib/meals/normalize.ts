@@ -6,8 +6,9 @@ const GENERIC_MEAL_KEYS = new Set([
 ]);
 
 const ABBREVIATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
-  // Only expand "k." before "lahana" so other initials are never guessed.
+  // Only expand "k." before "lahana" and "mercimek" so other initials are never guessed.
   [/(?<![\p{L}\p{N}])k\.lahana(?![\p{L}\p{N}])/gu, "kırmızı lahana"],
+  [/(?<![\p{L}\p{N}])k\.mercimek(?![\p{L}\p{N}])/gu, "kırmızı mercimek"],
   [/(?<![\p{L}\p{N}])zyt\./gu, "zeytinyağlı "],
   [/(?<![\p{L}\p{N}])(?:şhr|şhrl|şhry|shr)\./gu, "şehriyeli "],
   [/(?<![\p{L}\p{N}])(?:kşr|kşrl|kaş)\./gu, "kaşarlı "],
@@ -42,6 +43,10 @@ const TYPO_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\p{L}\p{N}])karnıbahar(?![\p{L}\p{N}])/gu, "karnabahar"],
   [/(?<![\p{L}\p{N}])biber (?:baroni|boranı)(?![\p{L}\p{N}])/gu, "biber borani"],
   [/(?<![\p{L}\p{N}])ayranaşı(?![\p{L}\p{N}])/gu, "ayran aşı"],
+  [/(?<![\p{L}\p{N}])kabuska(?![\p{L}\p{N}])/gu, "kapuska"],
+  [/(?<![\p{L}\p{N}])vejeteryan(?![\p{L}\p{N}])/gu, "vejetaryen"],
+  [/(?<![\p{L}\p{N}])ıceberg(?![\p{L}\p{N}])/gu, "iceberg"],
+  [/(?<![\p{L}\p{N}])zyt(?![\p{L}\p{N}])/gu, "zeytinyağlı"],
   [/(?<![\p{L}\p{N}])bulgur pilav$/u, "bulgur pilavı"],
   [/(?<![\p{L}\p{N}])kaşık salat$/u, "kaşık salata"],
 ];
@@ -51,6 +56,8 @@ const LEADING_QUALIFIERS = [
   "el yapımı",
   "mevsim",
   "zeytinyağlı",
+  "etsiz",
+  "vejetaryen",
   "fırında",
   "fırın",
   "yoğurtlu",
@@ -76,6 +83,10 @@ const LEADING_QUALIFIERS = [
   "karamelli",
   "kıymalı",
 ] as const;
+
+const LEADING_USULU_PATTERN = /^[\p{L}]+\s+usulü\s+/u;
+const TRAILING_SERVING_MODIFIER_PATTERN =
+  /\s+(?:yumurtalı|yumurtasız|acılı|acısız|soğanlı|soğansız|sarımsaklı|sarımsaksız|limonlu|limonsuz|yoğurtlu|yoğurtsuz|sossuz)$/u;
 
 const TURKISH_SUFFIX_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["çorba", "çorbası"],
@@ -103,6 +114,7 @@ const TURKISH_SUFFIX_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["oturtma", "oturtması"],
   ["musakka", "musakkası"],
   ["makarna", "makarnası"],
+  ["piyaz", "piyazı"],
 ];
 
 const NON_STEW_STEMS = new Set([
@@ -141,9 +153,10 @@ export function normalizeMealLookupKey(name: string): string {
 
   let value = collapseSpaces(name.normalize("NFC")).toLocaleLowerCase(TURKISH_LOCALE);
   value = value
-    .replace(/^vjt\.\s*/u, "")
+    .replace(/^vjt(?:\.\s*|\s+)/u, "")
     .replace(/\([^)]*\)/gu, " ")
     .replace(/\s*\/\s*/gu, "/")
+    .replace(/(?<![\p{L}\p{N}])([\p{L}]{2,})(?:l[ıiuü]\/\1s[ıiuü]z|s[ıiuü]z\/\1l[ıiuü])(?![\p{L}\p{N}])/gu, " ")
     .replace(/\s*-\s*/gu, " - ")
     .replace(/\s*\.\s*/gu, ".");
 
@@ -172,12 +185,35 @@ export function normalizeMealLookupKey(name: string): string {
  */
 export function stripLeadingQualifierChain(canonicalKey: string): string[] {
   const results: string[] = [];
+  const pushUnique = (candidate: string) => {
+    if (candidate && candidate !== canonicalKey && !results.includes(candidate)) {
+      results.push(candidate);
+    }
+  };
+
   let current = canonicalKey;
   while (true) {
     const matched = LEADING_QUALIFIERS.find((prefix) => current.startsWith(`${prefix} `));
-    if (!matched) break;
-    current = current.slice(matched.length + 1).trim();
-    if (current) results.push(current);
+    if (matched) {
+      current = current.slice(matched.length + 1).trim();
+      pushUnique(current);
+      continue;
+    }
+    const usuluMatch = LEADING_USULU_PATTERN.exec(current);
+    if (usuluMatch) {
+      current = current.slice(usuluMatch[0].length).trim();
+      pushUnique(current);
+      continue;
+    }
+    break;
+  }
+
+  for (const base of [canonicalKey, ...results]) {
+    let trimmed = base;
+    while (TRAILING_SERVING_MODIFIER_PATTERN.test(trimmed)) {
+      trimmed = trimmed.replace(TRAILING_SERVING_MODIFIER_PATTERN, "").trim();
+      pushUnique(trimmed);
+    }
   }
   return results;
 }

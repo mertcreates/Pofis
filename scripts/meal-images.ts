@@ -16,6 +16,8 @@ interface AssetDef {
   title: string;
   dishes: string[];
   prompt: string;
+  meat?: boolean;
+  vegetarianFallback?: string;
 }
 
 interface DishCatalogManifest {
@@ -33,6 +35,8 @@ interface PublishedAssetRecord {
   file: string;
   src: string;
   bytes: number;
+  meat?: boolean;
+  vegetarianFallback?: string;
 }
 
 interface PublishedCatalogFile {
@@ -133,6 +137,18 @@ function validateManifestData(manifest: DishCatalogManifest): {
     const def = manifest.assets[id];
     if (!def.dishes.length) issues.push(`${id}: dishes listesi boş`);
     if (!def.prompt.trim()) issues.push(`${id}: görsel tarifi (prompt) boş`);
+    if (def.vegetarianFallback !== undefined) {
+      if (def.vegetarianFallback === id) {
+        issues.push(`${id}: vegetarianFallback kendine işaret edemez`);
+      } else {
+        const fbDef = manifest.assets[def.vegetarianFallback];
+        if (!fbDef) {
+          issues.push(`${id}: tanımsız vegetarianFallback "${def.vegetarianFallback}"`);
+        } else if (fbDef.meat) {
+          issues.push(`${id}: vegetarianFallback "${def.vegetarianFallback}" meat=true olamaz`);
+        }
+      }
+    }
 
     for (const rawDish of def.dishes) {
       const key = normalizeMealLookupKey(rawDish);
@@ -178,6 +194,7 @@ async function runValidate(flags: Map<string, string | true>) {
     if (published) {
       const assetIds = Object.keys(manifest.assets);
       for (const id of assetIds) {
+        const def = manifest.assets[id]!;
         const rec = published.assets[id];
         if (!rec) {
           issues.push(`image-catalog.json eksik asset: ${id}`);
@@ -186,6 +203,14 @@ async function runValidate(flags: Map<string, string | true>) {
         const expectedFile = `${id}.webp`;
         if (rec.file !== expectedFile || rec.src !== `/meals/${expectedFile}`) {
           issues.push(`${id}: geçersiz dosya/src kaydı (${rec.file}, ${rec.src})`);
+        }
+        if (Boolean(rec.meat) !== Boolean(def.meat)) {
+          issues.push(`${id}: meat bayrağı uyumsuz (${String(rec.meat)} !== ${String(def.meat)})`);
+        }
+        if ((rec.vegetarianFallback ?? undefined) !== (def.vegetarianFallback ?? undefined)) {
+          issues.push(
+            `${id}: vegetarianFallback uyumsuz (${String(rec.vegetarianFallback)} !== ${String(def.vegetarianFallback)})`,
+          );
         }
         const diskPath = resolve(PUBLIC_MEALS_DIR, rec.file);
         try {
@@ -528,12 +553,15 @@ async function runPublish() {
     if (srcTile !== dstTile) {
       await copyFile(srcTile, dstTile);
     }
+    const def = manifest.assets[id]!;
     const st = await stat(dstTile);
     totalBytes += st.size;
     assets[id] = {
       file: fileName,
       src: `/meals/${fileName}`,
       bytes: st.size,
+      ...(def.meat ? { meat: true } : {}),
+      ...(def.vegetarianFallback ? { vegetarianFallback: def.vegetarianFallback } : {}),
     };
   }
 

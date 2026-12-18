@@ -7,6 +7,7 @@ import rawCatalog from "./image-catalog.json";
 import {
   findLocalMealImage,
   type MealImageCatalog,
+  type MealImageLookupOptions,
 } from "./images";
 import { isGenericMealKey, normalizeMealLookupKey } from "./normalize";
 
@@ -111,7 +112,7 @@ test("parantez içi üretim notları, Türkçe iyelik ekleri ve Yemeği son eki 
     ["Hoşaf", "komposto"],
     ["Patates", "patates-kizartmasi"],
     ["Patates Kızartması", "patates-kizartmasi"],
-    ["Patates Yemeği", "patates-yemegi"],
+    ["Patates Yemeği", "etsiz-patates-yemegi"],
     ["Etli Patates Yemeği", "patates-yemegi"],
     ["Etli Patates", "patates-yemegi"],
     ["Salata Büfe", "salata-bufe"],
@@ -146,6 +147,116 @@ test("çorba satırı kısa adları ve bölge ekleri yerel görsellere çözül�
   expect(findLocalMealImage("Brokoli", { soup: true })?.src).toBe("/meals/brokoli-corba.webp");
 });
 
+test("et çökertme, kabuska ve etli/vejetaryen sulu yemek ayrımları doğru görseli veya güvenli boşluğu döndürür", () => {
+  const expected: Array<[string, MealImageLookupOptions | undefined, string | null]> = [
+    ["Et Çökertme", undefined, "cokertme-kebabi"],
+    ["Çökertme", undefined, "cokertme-kebabi"],
+    ["Tavuk Çökertme", undefined, "tavuk-cokertme"],
+    ["Kabuska", undefined, "kapuska"],
+    ["Kıymalı Kabuska", undefined, "kapuska"],
+    ["VJT. Kabuska", undefined, "etsiz-kapuska"],
+    ["ZYT. Kabuska", undefined, "etsiz-kapuska"],
+    ["Kabuska", { vegetarian: true }, "etsiz-kapuska"],
+    ["Kuru Fasulye", undefined, "kuru-fasulye"],
+    ["VJT. Kuru Fasulye", undefined, "kuru-fasulye"],
+    ["Kuru Fasulye", { vegetarian: true }, "kuru-fasulye"],
+    ["Etli Kuru Fasulye", undefined, "etli-kuru-fasulye"],
+    ["Pastırmalı Kuru Fasulye", undefined, "etli-kuru-fasulye"],
+    ["Taze Fasulye", undefined, "zeytinyagli-taze-fasulye"],
+    ["VJT. Taze Fasulye", undefined, "zeytinyagli-taze-fasulye"],
+    ["Etli Taze Fasulye", undefined, "taze-fasulye"],
+    ["Zeytinyağlı Bamya", undefined, "zeytinyagli-bamya"],
+    ["ZYT. Bamya", undefined, "zeytinyagli-bamya"],
+    ["Bamya", { vegetarian: true }, "zeytinyagli-bamya"],
+    ["Etli Bamya", undefined, "etli-bamya"],
+    ["Bamya", undefined, "etli-bamya"],
+    ["Sebze Güveç", undefined, "turlu"],
+    ["Türlü Güveç", undefined, "turlu"],
+    ["Güveç", { vegetarian: true }, "turlu"],
+    ["Etli Güveç", undefined, "etli-guvec"],
+    ["Güveç", undefined, "etli-guvec"],
+    ["Etli Nohut", undefined, "etli-nohut"],
+    ["Nohut", undefined, "nohut"],
+    ["Nohut (Vejetaryen)", undefined, "nohut"],
+    ["VJT. Nohut", undefined, "nohut"],
+    ["Etsiz Nohut", undefined, "nohut"],
+    ["Nohut", { vegetarian: true }, "nohut"],
+    ["Etli Nohut", { vegetarian: true }, "nohut"],
+    ["Patates Yemeği", { vegetarian: true }, "etsiz-patates-yemegi"],
+    ["VJT. Musakka", undefined, "etsiz-patlican-musakka"],
+    ["Musakka", { vegetarian: true }, "etsiz-patlican-musakka"],
+    ["VJT. Patates Oturtma", undefined, "etsiz-patates-oturtma"],
+    ["ZEYTİNYAĞLI MUSAKKA", undefined, "etsiz-patlican-musakka"],
+    ["Patlıcan Musakka", undefined, "patlican-musakka"],
+    ["Patates Oturtma", undefined, "patates-oturtma"],
+    ["Meksika Salatası", undefined, "meksika-salatasi"],
+    ["İbiza Tatlısı", undefined, "ibiza-tatlisi"],
+    ["Sarı Burma", undefined, "sari-burma"],
+    ["Fırında Kuzu Pirzola", undefined, "kuzu-pirzola"],
+    ["Kuzu Pirzola", undefined, "kuzu-pirzola"],
+    ["Kuzu Pirzola", { vegetarian: true }, null],
+    ["Etli Bezelye", undefined, "etli-bezelye"],
+    ["Etli Bezelye", { vegetarian: true }, "bezelye"],
+    ["Bezelye", undefined, "bezelye"],
+    ["Tavuk Çorba", undefined, "tavuk-suyu-corba"],
+    ["Tavuk Çorbası", undefined, "tavuk-suyu-corba"],
+    ["K.Mercimek Çorba", undefined, "mercimek-corba"],
+    ["K. Mercimek Çorbası", undefined, "mercimek-corba"],
+    ["K.Mercimek", { soup: true }, "mercimek-corba"],
+    ["Aysberg", undefined, "gobek"],
+    ["Aysberg Salata", undefined, "gobek"],
+    ["Iceberg", undefined, "gobek"],
+    ["Yeşil Salata", undefined, "mevsim-salata"],
+    ["Gazoz", undefined, "icecek"],
+    ["Antalya Usulü Piyaz", undefined, "piyaz"],
+    ["Antalya Usulü Piyaz Yumurtalı", undefined, "piyaz"],
+    ["Antalya Usulü Piyaz Yumurtalı/Yumurtasız", undefined, "piyaz"],
+    ["Antalya Piyazı", undefined, "piyaz"],
+    ["Piyaz Yumurtalı", undefined, "piyaz"],
+    ["Piyaz Yumurtasız", undefined, "piyaz"],
+    ["Köy Usulü Tarhana Çorbası", undefined, "tarhana-corba"],
+    ["Anne Usulü Mücver", undefined, "mucver"],
+    ["Lokanta Usulü Mercimek Çorbası", undefined, "mercimek-corba"],
+    ["Ezme Acılı", undefined, "ezme"],
+    ["Patates Yumurtalı", undefined, null],
+    ["Pide Yumurtalı", undefined, null],
+    ["Kemalpaşa Tatlısı", undefined, "peynir-tatlisi"],
+    ["Revani Tatlısı", undefined, "revani"],
+    ["Şekerpare Tatlısı", undefined, "sekerpare"],
+    ["VJT Nohut", undefined, "nohut"],
+    ["Vejeteryan Nohut", undefined, "nohut"],
+    ["ZYT Bamya", undefined, "zeytinyagli-bamya"],
+    ["VJT. Sebzeli Kebap", undefined, null],
+    ["VJT. Kıymalı Makarna", undefined, null],
+    ["VJT. Tavuk Suyu", { soup: true }, null],
+    ["VJT. Tavuk Göğsü", undefined, "tavuk-gogsu"],
+  ];
+
+  const actual = expected.map(([name, opts]) => [name, opts, findLocalMealImage(name, opts)?.assetId ?? null]);
+  expect(actual).toEqual(expected);
+});
+
+test("meat=true olan hiçbir varlık vejetaryen bağlamda etli görsel döndürmez ve fallback'leri geçerlidir", () => {
+  const meatViolations: string[] = [];
+  for (const [assetId, asset] of Object.entries(catalog.assets)) {
+    if (!asset.meat) continue;
+    if (asset.vegetarianFallback !== undefined) {
+      const fb = catalog.assets[asset.vegetarianFallback];
+      if (!fb || fb.meat) {
+        meatViolations.push(`${assetId}: geçersiz vegetarianFallback=${asset.vegetarianFallback}`);
+      }
+    }
+  }
+  for (const [dishKey, expectedAssetId] of Object.entries(catalog.dishes)) {
+    if (!catalog.assets[expectedAssetId]?.meat) continue;
+    const hit = findLocalMealImage(dishKey, { vegetarian: true });
+    if (hit && catalog.assets[hit.assetId]?.meat) {
+      meatViolations.push(`${dishKey} -> ${hit.assetId} (meat=true)`);
+    }
+  }
+  expect(meatViolations).toEqual([]);
+});
+
 test("foods.ts ve frequencies.json içindeki tüm genel dışı yemek adları yerel katalogda bulunur", () => {
   const missing: string[] = [];
   for (const name of Object.values(foods).flat()) {
@@ -168,8 +279,8 @@ test("foods.ts ve frequencies.json içindeki tüm genel dışı yemek adları ye
 
 test("yerel katalog Stil A varlıklarıyla eksiksiz ve yetimsiz eşleşir", () => {
   expect(catalog.style).toBe("style-a-editorial-studio");
-  expect(Object.keys(catalog.assets).length).toBeGreaterThanOrEqual(261);
-  expect(Object.keys(catalog.dishes).length).toBeGreaterThanOrEqual(459);
+  expect(Object.keys(catalog.assets).length).toBeGreaterThanOrEqual(273);
+  expect(Object.keys(catalog.dishes).length).toBeGreaterThanOrEqual(498);
 
   const issues: string[] = [];
   const expectedFiles = new Set<string>();

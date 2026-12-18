@@ -28,6 +28,7 @@ interface PreviewTarget {
   dish: string;
   anchor: HTMLElement;
   preferredSide: "top" | "bottom";
+  lookupOptions?: MealImageLookupOptions;
 }
 
 export interface MealTrayViewProps {
@@ -35,10 +36,12 @@ export interface MealTrayViewProps {
   getImage: (dishName: string, options?: MealImageLookupOptions) => ResolvedMealImage | null;
   activeDish: string | null;
   pinnedDish: string | null;
-  onDishClick?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => void;
-  onDishPointerEnter?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom", pointerType: string) => void;
+  activeIsVegetarian?: boolean;
+  pinnedIsVegetarian?: boolean;
+  onDishClick?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom", lookupOptions?: MealImageLookupOptions) => void;
+  onDishPointerEnter?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom", pointerType: string, lookupOptions?: MealImageLookupOptions) => void;
   onDishPointerLeave?: (pointerType: string) => void;
-  onDishFocus?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => void;
+  onDishFocus?: (dishName: string, anchor: HTMLElement, preferredSide: "top" | "bottom", lookupOptions?: MealImageLookupOptions) => void;
   onDishBlur?: (event: ReactFocusEvent<HTMLElement>) => void;
   onImageError?: (src: string) => void;
 }
@@ -54,22 +57,23 @@ function DishTrigger({
   isSoup?: boolean;
   viewProps: Omit<MealTrayViewProps, "meal">;
 }) {
-  const image = viewProps.getImage(name, isSoup ? { soup: true } : undefined);
+  const lookupOpts: MealImageLookupOptions = { soup: isSoup };
+  const image = viewProps.getImage(name, lookupOpts);
   if (!image) {
     return <span className="meal-dish-plain">{name}</span>;
   }
-  const isActive = viewProps.activeDish === name;
-  const isPinned = viewProps.pinnedDish === name;
+  const isActive = viewProps.activeDish === name && viewProps.activeIsVegetarian !== true;
+  const isPinned = viewProps.pinnedDish === name && viewProps.pinnedIsVegetarian !== true;
   return (
     <button
       type="button"
       className={`meal-dish-trigger${isActive ? " is-preview-active" : ""}`}
       data-dish-preview={name}
       aria-pressed={isPinned}
-      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, preferredSide)}
-      onPointerEnter={(event) => viewProps.onDishPointerEnter?.(name, event.currentTarget, preferredSide, event.pointerType)}
+      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, preferredSide, lookupOpts)}
+      onPointerEnter={(event) => viewProps.onDishPointerEnter?.(name, event.currentTarget, preferredSide, event.pointerType, lookupOpts)}
       onPointerLeave={(event) => viewProps.onDishPointerLeave?.(event.pointerType)}
-      onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, preferredSide)}
+      onFocus={(event) => viewProps.onDishFocus?.(name, event.currentTarget, preferredSide, lookupOpts)}
       onBlur={(event) => viewProps.onDishBlur?.(event)}
     >
       {name}
@@ -90,9 +94,14 @@ function MainFocusCard({
   calorie?: number | null;
   viewProps: Omit<MealTrayViewProps, "meal">;
 }) {
-  const image = viewProps.getImage(name);
-  const isActive = viewProps.activeDish === name;
-  const isPinned = viewProps.pinnedDish === name;
+  const lookupOptions: MealImageLookupOptions = { soup: false, vegetarian: isVegetarian };
+  const image = viewProps.getImage(name, lookupOptions);
+  const isActive =
+    viewProps.activeDish === name &&
+    (viewProps.activeIsVegetarian === undefined || viewProps.activeIsVegetarian === isVegetarian);
+  const isPinned =
+    viewProps.pinnedDish === name &&
+    (viewProps.pinnedIsVegetarian === undefined || viewProps.pinnedIsVegetarian === isVegetarian);
   const showCalorie = !isVegetarian && calorie != null;
   const hasInlineMeta = isVegetarian || showCalorie;
   const modifier = isVegetarian
@@ -122,7 +131,7 @@ function MainFocusCard({
       className={`meal-main-focus-card${modifier}${isActive ? " is-preview-active" : ""}`}
       data-dish-preview={name}
       aria-pressed={isPinned}
-      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, "bottom")}
+      onClick={(event) => viewProps.onDishClick?.(name, event.currentTarget, "bottom", lookupOptions)}
     >
       <img
         className="meal-main-focus-thumb"
@@ -157,7 +166,7 @@ function SideTileCard({
 }) {
   const layoutClass = layout === "horizontal" ? " meal-side-tile--horizontal" : "";
   const isSoup = side.kind === "soup";
-  const lookupOpts = isSoup ? { soup: true } : undefined;
+  const lookupOpts: MealImageLookupOptions = { soup: isSoup };
   const resolvedItems = side.items.map((name) => ({
     name,
     image: viewProps.getImage(name, lookupOpts),
@@ -181,15 +190,15 @@ function SideTileCard({
         </div>
       );
     }
-    const isActive = viewProps.activeDish === entry.name;
-    const isPinned = viewProps.pinnedDish === entry.name;
+    const isActive = viewProps.activeDish === entry.name && viewProps.activeIsVegetarian !== true;
+    const isPinned = viewProps.pinnedDish === entry.name && viewProps.pinnedIsVegetarian !== true;
     return (
       <button
         type="button"
         className={`meal-side-tile meal-side-tile--${side.kind} meal-side-tile--interactive meal-dish-trigger${layoutClass}${isActive ? " is-preview-active" : ""}`}
         data-dish-preview={entry.name}
         aria-pressed={isPinned}
-        onClick={(event) => viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide)}
+        onClick={(event) => viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide, lookupOpts)}
       >
         <img
           className="meal-side-tile-thumb"
@@ -212,7 +221,8 @@ function SideTileCard({
   const matchedPreviewIndex = resolvedItems.findIndex(
     (entry) =>
       entry.image !== null &&
-      (viewProps.activeDish === entry.name || viewProps.pinnedDish === entry.name),
+      ((viewProps.activeDish === entry.name && viewProps.activeIsVegetarian !== true) ||
+        (viewProps.pinnedDish === entry.name && viewProps.pinnedIsVegetarian !== true)),
   );
   const activeIndex =
     selectedIndex !== undefined && resolvedItems[selectedIndex]?.image
@@ -232,7 +242,7 @@ function SideTileCard({
           className="meal-side-tile-media"
           data-dish-tile-media="1"
           aria-label={activeEntry.name}
-          onClick={(event) => viewProps.onDishClick?.(activeEntry.name, event.currentTarget, preferredSide)}
+          onClick={(event) => viewProps.onDishClick?.(activeEntry.name, event.currentTarget, preferredSide, lookupOpts)}
         >
           <img
             className="meal-side-tile-thumb"
@@ -260,8 +270,8 @@ function SideTileCard({
                 </span>
               );
             }
-            const isActive = viewProps.activeDish === entry.name;
-            const isPinned = viewProps.pinnedDish === entry.name;
+            const isActive = viewProps.activeDish === entry.name && viewProps.activeIsVegetarian !== true;
+            const isPinned = viewProps.pinnedDish === entry.name && viewProps.pinnedIsVegetarian !== true;
             const isSelected = entryIndex === activeIndex;
             return (
               <button
@@ -272,7 +282,7 @@ function SideTileCard({
                 aria-pressed={isPinned}
                 onClick={(event) => {
                   onSelectItem(entryIndex);
-                  viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide);
+                  viewProps.onDishClick?.(entry.name, event.currentTarget, preferredSide, lookupOpts);
                 }}
                 onPointerEnter={(event) => {
                   if (event.pointerType === "mouse") onSelectItem(entryIndex);
@@ -483,7 +493,10 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
 
   const candidatePreview = pinnedPreview ?? hoverPreview;
   const activePreviewImage = candidatePreview
-    ? getImage(candidatePreview.dish, soupNames.has(candidatePreview.dish) ? { soup: true } : undefined)
+    ? getImage(
+        candidatePreview.dish,
+        candidatePreview.lookupOptions ?? (soupNames.has(candidatePreview.dish) ? { soup: true } : undefined),
+      )
     : null;
   const activePreview = candidatePreview && activePreviewImage && candidatePreview.anchor.isConnected
     ? { ...candidatePreview, image: activePreviewImage }
@@ -516,14 +529,14 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     };
   }, [activePreview, closePreview]);
 
-  const handleDishClick = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => {
+  const handleDishClick = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom", lookupOptions?: MealImageLookupOptions) => {
     clearHoverTimers();
     pointerInPopoverRef.current = false;
     setHoverPreview(null);
     setPinnedPreview((current) =>
       current?.dish === dish && current.anchor === anchor
         ? null
-        : { dish, anchor, preferredSide },
+        : { dish, anchor, preferredSide, lookupOptions },
     );
   }, [clearHoverTimers]);
 
@@ -532,6 +545,7 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     anchor: HTMLElement,
     preferredSide: "top" | "bottom",
     pointerType: string,
+    lookupOptions?: MealImageLookupOptions,
   ) => {
     if (pointerType !== "mouse") return;
     const currentPin = pinnedRef.current;
@@ -539,7 +553,7 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     clearHoverTimers();
     const delay = hoverPreviewRef.current ? SOURCE_HOVER_SKIP_DELAY_MS : SOURCE_HOVER_OPEN_DELAY_MS;
     hoverOpenTimerRef.current = setTimeout(() => {
-      setHoverPreview({ dish, anchor, preferredSide });
+      setHoverPreview({ dish, anchor, preferredSide, lookupOptions });
     }, delay);
   }, [clearHoverTimers]);
 
@@ -551,14 +565,14 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
     }, SOURCE_HOVER_CLOSE_DELAY_MS);
   }, [clearHoverTimers]);
 
-  const handleDishFocus = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom") => {
+  const handleDishFocus = useCallback((dish: string, anchor: HTMLElement, preferredSide: "top" | "bottom", lookupOptions?: MealImageLookupOptions) => {
     try {
       if (!anchor.matches(":focus-visible")) return;
     } catch {
       return;
     }
     clearHoverTimers();
-    setHoverPreview({ dish, anchor, preferredSide });
+    setHoverPreview({ dish, anchor, preferredSide, lookupOptions });
   }, [clearHoverTimers]);
 
   const handleDishBlur = useCallback((event: ReactFocusEvent<HTMLElement>) => {
@@ -626,6 +640,8 @@ export function MealMenuModal({ today, city = DEFAULT_MEAL_CITY, onCityChange, o
                 getImage={getImage}
                 activeDish={activePreview?.dish ?? null}
                 pinnedDish={pinnedPreview?.dish ?? null}
+                activeIsVegetarian={activePreview ? Boolean(activePreview.lookupOptions?.vegetarian) : undefined}
+                pinnedIsVegetarian={pinnedPreview ? Boolean(pinnedPreview.lookupOptions?.vegetarian) : undefined}
                 onDishClick={handleDishClick}
                 onDishPointerEnter={handleDishPointerEnter}
                 onDishPointerLeave={handleDishPointerLeave}

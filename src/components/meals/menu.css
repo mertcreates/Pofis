@@ -32,6 +32,7 @@
 .meal-main-focus-card--feature { flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; }
 .meal-main-focus-card--vjt:not(.meal-main-focus-card--vertical) { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; }
 .meal-main-focus-card--plain { padding: 10px 12px; min-height: 48px; justify-content: center; cursor: default; }
+.meal-main-focus-card--plain .meal-main-focus-copy { padding: 0; }
 .meal-main-focus-card--skeleton { cursor: default; }
 button.meal-main-focus-card:hover:not(:disabled) { border-color: var(--control); background: var(--surface-hover); }
 button.meal-main-focus-card[aria-pressed="true"],
@@ -140,6 +141,7 @@ button.meal-side-item:focus-visible { outline: 2px solid var(--accent-text); out
 @media (max-width: 719px) {
   .meal-main-focus-grid--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meal-main-focus-grid--three .meal-main-focus-card--vjt { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; }
+  .meal-main-focus-grid--three .meal-main-focus-card--vjt.meal-main-focus-card--plain { padding: 10px 12px; }
   .meal-main-focus-grid--three .meal-main-focus-card--vjt .meal-main-focus-thumb,
   .meal-main-focus-grid--three .meal-main-focus-card--vjt .meal-main-focus-thumb-skeleton { width: 72px; height: 54px; flex: 0 0 72px; border-radius: var(--radius-indicator); }
   .meal-main-focus-grid--three .meal-main-focus-card--vjt .meal-main-focus-copy { padding: 0; }

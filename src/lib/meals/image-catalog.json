@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T06:50:00.688Z",
+  "generatedAt": "2026-12-18T06:54:27.981Z",
   "style": "style-a-editorial-studio",
   "assets": {
     "mercimek-corba": {
@@ -10,17 +10,20 @@
     "hunkar-begendi": {
       "file": "hunkar-begendi.webp",
       "src": "/meals/hunkar-begendi.webp",
-      "bytes": 8928
+      "bytes": 8928,
+      "meat": true
     },
     "bafra-pidesi": {
       "file": "bafra-pidesi.webp",
       "src": "/meals/bafra-pidesi.webp",
-      "bytes": 8574
+      "bytes": 8574,
+      "meat": true
     },
     "islim-kofte": {
       "file": "islim-kofte.webp",
       "src": "/meals/islim-kofte.webp",
-      "bytes": 8814
+      "bytes": 8814,
+      "meat": true
     },
     "zeytinyagli-enginar": {
       "file": "zeytinyagli-enginar.webp",
@@ -70,12 +73,14 @@
     "tavuk-suyu-corba": {
       "file": "tavuk-suyu-corba.webp",
       "src": "/meals/tavuk-suyu-corba.webp",
-      "bytes": 8792
+      "bytes": 8792,
+      "meat": true
     },
     "kremali-tavuk-suyu-corba": {
       "file": "kremali-tavuk-suyu-corba.webp",
       "src": "/meals/kremali-tavuk-suyu-corba.webp",
-      "bytes": 6542
+      "bytes": 6542,
+      "meat": true
     },
     "mantar-corba": {
       "file": "mantar-corba.webp",
@@ -115,22 +120,26 @@
     "dugun-corba": {
       "file": "dugun-corba.webp",
       "src": "/meals/dugun-corba.webp",
-      "bytes": 7516
+      "bytes": 7516,
+      "meat": true
     },
     "iskembe-corba": {
       "file": "iskembe-corba.webp",
       "src": "/meals/iskembe-corba.webp",
-      "bytes": 6482
+      "bytes": 6482,
+      "meat": true
     },
     "kelle-paca-corba": {
       "file": "kelle-paca-corba.webp",
       "src": "/meals/kelle-paca-corba.webp",
-      "bytes": 7312
+      "bytes": 7312,
+      "meat": true
     },
     "lebeniye-corba": {
       "file": "lebeniye-corba.webp",
       "src": "/meals/lebeniye-corba.webp",
-      "bytes": 7216
+      "bytes": 7216,
+      "meat": true
     },
     "tutmac-corba": {
       "file": "tutmac-corba.webp",
@@ -140,12 +149,14 @@
     "yuvalama-corba": {
       "file": "yuvalama-corba.webp",
       "src": "/meals/yuvalama-corba.webp",
-      "bytes": 8270
+      "bytes": 8270,
+      "meat": true
     },
     "anali-kizli": {
       "file": "anali-kizli.webp",
       "src": "/meals/anali-kizli.webp",
-      "bytes": 9172
+      "bytes": 9172,
+      "meat": true
     },
     "soguk-corba": {
       "file": "soguk-corba.webp",
@@ -155,12 +166,16 @@
     "etli-kuru-fasulye": {
       "file": "etli-kuru-fasulye.webp",
       "src": "/meals/etli-kuru-fasulye.webp",
-      "bytes": 9696
+      "bytes": 9696,
+      "meat": true,
+      "vegetarianFallback": "kuru-fasulye"
     },
     "etli-nohut": {
       "file": "etli-nohut.webp",
       "src": "/meals/etli-nohut.webp",
-      "bytes": 9470
+      "bytes": 9470,
+      "meat": true,
+      "vegetarianFallback": "nohut"
     },
     "barbunya": {
       "file": "barbunya.webp",
@@ -175,282 +190,339 @@
     "tirit": {
       "file": "tirit.webp",
       "src": "/meals/tirit.webp",
-      "bytes": 9768
+      "bytes": 9768,
+      "meat": true
     },
     "adana-kebap": {
       "file": "adana-kebap.webp",
       "src": "/meals/adana-kebap.webp",
-      "bytes": 10388
+      "bytes": 10388,
+      "meat": true
     },
     "beyti-kebap": {
       "file": "beyti-kebap.webp",
       "src": "/meals/beyti-kebap.webp",
-      "bytes": 8908
+      "bytes": 8908,
+      "meat": true
     },
     "iskender-kebap": {
       "file": "iskender-kebap.webp",
       "src": "/meals/iskender-kebap.webp",
-      "bytes": 10536
+      "bytes": 10536,
+      "meat": true
     },
     "ali-nazik": {
       "file": "ali-nazik.webp",
       "src": "/meals/ali-nazik.webp",
-      "bytes": 11140
+      "bytes": 11140,
+      "meat": true
     },
     "cokertme-kebabi": {
       "file": "cokertme-kebabi.webp",
       "src": "/meals/cokertme-kebabi.webp",
-      "bytes": 10768
+      "bytes": 10768,
+      "meat": true
     },
     "kilis-tava": {
       "file": "kilis-tava.webp",
       "src": "/meals/kilis-tava.webp",
-      "bytes": 13178
+      "bytes": 13178,
+      "meat": true
     },
     "tepsi-kebabi": {
       "file": "tepsi-kebabi.webp",
       "src": "/meals/tepsi-kebabi.webp",
-      "bytes": 10562
+      "bytes": 10562,
+      "meat": true
     },
     "karisik-izgara": {
       "file": "karisik-izgara.webp",
       "src": "/meals/karisik-izgara.webp",
-      "bytes": 10804
+      "bytes": 10804,
+      "meat": true
     },
     "et-doner": {
       "file": "et-doner.webp",
       "src": "/meals/et-doner.webp",
-      "bytes": 10688
+      "bytes": 10688,
+      "meat": true
     },
     "patlican-kebabi": {
       "file": "patlican-kebabi.webp",
       "src": "/meals/patlican-kebabi.webp",
-      "bytes": 9060
+      "bytes": 9060,
+      "meat": true
     },
     "orman-kebabi": {
       "file": "orman-kebabi.webp",
       "src": "/meals/orman-kebabi.webp",
-      "bytes": 9594
+      "bytes": 9594,
+      "meat": true
     },
     "sultan-kebabi": {
       "file": "sultan-kebabi.webp",
       "src": "/meals/sultan-kebabi.webp",
-      "bytes": 9136
+      "bytes": 9136,
+      "meat": true
     },
     "sehzade-kebabi": {
       "file": "sehzade-kebabi.webp",
       "src": "/meals/sehzade-kebabi.webp",
-      "bytes": 9980
+      "bytes": 9980,
+      "meat": true
     },
     "tas-kebabi": {
       "file": "tas-kebabi.webp",
       "src": "/meals/tas-kebabi.webp",
-      "bytes": 9606
+      "bytes": 9606,
+      "meat": true
     },
     "kagit-kebabi": {
       "file": "kagit-kebabi.webp",
       "src": "/meals/kagit-kebabi.webp",
-      "bytes": 10412
+      "bytes": 10412,
+      "meat": true
     },
     "kuzu-tandir": {
       "file": "kuzu-tandir.webp",
       "src": "/meals/kuzu-tandir.webp",
-      "bytes": 9876
+      "bytes": 9876,
+      "meat": true
     },
     "kuzu-kapama": {
       "file": "kuzu-kapama.webp",
       "src": "/meals/kuzu-kapama.webp",
-      "bytes": 9546
+      "bytes": 9546,
+      "meat": true
     },
     "dana-nuar": {
       "file": "dana-nuar.webp",
       "src": "/meals/dana-nuar.webp",
-      "bytes": 7632
+      "bytes": 7632,
+      "meat": true
     },
     "et-kavurma": {
       "file": "et-kavurma.webp",
       "src": "/meals/et-kavurma.webp",
-      "bytes": 10086
+      "bytes": 10086,
+      "meat": true
     },
     "et-sote": {
       "file": "et-sote.webp",
       "src": "/meals/et-sote.webp",
-      "bytes": 10138
+      "bytes": 10138,
+      "meat": true
     },
     "sac-tava": {
       "file": "sac-tava.webp",
       "src": "/meals/sac-tava.webp",
-      "bytes": 12266
+      "bytes": 12266,
+      "meat": true
     },
     "arnavut-cigeri": {
       "file": "arnavut-cigeri.webp",
       "src": "/meals/arnavut-cigeri.webp",
-      "bytes": 10458
+      "bytes": 10458,
+      "meat": true
     },
     "et-tantuni": {
       "file": "et-tantuni.webp",
       "src": "/meals/et-tantuni.webp",
-      "bytes": 8608
+      "bytes": 8608,
+      "meat": true
     },
     "izgara-kofte": {
       "file": "izgara-kofte.webp",
       "src": "/meals/izgara-kofte.webp",
-      "bytes": 10160
+      "bytes": 10160,
+      "meat": true
     },
     "kuru-kofte": {
       "file": "kuru-kofte.webp",
       "src": "/meals/kuru-kofte.webp",
-      "bytes": 9834
+      "bytes": 9834,
+      "meat": true
     },
     "izmir-kofte": {
       "file": "izmir-kofte.webp",
       "src": "/meals/izmir-kofte.webp",
-      "bytes": 10868
+      "bytes": 10868,
+      "meat": true
     },
     "hasanpasa-kofte": {
       "file": "hasanpasa-kofte.webp",
       "src": "/meals/hasanpasa-kofte.webp",
-      "bytes": 9854
+      "bytes": 9854,
+      "meat": true
     },
     "dalyan-kofte": {
       "file": "dalyan-kofte.webp",
       "src": "/meals/dalyan-kofte.webp",
-      "bytes": 9604
+      "bytes": 9604,
+      "meat": true
     },
     "kadinbudu-kofte": {
       "file": "kadinbudu-kofte.webp",
       "src": "/meals/kadinbudu-kofte.webp",
-      "bytes": 8630
+      "bytes": 8630,
+      "meat": true
     },
     "pureli-kofte": {
       "file": "pureli-kofte.webp",
       "src": "/meals/pureli-kofte.webp",
-      "bytes": 8702
+      "bytes": 8702,
+      "meat": true
     },
     "firinda-kofte-patates": {
       "file": "firinda-kofte-patates.webp",
       "src": "/meals/firinda-kofte-patates.webp",
-      "bytes": 12324
+      "bytes": 12324,
+      "meat": true
     },
     "pideli-kofte": {
       "file": "pideli-kofte.webp",
       "src": "/meals/pideli-kofte.webp",
-      "bytes": 10920
+      "bytes": 10920,
+      "meat": true
     },
     "sulu-kofte": {
       "file": "sulu-kofte.webp",
       "src": "/meals/sulu-kofte.webp",
-      "bytes": 9606
+      "bytes": 9606,
+      "meat": true
     },
     "eksili-kofte": {
       "file": "eksili-kofte.webp",
       "src": "/meals/eksili-kofte.webp",
-      "bytes": 7920
+      "bytes": 7920,
+      "meat": true
     },
     "mitite-kofte": {
       "file": "mitite-kofte.webp",
       "src": "/meals/mitite-kofte.webp",
-      "bytes": 9582
+      "bytes": 9582,
+      "meat": true
     },
     "sebzeli-misket-kofte": {
       "file": "sebzeli-misket-kofte.webp",
       "src": "/meals/sebzeli-misket-kofte.webp",
-      "bytes": 10004
+      "bytes": 10004,
+      "meat": true
     },
     "tavuk-izgara": {
       "file": "tavuk-izgara.webp",
       "src": "/meals/tavuk-izgara.webp",
-      "bytes": 10350
+      "bytes": 10350,
+      "meat": true
     },
     "firinda-tavuk": {
       "file": "firinda-tavuk.webp",
       "src": "/meals/firinda-tavuk.webp",
-      "bytes": 9292
+      "bytes": 9292,
+      "meat": true
     },
     "tavuk-baget": {
       "file": "tavuk-baget.webp",
       "src": "/meals/tavuk-baget.webp",
-      "bytes": 8820
+      "bytes": 8820,
+      "meat": true
     },
     "izgara-kanat": {
       "file": "izgara-kanat.webp",
       "src": "/meals/izgara-kanat.webp",
-      "bytes": 10002
+      "bytes": 10002,
+      "meat": true
     },
     "tavuk-sis": {
       "file": "tavuk-sis.webp",
       "src": "/meals/tavuk-sis.webp",
-      "bytes": 10748
+      "bytes": 10748,
+      "meat": true
     },
     "tavuk-doner": {
       "file": "tavuk-doner.webp",
       "src": "/meals/tavuk-doner.webp",
-      "bytes": 10354
+      "bytes": 10354,
+      "meat": true
     },
     "tavuk-tantuni": {
       "file": "tavuk-tantuni.webp",
       "src": "/meals/tavuk-tantuni.webp",
-      "bytes": 8368
+      "bytes": 8368,
+      "meat": true
     },
     "tavuk-sote": {
       "file": "tavuk-sote.webp",
       "src": "/meals/tavuk-sote.webp",
-      "bytes": 9972
+      "bytes": 9972,
+      "meat": true
     },
     "begendili-tavuk": {
       "file": "begendili-tavuk.webp",
       "src": "/meals/begendili-tavuk.webp",
-      "bytes": 9432
+      "bytes": 9432,
+      "meat": true
     },
     "tavuk-haslama": {
       "file": "tavuk-haslama.webp",
       "src": "/meals/tavuk-haslama.webp",
-      "bytes": 8390
+      "bytes": 8390,
+      "meat": true
     },
     "pilic-topkapi": {
       "file": "pilic-topkapi.webp",
       "src": "/meals/pilic-topkapi.webp",
-      "bytes": 9238
+      "bytes": 9238,
+      "meat": true
     },
     "tavuk-pane": {
       "file": "tavuk-pane.webp",
       "src": "/meals/tavuk-pane.webp",
-      "bytes": 8310
+      "bytes": 8310,
+      "meat": true
     },
     "tavuk-fajita": {
       "file": "tavuk-fajita.webp",
       "src": "/meals/tavuk-fajita.webp",
-      "bytes": 10036
+      "bytes": 10036,
+      "meat": true
     },
     "tavuk-cokertme": {
       "file": "tavuk-cokertme.webp",
       "src": "/meals/tavuk-cokertme.webp",
-      "bytes": 10792
+      "bytes": 10792,
+      "meat": true
     },
     "balik-izgara": {
       "file": "balik-izgara.webp",
       "src": "/meals/balik-izgara.webp",
-      "bytes": 10430
+      "bytes": 10430,
+      "meat": true
     },
     "hamsi-tava": {
       "file": "hamsi-tava.webp",
       "src": "/meals/hamsi-tava.webp",
-      "bytes": 11730
+      "bytes": 11730,
+      "meat": true
     },
     "patlican-musakka": {
       "file": "patlican-musakka.webp",
       "src": "/meals/patlican-musakka.webp",
-      "bytes": 11860
+      "bytes": 11860,
+      "meat": true,
+      "vegetarianFallback": "etsiz-patlican-musakka"
     },
     "karniyarik": {
       "file": "karniyarik.webp",
       "src": "/meals/karniyarik.webp",
-      "bytes": 9784
+      "bytes": 9784,
+      "meat": true
     },
     "kiymali-pide": {
       "file": "kiymali-pide.webp",
       "src": "/meals/kiymali-pide.webp",
-      "bytes": 10036
+      "bytes": 10036,
+      "meat": true
     },
     "kasarli-pide": {
       "file": "kasarli-pide.webp",
@@ -460,12 +532,14 @@
     "kusbasili-pide": {
       "file": "kusbasili-pide.webp",
       "src": "/meals/kusbasili-pide.webp",
-      "bytes": 9710
+      "bytes": 9710,
+      "meat": true
     },
     "sucuklu-pide": {
       "file": "sucuklu-pide.webp",
       "src": "/meals/sucuklu-pide.webp",
-      "bytes": 9492
+      "bytes": 9492,
+      "meat": true
     },
     "ispanakli-pide": {
       "file": "ispanakli-pide.webp",
@@ -475,12 +549,14 @@
     "karisik-pide": {
       "file": "karisik-pide.webp",
       "src": "/meals/karisik-pide.webp",
-      "bytes": 9834
+      "bytes": 9834,
+      "meat": true
     },
     "lahmacun": {
       "file": "lahmacun.webp",
       "src": "/meals/lahmacun.webp",
-      "bytes": 13744
+      "bytes": 13744,
+      "meat": true
     },
     "tirnak-pide": {
       "file": "tirnak-pide.webp",
@@ -495,12 +571,14 @@
     "etli-ekmek": {
       "file": "etli-ekmek.webp",
       "src": "/meals/etli-ekmek.webp",
-      "bytes": 12126
+      "bytes": 12126,
+      "meat": true
     },
     "manti": {
       "file": "manti.webp",
       "src": "/meals/manti.webp",
-      "bytes": 10570
+      "bytes": 10570,
+      "meat": true
     },
     "adana-boregi": {
       "file": "adana-boregi.webp",
@@ -510,7 +588,8 @@
     "borek": {
       "file": "borek.webp",
       "src": "/meals/borek.webp",
-      "bytes": 8256
+      "bytes": 8256,
+      "meat": true
     },
     "peynirli-borek": {
       "file": "peynirli-borek.webp",
@@ -535,7 +614,8 @@
     "pacanga-boregi": {
       "file": "pacanga-boregi.webp",
       "src": "/meals/pacanga-boregi.webp",
-      "bytes": 7140
+      "bytes": 7140,
+      "meat": true
     },
     "pirinc-pilavi": {
       "file": "pirinc-pilavi.webp",
@@ -570,7 +650,8 @@
     "kiymali-makarna": {
       "file": "kiymali-makarna.webp",
       "src": "/meals/kiymali-makarna.webp",
-      "bytes": 10728
+      "bytes": 10728,
+      "meat": true
     },
     "peynirli-makarna": {
       "file": "peynirli-makarna.webp",
@@ -600,22 +681,27 @@
     "lazanya": {
       "file": "lazanya.webp",
       "src": "/meals/lazanya.webp",
-      "bytes": 9254
+      "bytes": 9254,
+      "meat": true
     },
     "spagetti": {
       "file": "spagetti.webp",
       "src": "/meals/spagetti.webp",
-      "bytes": 9652
+      "bytes": 9652,
+      "meat": true
     },
     "patates-oturtma": {
       "file": "patates-oturtma.webp",
       "src": "/meals/patates-oturtma.webp",
-      "bytes": 9570
+      "bytes": 9570,
+      "meat": true,
+      "vegetarianFallback": "etsiz-patates-oturtma"
     },
     "patates-musakka": {
       "file": "patates-musakka.webp",
       "src": "/meals/patates-musakka.webp",
-      "bytes": 10272
+      "bytes": 10272,
+      "meat": true
     },
     "patates-bulancar": {
       "file": "patates-bulancar.webp",
@@ -635,12 +721,16 @@
     "patates-yemegi": {
       "file": "patates-yemegi.webp",
       "src": "/meals/patates-yemegi.webp",
-      "bytes": 9218
+      "bytes": 9218,
+      "meat": true,
+      "vegetarianFallback": "etsiz-patates-yemegi"
     },
     "taze-fasulye": {
       "file": "taze-fasulye.webp",
       "src": "/meals/taze-fasulye.webp",
-      "bytes": 9388
+      "bytes": 9388,
+      "meat": true,
+      "vegetarianFallback": "zeytinyagli-taze-fasulye"
     },
     "zeytinyagli-taze-fasulye": {
       "file": "zeytinyagli-taze-fasulye.webp",
@@ -710,7 +800,9 @@
     "kapuska": {
       "file": "kapuska.webp",
       "src": "/meals/kapuska.webp",
-      "bytes": 10956
+      "bytes": 10956,
+      "meat": true,
+      "vegetarianFallback": "etsiz-kapuska"
     },
     "karnabahar": {
       "file": "karnabahar.webp",
@@ -805,7 +897,8 @@
     "sezar-salata": {
       "file": "sezar-salata.webp",
       "src": "/meals/sezar-salata.webp",
-      "bytes": 10404
+      "bytes": 10404,
+      "meat": true
     },
     "bostana": {
       "file": "bostana.webp",
@@ -1005,7 +1098,8 @@
     "icli-kofte": {
       "file": "icli-kofte.webp",
       "src": "/meals/icli-kofte.webp",
-      "bytes": 7568
+      "bytes": 7568,
+      "meat": true
     },
     "baklava": {
       "file": "baklava.webp",
@@ -1270,7 +1364,8 @@
     "et-haslama": {
       "file": "et-haslama.webp",
       "src": "/meals/et-haslama.webp",
-      "bytes": 7198
+      "bytes": 7198,
+      "meat": true
     },
     "kadayif-dolmasi": {
       "file": "kadayif-dolmasi.webp",
@@ -1280,17 +1375,22 @@
     "etli-bamya": {
       "file": "etli-bamya.webp",
       "src": "/meals/etli-bamya.webp",
-      "bytes": 9658
+      "bytes": 9658,
+      "meat": true,
+      "vegetarianFallback": "zeytinyagli-bamya"
     },
     "etli-guvec": {
       "file": "etli-guvec.webp",
       "src": "/meals/etli-guvec.webp",
-      "bytes": 9466
+      "bytes": 9466,
+      "meat": true,
+      "vegetarianFallback": "turlu"
     },
     "akcaabat-kofte": {
       "file": "akcaabat-kofte.webp",
       "src": "/meals/akcaabat-kofte.webp",
-      "bytes": 10204
+      "bytes": 10204,
+      "meat": true
     },
     "laz-boregi": {
       "file": "laz-boregi.webp",
@@ -1306,6 +1406,69 @@
       "file": "salata-bufe.webp",
       "src": "/meals/salata-bufe.webp",
       "bytes": 9238
+    },
+    "kuru-fasulye": {
+      "file": "kuru-fasulye.webp",
+      "src": "/meals/kuru-fasulye.webp",
+      "bytes": 9300
+    },
+    "zeytinyagli-bamya": {
+      "file": "zeytinyagli-bamya.webp",
+      "src": "/meals/zeytinyagli-bamya.webp",
+      "bytes": 9202
+    },
+    "etsiz-kapuska": {
+      "file": "etsiz-kapuska.webp",
+      "src": "/meals/etsiz-kapuska.webp",
+      "bytes": 10064
+    },
+    "nohut": {
+      "file": "nohut.webp",
+      "src": "/meals/nohut.webp",
+      "bytes": 10538
+    },
+    "etsiz-patates-yemegi": {
+      "file": "etsiz-patates-yemegi.webp",
+      "src": "/meals/etsiz-patates-yemegi.webp",
+      "bytes": 9574
+    },
+    "etsiz-patlican-musakka": {
+      "file": "etsiz-patlican-musakka.webp",
+      "src": "/meals/etsiz-patlican-musakka.webp",
+      "bytes": 11792
+    },
+    "etsiz-patates-oturtma": {
+      "file": "etsiz-patates-oturtma.webp",
+      "src": "/meals/etsiz-patates-oturtma.webp",
+      "bytes": 12232
+    },
+    "meksika-salatasi": {
+      "file": "meksika-salatasi.webp",
+      "src": "/meals/meksika-salatasi.webp",
+      "bytes": 12524
+    },
+    "ibiza-tatlisi": {
+      "file": "ibiza-tatlisi.webp",
+      "src": "/meals/ibiza-tatlisi.webp",
+      "bytes": 10090
+    },
+    "sari-burma": {
+      "file": "sari-burma.webp",
+      "src": "/meals/sari-burma.webp",
+      "bytes": 11090
+    },
+    "kuzu-pirzola": {
+      "file": "kuzu-pirzola.webp",
+      "src": "/meals/kuzu-pirzola.webp",
+      "bytes": 12528,
+      "meat": true
+    },
+    "etli-bezelye": {
+      "file": "etli-bezelye.webp",
+      "src": "/meals/etli-bezelye.webp",
+      "bytes": 11360,
+      "meat": true,
+      "vegetarianFallback": "bezelye"
     }
   },
   "dishes": {
@@ -1321,6 +1484,7 @@
     "amerikan salata": "amerikan-salata",
     "analı kızlı": "anali-kizli",
     "analı kızlı çorba": "anali-kizli",
+    "antalya piyaz": "piyaz",
     "arnavut ciğeri": "arnavut-cigeri",
     "arpa şehriye pilavı": "sehriye-pilavi",
     "arpa şehriye salata": "sehriye-salata",
@@ -1329,6 +1493,8 @@
     "ayran aşı": "soguk-corba",
     "ayran aşı çorba": "soguk-corba",
     "ayran aşı çorbası": "soguk-corba",
+    "aysberg": "gobek",
+    "aysberg salata": "gobek",
     "ayva tatlısı": "ayva-tatlisi",
     "babagannuş": "babagannus",
     "bademli keşkül": "bademli-keskul",
@@ -1360,6 +1526,8 @@
     "brownie": "brownie",
     "brüksel lahana": "zeytinyagli-bruksel-lahana",
     "bulgur pilavı": "bulgur-pilavi",
+    "burma": "sari-burma",
+    "burma baklava": "sari-burma",
     "bülbül yuvası": "bulbul-yuvasi",
     "cacık": "cacik",
     "cevizli baklava": "cevizli-baklava",
@@ -1374,6 +1542,7 @@
     "çoban": "kasik-salata",
     "çoban kavurma": "et-sote",
     "çoban salata": "kasik-salata",
+    "çökertme": "cokertme-kebabi",
     "çökertme kebabı": "cokertme-kebabi",
     "dalyan köfte": "dalyan-kofte",
     "dana haşlama": "et-haslama",
@@ -1390,6 +1559,7 @@
     "ekşili köfte": "eksili-kofte",
     "enginar": "zeytinyagli-enginar",
     "erzurum kadayıf dolması": "kadayif-dolmasi",
+    "et çökertme": "cokertme-kebabi",
     "et döner": "et-doner",
     "et haşlama": "et-haslama",
     "et kavurma": "et-kavurma",
@@ -1397,6 +1567,7 @@
     "et tantuni": "et-tantuni",
     "et tantuni - lavaş": "et-tantuni",
     "etli bamya": "etli-bamya",
+    "etli bezelye": "etli-bezelye",
     "etli biber dolma": "biber-dolmasi",
     "etli ekmek": "etli-ekmek",
     "etli güveç": "etli-guvec",
@@ -1404,7 +1575,9 @@
     "etli kuru fasulye": "etli-kuru-fasulye",
     "etli nohut": "etli-nohut",
     "etli patates": "patates-yemegi",
+    "etli patates yemeği": "patates-yemegi",
     "etli sultan kebabı": "sultan-kebabi",
+    "etli taze fasulye": "taze-fasulye",
     "ezme": "ezme",
     "ezogelin": "ezogelin-corba",
     "ezogelin çorba": "ezogelin-corba",
@@ -1419,6 +1592,7 @@
     "fırında baget": "tavuk-baget",
     "fırında but": "tavuk-baget",
     "fırında köfte patates": "firinda-kofte-patates",
+    "fırında kuzu pirzola": "kuzu-pirzola",
     "fırında makarna": "firin-makarna",
     "fırında tavuk": "firinda-tavuk",
     "fırında tavuk baget": "tavuk-baget",
@@ -1428,6 +1602,7 @@
     "fıstıklı baklava": "baklava",
     "gavurdağı": "gavurdagi",
     "gavurdağı salata": "gavurdagi",
+    "gazoz": "icecek",
     "göbek": "gobek",
     "göbek salata": "gobek",
     "göbek/havuç salata": "gobek",
@@ -1457,6 +1632,10 @@
     "ızgara balık": "balik-izgara",
     "ızgara kanat": "izgara-kanat",
     "ızgara köfte": "izgara-kofte",
+    "ibiza": "ibiza-tatlisi",
+    "ibiza tatlısı": "ibiza-tatlisi",
+    "iceberg": "gobek",
+    "iceberg salata": "gobek",
     "iç pilav": "ic-pilav",
     "içecek": "icecek",
     "içli köfte": "icli-kofte",
@@ -1476,11 +1655,13 @@
     "kabak yemeği": "zeytinyagli-kabak",
     "kadayıf": "tel-kadayif",
     "kadayıf dolması": "kadayif-dolmasi",
+    "kadayıf tatlısı": "tel-kadayif",
     "kadayıflı muhallebi": "kadayifli-muhallebi",
     "kadınbudu köfte": "kadinbudu-kofte",
     "kağıt kebabı": "kagit-kebabi",
     "kakaolu puding": "kakaolu-puding",
     "kalburabastı": "kalburabasti",
+    "kalburabastı tatlısı": "kalburabasti",
     "kapuska": "kapuska",
     "karamelli trileçe": "karamelli-trilece",
     "karışık ızgara": "karisik-izgara",
@@ -1500,6 +1681,7 @@
     "kelle paça": "kelle-paca-corba",
     "kelle paça çorba": "kelle-paca-corba",
     "kemalpaşa": "peynir-tatlisi",
+    "kemalpaşa tatlısı": "peynir-tatlisi",
     "kereviz tarator": "yogurtlu-kereviz",
     "kereviz yemeği": "zeytinyagli-kereviz",
     "keşkül": "bademli-keskul",
@@ -1508,6 +1690,7 @@
     "kırmızı lahana": "kirmizi-lahana-salata",
     "kırmızı lahana salata": "kirmizi-lahana-salata",
     "kırmızı lahana salata limon": "kirmizi-lahana-salata",
+    "kırmızı mercimek çorba": "mercimek-corba",
     "kısır": "kisir",
     "kıymalı biber dolma": "biber-dolmasi",
     "kıymalı biber dolması": "biber-dolmasi",
@@ -1527,7 +1710,7 @@
     "kremalı sebze çorba": "sebze-corba",
     "kremalı tavuk suyu çorba": "kremali-tavuk-suyu-corba",
     "kuru cacık": "cacik",
-    "kuru fasulye": "etli-kuru-fasulye",
+    "kuru fasulye": "kuru-fasulye",
     "kuru köfte": "kuru-kofte",
     "kuskus makarna": "kuskus-makarna",
     "kuş üzümlü pirinç pilavı": "pirinc-pilavi",
@@ -1538,6 +1721,7 @@
     "kuzu güveç": "etli-guvec",
     "kuzu haşlama": "et-haslama",
     "kuzu kapama": "kuzu-kapama",
+    "kuzu pirzola": "kuzu-pirzola",
     "kuzu sote": "et-sote",
     "kuzu tandır": "kuzu-tandir",
     "künefe": "kunefe",
@@ -1560,6 +1744,7 @@
     "mantar kavurma": "mantar-kavurma",
     "mantar soslu makarna": "mantar-soslu-makarna",
     "mantı": "manti",
+    "meksika salata": "meksika-salatasi",
     "mercimek çorba": "mercimek-corba",
     "mercimek köfte": "mercimek-kofte",
     "meşrubat": "icecek",
@@ -1578,10 +1763,11 @@
     "mozaik pasta": "mozaik-pasta",
     "muhallebi": "muhallebi",
     "muhallebili kemalpaşa": "muhallebili-kemalpasa",
+    "muhallebili kemalpaşa tatlısı": "muhallebili-kemalpasa",
     "muhammara": "muhammara",
     "musakka": "patlican-musakka",
     "mücver": "mucver",
-    "nohut": "etli-nohut",
+    "nohut": "nohut",
     "nohutlu ıspanak": "ispanak",
     "nohutlu semizotu": "yogurtlu-semizotu",
     "oreolu magnolya": "oreolu-magnolya",
@@ -1598,7 +1784,7 @@
     "patates püresi": "patates-puresi",
     "patates salata": "patates-salatasi",
     "patates salatası": "patates-salatasi",
-    "patates yemeği": "patates-yemegi",
+    "patates yemeği": "etsiz-patates-yemegi",
     "patatesli börek": "patatesli-borek",
     "patatesli salata": "patates-salatasi",
     "patlıcan kebabı": "patlican-kebabi",
@@ -1616,6 +1802,7 @@
     "pilav": "pirinc-pilavi",
     "piliç topkapı": "pilic-topkapi",
     "pirinç pilavı": "pirinc-pilavi",
+    "pirzola": "kuzu-pirzola",
     "piyaz": "piyaz",
     "profiterol": "profiterol",
     "puding": "kakaolu-puding",
@@ -1623,6 +1810,7 @@
     "püreli dana rosto": "dana-nuar",
     "püreli sıkma köfte": "pureli-kofte",
     "revani": "revani",
+    "revani tatlısı": "revani",
     "roka": "roka-salata",
     "roka salata": "roka-salata",
     "roka/göbek": "gobek",
@@ -1637,13 +1825,16 @@
     "salçalı bulgur pilavı": "bulgur-pilavi",
     "salçalı makarna": "makarna",
     "san sebastian": "san-sebastian",
+    "sarı burma": "sari-burma",
+    "sarı burma tatlısı": "sari-burma",
     "sebze çorba": "sebze-corba",
     "sebze fırın": "sebze-firin",
-    "sebze güveç": "etli-guvec",
+    "sebze güveç": "turlu",
     "sebze ratatuy": "sebze-ratatuy",
     "sebze salata": "mevsim-salata",
     "sebze salatası": "mevsim-salata",
     "sebzeli bulgur pilavı": "bulgur-pilavi",
+    "sebzeli güveç": "turlu",
     "sebzeli kebap": "orman-kebabi",
     "sebzeli misket köfte": "sebzeli-misket-kofte",
     "semizotu salatası": "yogurtlu-semizotu",
@@ -1673,6 +1864,7 @@
     "şalgam": "salgam",
     "şalgam suyu": "salgam",
     "şambali": "sambali",
+    "şambali tatlısı": "sambali",
     "şehriye çorba": "sehriye-corba",
     "şehriye pilavı": "sehriye-pilavi",
     "şehriye salata": "sehriye-salata",
@@ -1681,10 +1873,12 @@
     "şehriyeli tavuk suyu": "tavuk-suyu-corba",
     "şehzade kebabı": "sehzade-kebabi",
     "şekerpare": "sekerpare",
+    "şekerpare tatlısı": "sekerpare",
     "tarhana": "tarhana-corba",
     "tarhana çorba": "tarhana-corba",
     "tas kebabı": "tas-kebabi",
     "tavuk baget": "tavuk-baget",
+    "tavuk çorba": "tavuk-suyu-corba",
     "tavuk çökertme": "tavuk-cokertme",
     "tavuk döner": "tavuk-doner",
     "tavuk fajita": "tavuk-fajita",
@@ -1702,8 +1896,9 @@
     "tavuk şiş": "tavuk-sis",
     "tavuk tantuni": "tavuk-tantuni",
     "tavuklu şehriye çorba": "tavuk-suyu-corba",
-    "taze fasulye": "taze-fasulye",
+    "taze fasulye": "zeytinyagli-taze-fasulye",
     "tel kadayıf": "tel-kadayif",
+    "tel kadayıf tatlısı": "tel-kadayif",
     "tel şehriye çorba": "sehriye-corba",
     "tel şehriyeli bulgur pilavı": "bulgur-pilavi",
     "tepsi kebabı": "tepsi-kebabi",
@@ -1722,17 +1917,19 @@
     "tutmaç": "tutmac-corba",
     "tutmaç çorba": "tutmac-corba",
     "türlü": "turlu",
-    "türlü güveç": "etli-guvec",
+    "türlü güveç": "turlu",
     "un helvası": "un-helvasi",
     "urfa kebap": "adana-kebap",
     "üzüm hoşafı": "komposto",
     "vezir parmağı": "vezir-parmagi",
+    "vezir parmağı tatlısı": "vezir-parmagi",
     "vişne komposto": "komposto",
     "vişne kompostosu": "komposto",
     "yaprak sarma": "zeytinyagli-yaprak-sarma",
     "yayla": "yayla-corba",
     "yayla çorba": "yayla-corba",
     "yeşil mercimek": "yesil-mercimek",
+    "yeşil salata": "mevsim-salata",
     "yoğurt": "yogurt",
     "yoğurtlu dövme çorba": "soguk-corba",
     "yoğurtlu ıspanak borani": "ispanak-borani",
@@ -1747,10 +1944,11 @@
     "yoğurtlu patlıcan salata": "yogurtlu-patlican",
     "yoğurtlu patlıcanlı salata": "yogurtlu-patlican",
     "yoğurtlu semizotu": "yogurtlu-semizotu",
+    "yumurtalı piyaz": "piyaz",
     "yuvalama": "yuvalama-corba",
     "yuvalama çorba": "yuvalama-corba",
     "zeytin salata": "zeytin-salata",
-    "zeytinyağlı bamya": "etli-bamya",
+    "zeytinyağlı bamya": "zeytinyagli-bamya",
     "zeytinyağlı barbunya": "barbunya",
     "zeytinyağlı biber dolma": "biber-dolmasi",
     "zeytinyağlı börülce": "zeytinyagli-borulce",
@@ -1760,9 +1958,13 @@
     "zeytinyağlı enginar": "zeytinyagli-enginar",
     "zeytinyağlı ıspanak": "ispanak",
     "zeytinyağlı kabak": "zeytinyagli-kabak",
+    "zeytinyağlı kapuska": "etsiz-kapuska",
     "zeytinyağlı karnabahar": "karnabahar",
     "zeytinyağlı kereviz": "zeytinyagli-kereviz",
+    "zeytinyağlı musakka": "etsiz-patlican-musakka",
     "zeytinyağlı nohutlu kabak": "zeytinyagli-kabak",
+    "zeytinyağlı patates oturtma": "etsiz-patates-oturtma",
+    "zeytinyağlı patlıcan musakka": "etsiz-patlican-musakka",
     "zeytinyağlı pırasa": "zeytinyagli-pirasa",
     "zeytinyağlı portakallı kereviz": "zeytinyagli-kereviz",
     "zeytinyağlı sarma": "zeytinyagli-yaprak-sarma",

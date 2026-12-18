@@ -442,15 +442,34 @@
         "laz-boregi",
         "komposto"
       ]
+    },
+    {
+      "id": "grid-29-bolge-etsiz",
+      "category": "Etsiz Sulu Yemekler ve Bölge Spesiyalleri",
+      "slots": [
+        "nohut",
+        "etsiz-patates-yemegi",
+        "etsiz-patlican-musakka",
+        "etsiz-patates-oturtma",
+        "meksika-salatasi",
+        "ibiza-tatlisi",
+        "sari-burma",
+        "kuzu-pirzola",
+        "etli-bezelye"
+      ]
     }
   ],
   "standalone": [
-    "salata-bufe"
+    "salata-bufe",
+    "kuru-fasulye",
+    "zeytinyagli-bamya",
+    "etsiz-kapuska"
   ],
   "assets": {
     "mercimek-corba": {
       "title": "Mercimek Çorba",
       "dishes": [
+        "kırmızı mercimek çorba",
         "mercimek çorba",
         "süzme mercimek",
         "süzme mercimek çorba"
@@ -463,21 +482,24 @@
         "beğendili et",
         "hünkar beğendi"
       ],
-      "prompt": "Turkish Hünkar Beğendi with tender braised beef stew chunks resting atop creamy smoky roasted eggplant purée in a warm off-white stoneware plate, light tomato sauce and fresh parsley"
+      "prompt": "Turkish Hünkar Beğendi with tender braised beef stew chunks resting atop creamy smoky roasted eggplant purée in a warm off-white stoneware plate, light tomato sauce and fresh parsley",
+      "meat": true
     },
     "bafra-pidesi": {
       "title": "Bafra Pidesi",
       "dishes": [
         "bafra pidesi"
       ],
-      "prompt": "Traditional closed crispy boat-shaped Turkish Bafra pide brushed with butter, sliced cleanly into pieces showing spiced minced beef filling on a warm off-white stoneware plate"
+      "prompt": "Traditional closed crispy boat-shaped Turkish Bafra pide brushed with butter, sliced cleanly into pieces showing spiced minced beef filling on a warm off-white stoneware plate",
+      "meat": true
     },
     "islim-kofte": {
       "title": "İslim Köfte",
       "dishes": [
         "islim köfte"
       ],
-      "prompt": "Two Turkish islim köfte bundles wrapped in glossy fried eggplant ribbons, pinned with cherry tomato and green pepper on toothpicks, sitting in rich tomato sauce on a warm off-white stoneware plate"
+      "prompt": "Two Turkish islim köfte bundles wrapped in glossy fried eggplant ribbons, pinned with cherry tomato and green pepper on toothpicks, sitting in rich tomato sauce on a warm off-white stoneware plate",
+      "meat": true
     },
     "zeytinyagli-enginar": {
       "title": "Zeytinyağlı Enginar",
@@ -555,18 +577,21 @@
       "dishes": [
         "havuçlu şehriye tavuk suyu",
         "şehriyeli tavuk suyu",
+        "tavuk çorba",
         "tavuk suyu",
         "tavuk suyu çorba",
         "tavuklu şehriye çorba"
       ],
-      "prompt": "Clear golden Turkish chicken broth soup with delicate vermicelli noodles, shredded tender chicken breast, tiny orange carrot cubes, and chopped parsley in a warm off-white stoneware bowl"
+      "prompt": "Clear golden Turkish chicken broth soup with delicate vermicelli noodles, shredded tender chicken breast, tiny orange carrot cubes, and chopped parsley in a warm off-white stoneware bowl",
+      "meat": true
     },
     "kremali-tavuk-suyu-corba": {
       "title": "Kremalı Tavuk Suyu Çorba",
       "dishes": [
         "kremalı tavuk suyu çorba"
       ],
-      "prompt": "Rich silky ivory-cream Turkish creamy chicken soup with fine shredded chicken pieces and flecks of black pepper and parsley in a warm off-white stoneware bowl"
+      "prompt": "Rich silky ivory-cream Turkish creamy chicken soup with fine shredded chicken pieces and flecks of black pepper and parsley in a warm off-white stoneware bowl",
+      "meat": true
     },
     "mantar-corba": {
       "title": "Mantar Çorba",
@@ -628,7 +653,8 @@
         "düğün çorba",
         "düğün çorbası"
       ],
-      "prompt": "Traditional creamy amber-gold Turkish düğün soup with shredded tender slow-cooked lamb neck in tangy egg-yogurt roux, finished with warm paprika butter in a warm off-white stoneware bowl"
+      "prompt": "Traditional creamy amber-gold Turkish düğün soup with shredded tender slow-cooked lamb neck in tangy egg-yogurt roux, finished with warm paprika butter in a warm off-white stoneware bowl",
+      "meat": true
     },
     "iskembe-corba": {
       "title": "İşkembe Çorba",
@@ -636,7 +662,8 @@
         "işkembe",
         "işkembe çorba"
       ],
-      "prompt": "Authentic Turkish işkembe tripe soup in rich garlicky ivory broth with finely diced tripe pieces and fiery red chili butter drizzle on top in a warm off-white stoneware bowl"
+      "prompt": "Authentic Turkish işkembe tripe soup in rich garlicky ivory broth with finely diced tripe pieces and fiery red chili butter drizzle on top in a warm off-white stoneware bowl",
+      "meat": true
     },
     "kelle-paca-corba": {
       "title": "Kelle Paça Çorba",
@@ -644,7 +671,8 @@
         "kelle paça",
         "kelle paça çorba"
       ],
-      "prompt": "Traditional rich Turkish kelle paça soup with tender pulled head meat in savory thickened garlic-vinegar broth topped with red pepper butter in a warm off-white stoneware bowl"
+      "prompt": "Traditional rich Turkish kelle paça soup with tender pulled head meat in savory thickened garlic-vinegar broth topped with red pepper butter in a warm off-white stoneware bowl",
+      "meat": true
     },
     "lebeniye-corba": {
       "title": "Lebeniye Çorba",
@@ -652,7 +680,8 @@
         "lebeniye",
         "lebeniye çorba"
       ],
-      "prompt": "Creamy white Turkish Lebeniye yogurt soup enriched with tiny browned beef meatballs, plump whole chickpeas, and a bright sizzling dried mint butter swirl in a warm off-white stoneware bowl"
+      "prompt": "Creamy white Turkish Lebeniye yogurt soup enriched with tiny browned beef meatballs, plump whole chickpeas, and a bright sizzling dried mint butter swirl in a warm off-white stoneware bowl",
+      "meat": true
     },
     "tutmac-corba": {
       "title": "Tutmaç Çorba",
@@ -668,7 +697,8 @@
         "yuvalama",
         "yuvalama çorba"
       ],
-      "prompt": "Gaziantep yuvalama yogurt soup packed with tiny pea-sized white rice-meatballs and whole chickpeas, topped with emerald dried mint melted butter in a warm off-white stoneware bowl"
+      "prompt": "Gaziantep yuvalama yogurt soup packed with tiny pea-sized white rice-meatballs and whole chickpeas, topped with emerald dried mint melted butter in a warm off-white stoneware bowl",
+      "meat": true
     },
     "anali-kizli": {
       "title": "Analı Kızlı",
@@ -676,7 +706,8 @@
         "analı kızlı",
         "analı kızlı çorba"
       ],
-      "prompt": "Hearty Adana analı kızlı soup in tomato-lemongrass broth filled with both stuffed bulgur meatballs and tiny chickpea-sized meatballs alongside tender chickpeas in a warm off-white stoneware bowl"
+      "prompt": "Hearty Adana analı kızlı soup in tomato-lemongrass broth filled with both stuffed bulgur meatballs and tiny chickpea-sized meatballs alongside tender chickpeas in a warm off-white stoneware bowl",
+      "meat": true
     },
     "soguk-corba": {
       "title": "Soğuk Çorba",
@@ -693,18 +724,20 @@
       "title": "Etli Kuru Fasulye",
       "dishes": [
         "etli kuru fasulye",
-        "kuru fasulye",
         "pastırmalı kuru fasulye"
       ],
-      "prompt": "Classic Turkish slow-simmered white haricot beans stewed with tender diced beef cubes in glossy brick-red tomato paste sauce in a warm off-white stoneware bowl"
+      "prompt": "Classic Turkish slow-simmered white haricot beans stewed with tender diced beef cubes in glossy brick-red tomato paste sauce in a warm off-white stoneware bowl",
+      "meat": true,
+      "vegetarianFallback": "kuru-fasulye"
     },
     "etli-nohut": {
       "title": "Etli Nohut",
       "dishes": [
-        "etli nohut",
-        "nohut"
+        "etli nohut"
       ],
-      "prompt": "Homestyle Turkish stewed whole chickpeas with tender diced beef chunks in savory tomato-pepper sauce in a warm off-white stoneware bowl"
+      "prompt": "Homestyle Turkish stewed whole chickpeas with tender diced beef chunks in savory tomato-pepper sauce in a warm off-white stoneware bowl",
+      "meat": true,
+      "vegetarianFallback": "nohut"
     },
     "barbunya": {
       "title": "Barbunya Pilaki",
@@ -727,7 +760,8 @@
       "dishes": [
         "tirit"
       ],
-      "prompt": "Traditional Turkish tirit over soaked toasted flatbread cubes topped with tender shredded braised beef, garlicky strained yogurt, and red paprika butter in a warm off-white stoneware deep plate"
+      "prompt": "Traditional Turkish tirit over soaked toasted flatbread cubes topped with tender shredded braised beef, garlicky strained yogurt, and red paprika butter in a warm off-white stoneware deep plate",
+      "meat": true
     },
     "adana-kebap": {
       "title": "Adana Kebap",
@@ -735,21 +769,24 @@
         "adana kebap",
         "urfa kebap"
       ],
-      "prompt": "Turkish Adana kebab long flat spiced hand-minced lamb skewer resting on warm thin flatbread with roasted blistered green pepper, grilled tomato half, and sumac onions on a warm off-white stoneware plate"
+      "prompt": "Turkish Adana kebab long flat spiced hand-minced lamb skewer resting on warm thin flatbread with roasted blistered green pepper, grilled tomato half, and sumac onions on a warm off-white stoneware plate",
+      "meat": true
     },
     "beyti-kebap": {
       "title": "Beyti Kebap",
       "dishes": [
         "beyti kebap"
       ],
-      "prompt": "Turkish Sarma Beyti kebab rolls wrapped in toasted thin lavash and sliced diagonally, drizzled with rich tomato sauce alongside garlicky yogurt and grilled tomato on a warm off-white stoneware plate"
+      "prompt": "Turkish Sarma Beyti kebab rolls wrapped in toasted thin lavash and sliced diagonally, drizzled with rich tomato sauce alongside garlicky yogurt and grilled tomato on a warm off-white stoneware plate",
+      "meat": true
     },
     "iskender-kebap": {
       "title": "İskender Kebap",
       "dishes": [
         "iskender kebap"
       ],
-      "prompt": "Bursa İskender kebab featuring thin savory beef döner ribbons layered over cubed flatbread soaked in warm red tomato sauce and bubbling butter, side dollop of thick yogurt and roasted pepper on a warm off-white stoneware plate"
+      "prompt": "Bursa İskender kebab featuring thin savory beef döner ribbons layered over cubed flatbread soaked in warm red tomato sauce and bubbling butter, side dollop of thick yogurt and roasted pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "ali-nazik": {
       "title": "Ali Nazik",
@@ -757,21 +794,26 @@
         "ali nazik",
         "alinazik"
       ],
-      "prompt": "Gaziantep Alinazik kebab with warm garlic-yogurt roasted eggplant base topped generously with sizzling sautéed tender lamb strips, paprika butter, and grilled green pepper on a warm off-white stoneware plate"
+      "prompt": "Gaziantep Alinazik kebab with warm garlic-yogurt roasted eggplant base topped generously with sizzling sautéed tender lamb strips, paprika butter, and grilled green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "cokertme-kebabi": {
       "title": "Çökertme Kebabı",
       "dishes": [
-        "çökertme kebabı"
+        "çökertme",
+        "çökertme kebabı",
+        "et çökertme"
       ],
-      "prompt": "Turkish Çökertme kebab layered from crispy thin matchstick shoestring potatoes, strained garlicky yogurt, bright tomato sauce, and seared beef fillet strips topped with caramelized butter on a warm off-white stoneware plate"
+      "prompt": "Turkish Çökertme kebab layered from crispy thin matchstick shoestring potatoes, strained garlicky yogurt, bright tomato sauce, and seared beef fillet strips topped with caramelized butter on a warm off-white stoneware plate",
+      "meat": true
     },
     "kilis-tava": {
       "title": "Kilis Tava",
       "dishes": [
         "kilis tava"
       ],
-      "prompt": "Gaziantep Kilis tava spiced minced meat patty baked flat over thin sliced eggplant and potatoes, garnished symmetrically with charred green chili peppers and red tomato wedges on a warm off-white stoneware plate"
+      "prompt": "Gaziantep Kilis tava spiced minced meat patty baked flat over thin sliced eggplant and potatoes, garnished symmetrically with charred green chili peppers and red tomato wedges on a warm off-white stoneware plate",
+      "meat": true
     },
     "tepsi-kebabi": {
       "title": "Tepsi Kebabı",
@@ -779,28 +821,32 @@
         "tepsi kebap",
         "tepsi kebabı"
       ],
-      "prompt": "Antakya tepsi kebabı slice of flat baked spiced beef and red bell pepper mince soaked in savory tomato-pepper tray juices with roasted onion and green pepper on a warm off-white stoneware plate"
+      "prompt": "Antakya tepsi kebabı slice of flat baked spiced beef and red bell pepper mince soaked in savory tomato-pepper tray juices with roasted onion and green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "karisik-izgara": {
       "title": "Karışık Izgara",
       "dishes": [
         "karışık ızgara"
       ],
-      "prompt": "Turkish mixed grill platter with one adana kebab piece, two grilled köfte patties, grilled lamb chop, and two chicken şiş cubes over lavash with grilled pepper and tomato on a warm off-white stoneware plate"
+      "prompt": "Turkish mixed grill platter with one adana kebab piece, two grilled köfte patties, grilled lamb chop, and two chicken şiş cubes over lavash with grilled pepper and tomato on a warm off-white stoneware plate",
+      "meat": true
     },
     "et-doner": {
       "title": "Et Döner",
       "dishes": [
         "et döner"
       ],
-      "prompt": "Plated Turkish yaprak beef döner thin juicy carved slices fanned neatly beside modest buttered rice, crisp pickles, and grilled tomato wedge on a warm off-white stoneware plate"
+      "prompt": "Plated Turkish yaprak beef döner thin juicy carved slices fanned neatly beside modest buttered rice, crisp pickles, and grilled tomato wedge on a warm off-white stoneware plate",
+      "meat": true
     },
     "patlican-kebabi": {
       "title": "Patlıcan Kebabı",
       "dishes": [
         "patlıcan kebabı"
       ],
-      "prompt": "Gaziantep skewer eggplant kebab with charred thick rounds of tender roasted eggplant alternating with juicy charred spiced meat patties, grilled tomato and green pepper on a warm off-white stoneware plate"
+      "prompt": "Gaziantep skewer eggplant kebab with charred thick rounds of tender roasted eggplant alternating with juicy charred spiced meat patties, grilled tomato and green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "orman-kebabi": {
       "title": "Orman Kebabı",
@@ -808,7 +854,8 @@
         "orman kebabı",
         "sebzeli kebap"
       ],
-      "prompt": "Turkish orman kebabı hearty homestyle stew of tender cubed beef, diced potatoes, carrots, green peas, and caramelized pearl onions in glossy brown thyme gravy in a warm off-white stoneware shallow bowl"
+      "prompt": "Turkish orman kebabı hearty homestyle stew of tender cubed beef, diced potatoes, carrots, green peas, and caramelized pearl onions in glossy brown thyme gravy in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "sultan-kebabi": {
       "title": "Sultan Kebabı",
@@ -816,42 +863,48 @@
         "etli sultan kebabı",
         "sultan kebabı"
       ],
-      "prompt": "Turkish Sultan Kebabı golden-baked round yufka phyllo pastry bundle holding spiced beef and vegetable stew, crowned with bubbling golden melted kaşar cheese and tomato garnish on a warm off-white stoneware plate"
+      "prompt": "Turkish Sultan Kebabı golden-baked round yufka phyllo pastry bundle holding spiced beef and vegetable stew, crowned with bubbling golden melted kaşar cheese and tomato garnish on a warm off-white stoneware plate",
+      "meat": true
     },
     "sehzade-kebabi": {
       "title": "Şehzade Kebabı",
       "dishes": [
         "şehzade kebabı"
       ],
-      "prompt": "Turkish Şehzade Kebabı tender slow-cooked beef chunks nestled in rich tomato sauce over fried eggplant rounds and sweet green peppers topped with melted cheese glaze on a warm off-white stoneware plate"
+      "prompt": "Turkish Şehzade Kebabı tender slow-cooked beef chunks nestled in rich tomato sauce over fried eggplant rounds and sweet green peppers topped with melted cheese glaze on a warm off-white stoneware plate",
+      "meat": true
     },
     "tas-kebabi": {
       "title": "Tas Kebabı",
       "dishes": [
         "tas kebabı"
       ],
-      "prompt": "Classic Turkish lokanta tas kebabı braised tender beef cubes with pearl onions, carrot medallions, and light tomato-thyme reduction sauce in a warm off-white stoneware shallow bowl"
+      "prompt": "Classic Turkish lokanta tas kebabı braised tender beef cubes with pearl onions, carrot medallions, and light tomato-thyme reduction sauce in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "kagit-kebabi": {
       "title": "Kağıt Kebabı",
       "dishes": [
         "kağıt kebabı"
       ],
-      "prompt": "Turkish kağıt kebabı opened parchment parcel revealing succulent tender baked lamb chunks stewed with diced green peas, carrots, potatoes, and thyme on a warm off-white stoneware plate"
+      "prompt": "Turkish kağıt kebabı opened parchment parcel revealing succulent tender baked lamb chunks stewed with diced green peas, carrots, potatoes, and thyme on a warm off-white stoneware plate",
+      "meat": true
     },
     "kuzu-tandir": {
       "title": "Kuzu Tandır",
       "dishes": [
         "kuzu tandır"
       ],
-      "prompt": "Fall-off-the-bone slow-roasted Turkish kuzu tandır caramelized pulled lamb shoulder chunks resting over warm flatbread with roasted shallot and rosemary on a warm off-white stoneware plate"
+      "prompt": "Fall-off-the-bone slow-roasted Turkish kuzu tandır caramelized pulled lamb shoulder chunks resting over warm flatbread with roasted shallot and rosemary on a warm off-white stoneware plate",
+      "meat": true
     },
     "kuzu-kapama": {
       "title": "Kuzu Kapama",
       "dishes": [
         "kuzu kapama"
       ],
-      "prompt": "Spring Turkish kuzu kapama tender poached bone-in lamb shanks braised gently with fresh green scallions and abundant crisp green lettuce leaves in clear savory broth on a warm off-white stoneware shallow bowl"
+      "prompt": "Spring Turkish kuzu kapama tender poached bone-in lamb shanks braised gently with fresh green scallions and abundant crisp green lettuce leaves in clear savory broth on a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "dana-nuar": {
       "title": "Dana Nuar / Rosto",
@@ -860,14 +913,16 @@
         "dana rosto",
         "püreli dana rosto"
       ],
-      "prompt": "Neat overlapping slices of tender Turkish braised eye-of-round beef roast glazed with rich dark demi-glace brown gravy beside smooth creamy potato purée on a warm off-white stoneware plate"
+      "prompt": "Neat overlapping slices of tender Turkish braised eye-of-round beef roast glazed with rich dark demi-glace brown gravy beside smooth creamy potato purée on a warm off-white stoneware plate",
+      "meat": true
     },
     "et-kavurma": {
       "title": "Et Kavurma",
       "dishes": [
         "et kavurma"
       ],
-      "prompt": "Traditional Turkish et kavurma sizzling browned diced beef slow-cooked in its own tallow with caramelized onions and dried thyme, served on a warm off-white stoneware plate"
+      "prompt": "Traditional Turkish et kavurma sizzling browned diced beef slow-cooked in its own tallow with caramelized onions and dried thyme, served on a warm off-white stoneware plate",
+      "meat": true
     },
     "et-sote": {
       "title": "Et Sote",
@@ -876,21 +931,24 @@
         "et sote",
         "kuzu sote"
       ],
-      "prompt": "Turkish et sote sautéed tender beef cubes simmered with bright green cubanelle peppers, ripe diced red tomatoes, garlic, and oregano in light red pan juices on a warm off-white stoneware plate"
+      "prompt": "Turkish et sote sautéed tender beef cubes simmered with bright green cubanelle peppers, ripe diced red tomatoes, garlic, and oregano in light red pan juices on a warm off-white stoneware plate",
+      "meat": true
     },
     "sac-tava": {
       "title": "Saç Tava",
       "dishes": [
         "saç tava"
       ],
-      "prompt": "Rustic Turkish sac tava fine-diced lamb and tail fat seared hot with bright green peppers, red tomatoes, onions, and red chili flakes, plated cleanly in a warm off-white stoneware shallow dish"
+      "prompt": "Rustic Turkish sac tava fine-diced lamb and tail fat seared hot with bright green peppers, red tomatoes, onions, and red chili flakes, plated cleanly in a warm off-white stoneware shallow dish",
+      "meat": true
     },
     "arnavut-cigeri": {
       "title": "Arnavut Ciğeri",
       "dishes": [
         "arnavut ciğeri"
       ],
-      "prompt": "Crispy-outside tender-inside Turkish Arnavut ciğeri cubed fried beef liver dusted with sumac and cayenne, paired cleanly with crisp diced potatoes, red sumac onion, and fresh parsley on a warm off-white stoneware plate"
+      "prompt": "Crispy-outside tender-inside Turkish Arnavut ciğeri cubed fried beef liver dusted with sumac and cayenne, paired cleanly with crisp diced potatoes, red sumac onion, and fresh parsley on a warm off-white stoneware plate",
+      "meat": true
     },
     "et-tantuni": {
       "title": "Et Tantuni",
@@ -898,7 +956,8 @@
         "et tantuni",
         "et tantuni - lavaş"
       ],
-      "prompt": "Mersin style sliced spicy beef tantuni wrap in soft paprika-oil brushed lavash showing juicy fine-chopped seared beef, sumac onions, diced tomato, and parsley inside on a warm off-white stoneware plate"
+      "prompt": "Mersin style sliced spicy beef tantuni wrap in soft paprika-oil brushed lavash showing juicy fine-chopped seared beef, sumac onions, diced tomato, and parsley inside on a warm off-white stoneware plate",
+      "meat": true
     },
     "izgara-kofte": {
       "title": "Izgara Köfte",
@@ -906,42 +965,48 @@
         "ızgara köfte",
         "köfte ızgara"
       ],
-      "prompt": "Four classic oval grilled Turkish Sultanahmet-style meatballs with appealing grill char stripes, served alongside grilled green chili pepper, tomato slice, and light sumac onion on a warm off-white stoneware plate"
+      "prompt": "Four classic oval grilled Turkish Sultanahmet-style meatballs with appealing grill char stripes, served alongside grilled green chili pepper, tomato slice, and light sumac onion on a warm off-white stoneware plate",
+      "meat": true
     },
     "kuru-kofte": {
       "title": "Kuru Köfte",
       "dishes": [
         "kuru köfte"
       ],
-      "prompt": "Homestyle Turkish pan-fried oval golden-brown kuru köfte meatballs crisp outside and juicy inside, paired with golden fried potato wedges and grilled green pepper on a warm off-white stoneware plate"
+      "prompt": "Homestyle Turkish pan-fried oval golden-brown kuru köfte meatballs crisp outside and juicy inside, paired with golden fried potato wedges and grilled green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "izmir-kofte": {
       "title": "İzmir Köfte",
       "dishes": [
         "izmir köfte"
       ],
-      "prompt": "Baked Turkish İzmir köfte oblong spiced meatballs alternating with thick golden potato wedges nestled in vibrant red tomato sauce topped with charred green pepper on a warm off-white stoneware plate"
+      "prompt": "Baked Turkish İzmir köfte oblong spiced meatballs alternating with thick golden potato wedges nestled in vibrant red tomato sauce topped with charred green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "hasanpasa-kofte": {
       "title": "Hasanpaşa Köfte",
       "dishes": [
         "hasanpaşa köfte"
       ],
-      "prompt": "Two classic Turkish Hasanpaşa köfte meatball nests crowned with piped swirls of golden-baked creamy mashed potato and melted kaşar, resting in rich tomato sauce with green peas on a warm off-white stoneware plate"
+      "prompt": "Two classic Turkish Hasanpaşa köfte meatball nests crowned with piped swirls of golden-baked creamy mashed potato and melted kaşar, resting in rich tomato sauce with green peas on a warm off-white stoneware plate",
+      "meat": true
     },
     "dalyan-kofte": {
       "title": "Dalyan Köfte",
       "dishes": [
         "dalyan köfte"
       ],
-      "prompt": "Two neat slices of Turkish baked Dalyan köfte meatloaf revealing a clean cross-section of boiled egg half, bright orange carrot, and green peas in the center, glazed with tomato gravy on a warm off-white stoneware plate"
+      "prompt": "Two neat slices of Turkish baked Dalyan köfte meatloaf revealing a clean cross-section of boiled egg half, bright orange carrot, and green peas in the center, glazed with tomato gravy on a warm off-white stoneware plate",
+      "meat": true
     },
     "kadinbudu-kofte": {
       "title": "Kadınbudu Köfte",
       "dishes": [
         "kadınbudu köfte"
       ],
-      "prompt": "Three plump oval Turkish kadınbudu rice-and-beef meatballs coated in crisp golden egg batter crust, resting cleanly on a warm off-white stoneware plate with a parsley sprig"
+      "prompt": "Three plump oval Turkish kadınbudu rice-and-beef meatballs coated in crisp golden egg batter crust, resting cleanly on a warm off-white stoneware plate with a parsley sprig",
+      "meat": true
     },
     "pureli-kofte": {
       "title": "Püreli Köfte",
@@ -950,7 +1015,8 @@
         "püre yatağında dilimli köfte",
         "püreli sıkma köfte"
       ],
-      "prompt": "Three juicy Turkish oven-baked köfte meatballs arranged over a generous smooth bed of creamy mashed potatoes and topped with savory brown tomato-pepper sauce on a warm off-white stoneware plate"
+      "prompt": "Three juicy Turkish oven-baked köfte meatballs arranged over a generous smooth bed of creamy mashed potatoes and topped with savory brown tomato-pepper sauce on a warm off-white stoneware plate",
+      "meat": true
     },
     "firinda-kofte-patates": {
       "title": "Fırında Köfte Patates",
@@ -958,21 +1024,24 @@
         "fırın köfte",
         "fırında köfte patates"
       ],
-      "prompt": "Homestyle Turkish tray-baked oval beef meatballs nestled together with thick round potato slices, red tomato wedges, and blistered green peppers in rich red sauce on a warm off-white stoneware plate"
+      "prompt": "Homestyle Turkish tray-baked oval beef meatballs nestled together with thick round potato slices, red tomato wedges, and blistered green peppers in rich red sauce on a warm off-white stoneware plate",
+      "meat": true
     },
     "pideli-kofte": {
       "title": "Pideli Köfte",
       "dishes": [
         "pideli köfte"
       ],
-      "prompt": "Bursa pideli köfte with small flat grilled meatballs over butter-soaked diced pide bread, bathed in tangy red tomato sauce and bubbling butter alongside thick strained yogurt and roasted pepper on a warm off-white stoneware plate"
+      "prompt": "Bursa pideli köfte with small flat grilled meatballs over butter-soaked diced pide bread, bathed in tangy red tomato sauce and bubbling butter alongside thick strained yogurt and roasted pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "sulu-kofte": {
       "title": "Sulu Köfte",
       "dishes": [
         "sulu köfte"
       ],
-      "prompt": "Homestyle Turkish sulu köfte stew with small round rice-beef meatballs, diced potato cubes, and carrot rounds simmering in clear savory tomato broth in a warm off-white stoneware bowl"
+      "prompt": "Homestyle Turkish sulu köfte stew with small round rice-beef meatballs, diced potato cubes, and carrot rounds simmering in clear savory tomato broth in a warm off-white stoneware bowl",
+      "meat": true
     },
     "eksili-kofte": {
       "title": "Ekşili / Terbiyeli Köfte",
@@ -980,7 +1049,8 @@
         "ekşili köfte",
         "terbiyeli köfte"
       ],
-      "prompt": "Turkish terbiyeli ekşili köfte featuring tender round meatballs with carrot and potato cubes in velvety pale ivory egg-lemon yogurt sauce garnished with fresh parsley in a warm off-white stoneware bowl"
+      "prompt": "Turkish terbiyeli ekşili köfte featuring tender round meatballs with carrot and potato cubes in velvety pale ivory egg-lemon yogurt sauce garnished with fresh parsley in a warm off-white stoneware bowl",
+      "meat": true
     },
     "mitite-kofte": {
       "title": "Misket / Mitite Köfte",
@@ -988,14 +1058,16 @@
         "misket köfte",
         "mitite köfte"
       ],
-      "prompt": "Small bite-sized golden Turkish misket meatballs simmered in glossy rich spiced red tomato sauce garnished with chopped parsley on a warm off-white stoneware shallow bowl"
+      "prompt": "Small bite-sized golden Turkish misket meatballs simmered in glossy rich spiced red tomato sauce garnished with chopped parsley on a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "sebzeli-misket-kofte": {
       "title": "Sebzeli Misket Köfte",
       "dishes": [
         "sebzeli misket köfte"
       ],
-      "prompt": "Bite-sized Turkish meatballs cooked together with colorful diced potatoes, bright carrots, and green peas in homestyle tomato-herb sauce in a warm off-white stoneware shallow bowl"
+      "prompt": "Bite-sized Turkish meatballs cooked together with colorful diced potatoes, bright carrots, and green peas in homestyle tomato-herb sauce in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "tavuk-izgara": {
       "title": "Tavuk Izgara / Pirzola",
@@ -1005,14 +1077,16 @@
         "tavuk ızgara",
         "tavuk pirzola"
       ],
-      "prompt": "Char-grilled boneless Turkish marinated chicken thighs with dark grill marks and paprika glaze, garnished with grilled tomato and green pepper on a warm off-white stoneware plate"
+      "prompt": "Char-grilled boneless Turkish marinated chicken thighs with dark grill marks and paprika glaze, garnished with grilled tomato and green pepper on a warm off-white stoneware plate",
+      "meat": true
     },
     "firinda-tavuk": {
       "title": "Fırında Tavuk",
       "dishes": [
         "fırında tavuk"
       ],
-      "prompt": "Golden crispy-skinned oven-roasted Turkish chicken quarter leg and breast portion brushed with herbs and paprika alongside roasted potato wedges on a warm off-white stoneware plate"
+      "prompt": "Golden crispy-skinned oven-roasted Turkish chicken quarter leg and breast portion brushed with herbs and paprika alongside roasted potato wedges on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-baget": {
       "title": "Tavuk Baget",
@@ -1024,7 +1098,8 @@
         "fırında tavuk but",
         "tavuk baget"
       ],
-      "prompt": "Two succulent oven-baked Turkish marinated chicken drumsticks glazed with glossy red tomato-thyme sauce alongside roasted baby potatoes on a warm off-white stoneware plate"
+      "prompt": "Two succulent oven-baked Turkish marinated chicken drumsticks glazed with glossy red tomato-thyme sauce alongside roasted baby potatoes on a warm off-white stoneware plate",
+      "meat": true
     },
     "izgara-kanat": {
       "title": "Tavuk Kanat",
@@ -1032,28 +1107,32 @@
         "ızgara kanat",
         "tavuk kanat"
       ],
-      "prompt": "Five smoky char-grilled Turkish marinated chicken wings with crisp blistered skin, served with one roasted green chili pepper and lemon wedge on a warm off-white stoneware plate"
+      "prompt": "Five smoky char-grilled Turkish marinated chicken wings with crisp blistered skin, served with one roasted green chili pepper and lemon wedge on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-sis": {
       "title": "Tavuk Şiş",
       "dishes": [
         "tavuk şiş"
       ],
-      "prompt": "Tender yogurt-and-tomato-marinated Turkish grilled chicken breast cubes threaded off skewer over warm thin lavash with grilled pepper and tomato half on a warm off-white stoneware plate"
+      "prompt": "Tender yogurt-and-tomato-marinated Turkish grilled chicken breast cubes threaded off skewer over warm thin lavash with grilled pepper and tomato half on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-doner": {
       "title": "Tavuk Döner",
       "dishes": [
         "tavuk döner"
       ],
-      "prompt": "Golden-seared thinly shaved Turkish chicken döner slices served neatly on a warm off-white stoneware plate beside crisp pickles, tomato slice, and modest sumac onions"
+      "prompt": "Golden-seared thinly shaved Turkish chicken döner slices served neatly on a warm off-white stoneware plate beside crisp pickles, tomato slice, and modest sumac onions",
+      "meat": true
     },
     "tavuk-tantuni": {
       "title": "Tavuk Tantuni",
       "dishes": [
         "tavuk tantuni"
       ],
-      "prompt": "Halved soft lavash wrap of Mersin chicken tantuni filled with seasoned finely chopped chicken breast, diced tomato, crisp parsley, and sumac onions on a warm off-white stoneware plate"
+      "prompt": "Halved soft lavash wrap of Mersin chicken tantuni filled with seasoned finely chopped chicken breast, diced tomato, crisp parsley, and sumac onions on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-sote": {
       "title": "Tavuk Sote / Kavurma",
@@ -1061,7 +1140,8 @@
         "tavuk kavurma",
         "tavuk sote"
       ],
-      "prompt": "Turkish homestyle tavuk sote with juicy diced chicken sautéed alongside green and red bell peppers, mushrooms, and ripe tomato-thyme sauce on a warm off-white stoneware plate"
+      "prompt": "Turkish homestyle tavuk sote with juicy diced chicken sautéed alongside green and red bell peppers, mushrooms, and ripe tomato-thyme sauce on a warm off-white stoneware plate",
+      "meat": true
     },
     "begendili-tavuk": {
       "title": "Beğendili Tavuk",
@@ -1070,21 +1150,24 @@
         "beğendili tavuk julyen",
         "beğendili tavuk sote"
       ],
-      "prompt": "Sautéed tender Turkish chicken julienne strips with mild red paprika glaze resting atop creamy roasted smoked eggplant beğendi purée on a warm off-white stoneware plate"
+      "prompt": "Sautéed tender Turkish chicken julienne strips with mild red paprika glaze resting atop creamy roasted smoked eggplant beğendi purée on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-haslama": {
       "title": "Tavuk Haşlama",
       "dishes": [
         "tavuk haşlama"
       ],
-      "prompt": "Homestyle Turkish tavuk haşlama boiled tender chicken thigh served in clear golden chicken broth alongside whole baby potatoes, carrot chunks, and chopped fresh parsley in a warm off-white stoneware shallow bowl"
+      "prompt": "Homestyle Turkish tavuk haşlama boiled tender chicken thigh served in clear golden chicken broth alongside whole baby potatoes, carrot chunks, and chopped fresh parsley in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "pilic-topkapi": {
       "title": "Piliç Topkapı",
       "dishes": [
         "piliç topkapı"
       ],
-      "prompt": "Golden-baked dome-shaped Turkish stuffed chicken thigh Piliç Topkapı cut slightly to reveal spiced iç pilav rice with currants and pine nuts inside, light pan glaze on a warm off-white stoneware plate"
+      "prompt": "Golden-baked dome-shaped Turkish stuffed chicken thigh Piliç Topkapı cut slightly to reveal spiced iç pilav rice with currants and pine nuts inside, light pan glaze on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-pane": {
       "title": "Tavuk Şinitzel / Pane",
@@ -1092,21 +1175,24 @@
         "tavuk pane",
         "tavuk şinitzel"
       ],
-      "prompt": "Crispy golden-brown breaded Turkish chicken schnitzel fillet with light airy panko crust and one fresh lemon wedge on a warm off-white stoneware plate"
+      "prompt": "Crispy golden-brown breaded Turkish chicken schnitzel fillet with light airy panko crust and one fresh lemon wedge on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-fajita": {
       "title": "Tavuk Fajita",
       "dishes": [
         "tavuk fajita"
       ],
-      "prompt": "Colorful seared Turkish lokanta-style chicken fajita strips tossed with caramelized onions and red, green, and yellow bell pepper strips on a warm off-white stoneware plate"
+      "prompt": "Colorful seared Turkish lokanta-style chicken fajita strips tossed with caramelized onions and red, green, and yellow bell pepper strips on a warm off-white stoneware plate",
+      "meat": true
     },
     "tavuk-cokertme": {
       "title": "Tavuk Çökertme",
       "dishes": [
         "tavuk çökertme"
       ],
-      "prompt": "Turkish chicken Çökertme layered with crisp golden matchstick shoestring potatoes, smooth strained garlic yogurt, red tomato sauce, and seared chicken fillet strips on a warm off-white stoneware plate"
+      "prompt": "Turkish chicken Çökertme layered with crisp golden matchstick shoestring potatoes, smooth strained garlic yogurt, red tomato sauce, and seared chicken fillet strips on a warm off-white stoneware plate",
+      "meat": true
     },
     "balik-izgara": {
       "title": "Balık Izgara",
@@ -1115,14 +1201,16 @@
         "balık ızgara",
         "ızgara balık"
       ],
-      "prompt": "Whole char-grilled Mediterranean sea bream fillet with crispy golden-brown skin and grill marks, garnished with fresh arugula leaves, red onion rings, and a lemon half on a warm off-white stoneware plate"
+      "prompt": "Whole char-grilled Mediterranean sea bream fillet with crispy golden-brown skin and grill marks, garnished with fresh arugula leaves, red onion rings, and a lemon half on a warm off-white stoneware plate",
+      "meat": true
     },
     "hamsi-tava": {
       "title": "Hamsi Tava",
       "dishes": [
         "hamsi tava"
       ],
-      "prompt": "Classic Black Sea circular pan-fried golden cornmeal-crusted anchovies hamsi tava arranged neatly tail-out in a wheel pattern with a fresh lemon wedge and arugula sprigs on a warm off-white stoneware plate"
+      "prompt": "Classic Black Sea circular pan-fried golden cornmeal-crusted anchovies hamsi tava arranged neatly tail-out in a wheel pattern with a fresh lemon wedge and arugula sprigs on a warm off-white stoneware plate",
+      "meat": true
     },
     "patlican-musakka": {
       "title": "Patlıcan Musakka",
@@ -1130,14 +1218,17 @@
         "musakka",
         "patlıcan musakka"
       ],
-      "prompt": "Authentic Turkish lokanta-style patlıcan musakka without white sauce: tender fried eggplant rounds layered in spiced minced beef, diced ripe tomato, green pepper stew on a warm off-white stoneware shallow dish"
+      "prompt": "Authentic Turkish lokanta-style patlıcan musakka without white sauce: tender fried eggplant rounds layered in spiced minced beef, diced ripe tomato, green pepper stew on a warm off-white stoneware shallow dish",
+      "meat": true,
+      "vegetarianFallback": "etsiz-patlican-musakka"
     },
     "karniyarik": {
       "title": "Karnıyarık",
       "dishes": [
         "karnıyarık"
       ],
-      "prompt": "Two classic Turkish karnıyarık whole roasted baby eggplants split open and stuffed richly with spiced minced beef, parsley, tomato slice, and charred green chili pepper in savory tomato sauce on a warm off-white stoneware plate"
+      "prompt": "Two classic Turkish karnıyarık whole roasted baby eggplants split open and stuffed richly with spiced minced beef, parsley, tomato slice, and charred green chili pepper in savory tomato sauce on a warm off-white stoneware plate",
+      "meat": true
     },
     "kiymali-pide": {
       "title": "Kıymalı Pide",
@@ -1145,7 +1236,8 @@
         "kıymalı pide",
         "pide"
       ],
-      "prompt": "Long boat-shaped golden crisp Turkish kıymalı pide topped evenly with seasoned minced beef, fine diced tomatoes, and green peppers, sliced cleanly into bite pieces on a warm off-white stoneware plate"
+      "prompt": "Long boat-shaped golden crisp Turkish kıymalı pide topped evenly with seasoned minced beef, fine diced tomatoes, and green peppers, sliced cleanly into bite pieces on a warm off-white stoneware plate",
+      "meat": true
     },
     "kasarli-pide": {
       "title": "Kaşarlı Pide",
@@ -1162,7 +1254,8 @@
         "kuşbaşılı pide",
         "kuşbaşılı sebzeli pide"
       ],
-      "prompt": "Boat-shaped golden Turkish kuşbaşılı pide topped visibly with tender diced beef cubes, green pepper, diced tomato, and melted kaşar cheese, cleanly sliced on a warm off-white stoneware plate"
+      "prompt": "Boat-shaped golden Turkish kuşbaşılı pide topped visibly with tender diced beef cubes, green pepper, diced tomato, and melted kaşar cheese, cleanly sliced on a warm off-white stoneware plate",
+      "meat": true
     },
     "sucuklu-pide": {
       "title": "Sucuklu Pide",
@@ -1171,7 +1264,8 @@
         "sucuklu kaşarlı pide",
         "sucuklu pide"
       ],
-      "prompt": "Boat-shaped golden Turkish sucuklu pide layered with bubbling melted kaşar cheese and numerous crisp crimson slices of Turkish garlic beef sucuk, sliced neatly on a warm off-white stoneware plate"
+      "prompt": "Boat-shaped golden Turkish sucuklu pide layered with bubbling melted kaşar cheese and numerous crisp crimson slices of Turkish garlic beef sucuk, sliced neatly on a warm off-white stoneware plate",
+      "meat": true
     },
     "ispanakli-pide": {
       "title": "Ispanaklı Pide",
@@ -1185,14 +1279,16 @@
       "dishes": [
         "karışık pide"
       ],
-      "prompt": "Long boat-shaped Turkish karışık pide divided cleanly along its length showing minced beef, melted kaşar cheese, diced cubed meat, and sucuk sausage slices, sliced neatly on a warm off-white stoneware plate"
+      "prompt": "Long boat-shaped Turkish karışık pide divided cleanly along its length showing minced beef, melted kaşar cheese, diced cubed meat, and sucuk sausage slices, sliced neatly on a warm off-white stoneware plate",
+      "meat": true
     },
     "lahmacun": {
       "title": "Lahmacun",
       "dishes": [
         "lahmacun"
       ],
-      "prompt": "Round paper-thin crispy stone-baked Turkish lahmacun topped edge-to-edge with vibrant minced lamb, tomato, red pepper, and parsley, served beside a quarter lemon and fresh parsley sprig on a warm off-white stoneware plate"
+      "prompt": "Round paper-thin crispy stone-baked Turkish lahmacun topped edge-to-edge with vibrant minced lamb, tomato, red pepper, and parsley, served beside a quarter lemon and fresh parsley sprig on a warm off-white stoneware plate",
+      "meat": true
     },
     "tirnak-pide": {
       "title": "Tırnak Pide",
@@ -1214,7 +1310,8 @@
       "dishes": [
         "etli ekmek"
       ],
-      "prompt": "Konya-style extra-thin crisp elongated Turkish etli ekmek topped with ultra-fine seasoned beef, green pepper, and tomato, neatly stacked in two sliced ribbons on a warm off-white stoneware plate"
+      "prompt": "Konya-style extra-thin crisp elongated Turkish etli ekmek topped with ultra-fine seasoned beef, green pepper, and tomato, neatly stacked in two sliced ribbons on a warm off-white stoneware plate",
+      "meat": true
     },
     "manti": {
       "title": "Mantı",
@@ -1222,7 +1319,8 @@
         "mantı",
         "yoğurtlu mantı"
       ],
-      "prompt": "Hand-pinched tiny Kayseri Turkish mantı beef dumplings bathed in creamy cold garlic yogurt and generously drizzled with vibrant sizzling red paprika-mint butter in a warm off-white stoneware shallow bowl"
+      "prompt": "Hand-pinched tiny Kayseri Turkish mantı beef dumplings bathed in creamy cold garlic yogurt and generously drizzled with vibrant sizzling red paprika-mint butter in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "adana-boregi": {
       "title": "Su / Adana Böreği",
@@ -1238,7 +1336,8 @@
       "dishes": [
         "börek"
       ],
-      "prompt": "Two flaky golden-brown crisp Turkish tray börek squares revealing distinct delicate phyllo layers filled with savory spiced minced beef and onions on a warm off-white stoneware plate"
+      "prompt": "Two flaky golden-brown crisp Turkish tray börek squares revealing distinct delicate phyllo layers filled with savory spiced minced beef and onions on a warm off-white stoneware plate",
+      "meat": true
     },
     "peynirli-borek": {
       "title": "Peynirli Börek",
@@ -1273,7 +1372,8 @@
       "dishes": [
         "paçanga böreği"
       ],
-      "prompt": "Two thick golden-fried crunchy Turkish paçanga böreği pastry triangles, cut diagonally to show cured pastırma slices, melted kaşar cheese, green pepper, and tomato on a warm off-white stoneware plate"
+      "prompt": "Two thick golden-fried crunchy Turkish paçanga böreği pastry triangles, cut diagonally to show cured pastırma slices, melted kaşar cheese, green pepper, and tomato on a warm off-white stoneware plate",
+      "meat": true
     },
     "pirinc-pilavi": {
       "title": "Pirinç Pilavı",
@@ -1335,7 +1435,8 @@
       "dishes": [
         "kıymalı makarna"
       ],
-      "prompt": "Turkish lokanta-style pasta shells or penne tossed richly with savory browned minced beef and tomato sauce, garnished lightly with parsley in a warm off-white stoneware shallow bowl"
+      "prompt": "Turkish lokanta-style pasta shells or penne tossed richly with savory browned minced beef and tomato sauce, garnished lightly with parsley in a warm off-white stoneware shallow bowl",
+      "meat": true
     },
     "peynirli-makarna": {
       "title": "Peynirli Makarna",
@@ -1379,28 +1480,33 @@
       "dishes": [
         "lazanya"
       ],
-      "prompt": "Clean thick baked lasagna square clearly revealing alternating sheets of pasta, rich minced beef ragu, smooth béchamel, and golden melted cheese crust on a warm off-white stoneware plate"
+      "prompt": "Clean thick baked lasagna square clearly revealing alternating sheets of pasta, rich minced beef ragu, smooth béchamel, and golden melted cheese crust on a warm off-white stoneware plate",
+      "meat": true
     },
     "spagetti": {
       "title": "Spagetti",
       "dishes": [
         "spagetti"
       ],
-      "prompt": "Twirled neat mound of spaghetti pasta topped cleanly with rich minced-beef tomato bolognese sauce and fresh basil leaf on a warm off-white stoneware plate"
+      "prompt": "Twirled neat mound of spaghetti pasta topped cleanly with rich minced-beef tomato bolognese sauce and fresh basil leaf on a warm off-white stoneware plate",
+      "meat": true
     },
     "patates-oturtma": {
       "title": "Patates Oturtma",
       "dishes": [
         "patates oturtma"
       ],
-      "prompt": "Turkish baked patates oturtma layered with thick golden potato medallions sandwiching savory spiced minced beef, topped with tomato sauce and charred green pepper on a warm off-white stoneware plate"
+      "prompt": "Turkish baked patates oturtma layered with thick golden potato medallions sandwiching savory spiced minced beef, topped with tomato sauce and charred green pepper on a warm off-white stoneware plate",
+      "meat": true,
+      "vegetarianFallback": "etsiz-patates-oturtma"
     },
     "patates-musakka": {
       "title": "Patlıcan / Patates Musakka",
       "dishes": [
         "patates musakka"
       ],
-      "prompt": "Turkish lokanta patates musakka homestyle dish of thick cubed golden-fried potatoes simmered in rich minced beef and tomato-onion sauce with green pepper on a warm off-white stoneware shallow dish"
+      "prompt": "Turkish lokanta patates musakka homestyle dish of thick cubed golden-fried potatoes simmered in rich minced beef and tomato-onion sauce with green pepper on a warm off-white stoneware shallow dish",
+      "meat": true
     },
     "patates-bulancar": {
       "title": "Patates Bulancar",
@@ -1428,20 +1534,25 @@
       "title": "Etli Patates Yemeği",
       "dishes": [
         "etli patates",
-        "patates yemeği"
+        "etli patates yemeği"
       ],
-      "prompt": "Homestyle Turkish stewed diced potato cubes with tender beef bits in warm crimson tomato paste broth in a warm off-white stoneware shallow bowl"
+      "prompt": "Homestyle Turkish stewed diced potato cubes with tender beef bits in warm crimson tomato paste broth in a warm off-white stoneware shallow bowl",
+      "meat": true,
+      "vegetarianFallback": "etsiz-patates-yemegi"
     },
     "taze-fasulye": {
       "title": "Etli Taze Fasulye",
       "dishes": [
-        "taze fasulye"
+        "etli taze fasulye"
       ],
-      "prompt": "Homestyle Turkish hot stewed flat green beans simmered with small diced beef pieces and ripe tomatoes in a warm off-white stoneware shallow bowl"
+      "prompt": "Homestyle Turkish hot stewed flat green beans simmered with small diced beef pieces and ripe tomatoes in a warm off-white stoneware shallow bowl",
+      "meat": true,
+      "vegetarianFallback": "zeytinyagli-taze-fasulye"
     },
     "zeytinyagli-taze-fasulye": {
       "title": "Zeytinyağlı Taze Fasulye",
       "dishes": [
+        "taze fasulye",
         "zeytinyağlı taze fasulye"
       ],
       "prompt": "Chilled olive-oil braised Turkish flat green beans with diced sweet ripe tomatoes and glazed onions glistening in olive oil on a warm off-white stoneware plate"
@@ -1464,7 +1575,10 @@
       "title": "Türlü Yemeği",
       "dishes": [
         "mevsim türlü",
-        "türlü"
+        "sebze güveç",
+        "sebzeli güveç",
+        "türlü",
+        "türlü güveç"
       ],
       "prompt": "Colorful Turkish türlü mixed summer vegetable stew of cubed eggplant, zucchini, green beans, potatoes, carrots, peppers, and tomato in a warm off-white stoneware shallow bowl"
     },
@@ -1555,7 +1669,9 @@
         "kapuska",
         "kıymalı kapuska"
       ],
-      "prompt": "Turkish homestyle kapuska shredded braised white cabbage cooked in rich tomato-pepper paste sauce with fine minced meat flecks in a warm off-white stoneware shallow bowl"
+      "prompt": "Turkish homestyle kapuska shredded braised white cabbage cooked in rich tomato-pepper paste sauce with fine minced meat flecks in a warm off-white stoneware shallow bowl",
+      "meat": true,
+      "vegetarianFallback": "etsiz-kapuska"
     },
     "karnabahar": {
       "title": "Karnabahar Yemeği",
@@ -1649,18 +1765,23 @@
         "mevsim salata",
         "mevsim salatası",
         "sebze salata",
-        "sebze salatası"
+        "sebze salatası",
+        "yeşil salata"
       ],
       "prompt": "Fresh colorful Turkish mevsim salad of shredded crisp lettuce, grated orange carrot, shredded red cabbage ribbons, cherry tomato halves, and cucumber rounds in a warm off-white stoneware salad bowl"
     },
     "gobek": {
       "title": "Göbek Salata",
       "dishes": [
+        "aysberg",
+        "aysberg salata",
         "göbek",
         "göbek salata",
         "göbek/havuç salata",
         "göbek/roka",
         "göbek/roka salata",
+        "iceberg",
+        "iceberg salata",
         "roka/göbek"
       ],
       "prompt": "Crisp pale-green chopped iceberg lettuce leaves with light lemon-olive oil sheen cleanly plated in a warm off-white stoneware salad bowl"
@@ -1711,7 +1832,8 @@
       "dishes": [
         "sezar salata"
       ],
-      "prompt": "Crisp romaine lettuce Caesar salad with sliced grilled chicken strips, golden toasted bread croutons, creamy dressing, and parmesan shavings in a warm off-white stoneware bowl"
+      "prompt": "Crisp romaine lettuce Caesar salad with sliced grilled chicken strips, golden toasted bread croutons, creamy dressing, and parmesan shavings in a warm off-white stoneware bowl",
+      "meat": true
     },
     "bostana": {
       "title": "Bostana",
@@ -1787,7 +1909,9 @@
     "piyaz": {
       "title": "Piyaz",
       "dishes": [
-        "piyaz"
+        "antalya piyaz",
+        "piyaz",
+        "yumurtalı piyaz"
       ],
       "prompt": "Traditional Turkish white bean piyaz salad mixed with red onion, parsley, and diced tomato, crowned neatly with halved hard-boiled egg wedges and two black olives on a warm off-white stoneware plate"
     },
@@ -2016,7 +2140,8 @@
       "dishes": [
         "içli köfte"
       ],
-      "prompt": "Two crisp golden-brown torpedo-shaped Turkish fried içli köfte bulgur shells, one halved diagonally showing richly spiced minced beef and walnut filling inside beside a lemon wedge on a warm off-white stoneware plate"
+      "prompt": "Two crisp golden-brown torpedo-shaped Turkish fried içli köfte bulgur shells, one halved diagonally showing richly spiced minced beef and walnut filling inside beside a lemon wedge on a warm off-white stoneware plate",
+      "meat": true
     },
     "baklava": {
       "title": "Fıstıklı Baklava",
@@ -2051,7 +2176,9 @@
       "title": "Tel Kadayıf",
       "dishes": [
         "kadayıf",
-        "tel kadayıf"
+        "kadayıf tatlısı",
+        "tel kadayıf",
+        "tel kadayıf tatlısı"
       ],
       "prompt": "Thick crispy-golden baked square slice of syrupy Turkish tel kadayıf shredded wheat pastry stuffed mid-layer with crushed walnuts and garnished with pistachio dust on a warm off-white stoneware dessert plate"
     },
@@ -2065,14 +2192,16 @@
     "sekerpare": {
       "title": "Şekerpare",
       "dishes": [
-        "şekerpare"
+        "şekerpare",
+        "şekerpare tatlısı"
       ],
       "prompt": "Three plump oval golden-baked syrupy Turkish şekerpare semolina cookies each pressed delicately with a roasted hazelnut in the center on a warm off-white stoneware dessert plate"
     },
     "kalburabasti": {
       "title": "Kalburabastı",
       "dishes": [
-        "kalburabastı"
+        "kalburabastı",
+        "kalburabastı tatlısı"
       ],
       "prompt": "Three traditional oval Turkish kalburabastı semolina syrup pastries bearing crisp diamond-lattice sieve imprint on top and rich crushed walnuts peeking from seam on a warm off-white stoneware plate"
     },
@@ -2080,6 +2209,7 @@
       "title": "Kemalpaşa / Peynir Tatlısı",
       "dishes": [
         "kemalpaşa",
+        "kemalpaşa tatlısı",
         "peynir tatlısı"
       ],
       "prompt": "Four plump round golden-syrupy Turkish Kemalpaşa cheese dough balls dusted gently with shredded coconut flakes or walnut crumbs on a warm off-white stoneware dessert plate"
@@ -2087,14 +2217,16 @@
     "muhallebili-kemalpasa": {
       "title": "Muhallebili Kemalpaşa",
       "dishes": [
-        "muhallebili kemalpaşa"
+        "muhallebili kemalpaşa",
+        "muhallebili kemalpaşa tatlısı"
       ],
       "prompt": "Two plump golden syrupy Turkish Kemalpaşa pastry balls resting in a smooth white pool of chilled silky milk custard muhallebi sprinkled with ground pistachios on a warm off-white stoneware dessert dish"
     },
     "vezir-parmagi": {
       "title": "Vezir Parmağı",
       "dishes": [
-        "vezir parmağı"
+        "vezir parmağı",
+        "vezir parmağı tatlısı"
       ],
       "prompt": "Four slender elongated finger-shaped golden syrupy Turkish vezir parmağı semolina-crusted pastries arranged neatly with light pistachio crumble on a warm off-white stoneware dessert plate"
     },
@@ -2109,14 +2241,16 @@
     "revani": {
       "title": "Revani",
       "dishes": [
-        "revani"
+        "revani",
+        "revani tatlısı"
       ],
       "prompt": "Two clean tall diamond/square slices of moist golden yellow Turkish revani semolina sponge cake glistening with lemon syrup and topped with snowy shredded coconut flakes on a warm off-white stoneware plate"
     },
     "sambali": {
       "title": "Şambali",
       "dishes": [
-        "şambali"
+        "şambali",
+        "şambali tatlısı"
       ],
       "prompt": "Two crisp-edged caramelized thick rectangular slices of traditional Turkish İzmir şambali semolina dessert each topped neatly with three blanched white almond halves on a warm off-white stoneware plate"
     },
@@ -2384,9 +2518,10 @@
     "icecek": {
       "title": "İçecek / Meşrubat",
       "dishes": [
+        "gazoz",
         "içecek",
-        "meşrubat",
         "maden suyu",
+        "meşrubat",
         "soda"
       ],
       "prompt": "Chilled clear glass of frothy white Turkish ayran yogurt drink beside an unbranded plain dark-green glass bottle and small clear sparkling glass of Turkish mineral water (maden suyu) with fine effervescent bubbles and a thin lemon slice, completely plain unlabelled glass bottle with zero text or brand logo, resting neatly on a warm off-white stoneware coaster plate"
@@ -2406,7 +2541,8 @@
         "dana haşlama",
         "kuzu haşlama"
       ],
-      "prompt": "Traditional Turkish et haşlama comforting clear-broth stew with tender slow-simmered cubed beef chunks, golden potato quarters, thick carrot rounds, and pearl onion floating in light golden broth garnished with fresh parsley in a warm off-white stoneware soup bowl"
+      "prompt": "Traditional Turkish et haşlama comforting clear-broth stew with tender slow-simmered cubed beef chunks, golden potato quarters, thick carrot rounds, and pearl onion floating in light golden broth garnished with fresh parsley in a warm off-white stoneware soup bowl",
+      "meat": true
     },
     "kadayif-dolmasi": {
       "title": "Kadayıf Dolması",
@@ -2420,28 +2556,30 @@
       "title": "Etli Bamya",
       "dishes": [
         "bamya",
-        "etli bamya",
-        "zeytinyağlı bamya"
+        "etli bamya"
       ],
-      "prompt": "Traditional Turkish lokanta etli bamya stew of small whole tender green okra pods simmered with diced braised beef cubes in bright tangy tomato-olive oil sauce with diced tomato pieces, strictly zero chickpeas or beans, in a warm off-white stoneware shallow bowl"
+      "prompt": "Traditional Turkish lokanta etli bamya stew of small whole tender green okra pods simmered with diced braised beef cubes in bright tangy tomato-olive oil sauce with diced tomato pieces, strictly zero chickpeas or beans, in a warm off-white stoneware shallow bowl",
+      "meat": true,
+      "vegetarianFallback": "zeytinyagli-bamya"
     },
     "etli-guvec": {
       "title": "Etli Güveç",
       "dishes": [
         "etli güveç",
         "güveç",
-        "kuzu güveç",
-        "sebze güveç",
-        "türlü güveç"
+        "kuzu güveç"
       ],
-      "prompt": "Rustic Turkish etli güveç oven-baked stew of tender cubed lamb, charred eggplant chunks, red tomatoes, green peppers, and garlic in rich caramelized tomato juices served inside a warm off-white stoneware ceramic bowl"
+      "prompt": "Rustic Turkish etli güveç oven-baked stew of tender cubed lamb, charred eggplant chunks, red tomatoes, green peppers, and garlic in rich caramelized tomato juices served inside a warm off-white stoneware ceramic bowl",
+      "meat": true,
+      "vegetarianFallback": "turlu"
     },
     "akcaabat-kofte": {
       "title": "Akçaabat Köfte",
       "dishes": [
         "akçaabat köfte"
       ],
-      "prompt": "Four juicy char-grilled flat oval Trabzon Akçaabat garlic beef meatballs with crisp sear marks served beside roasted green pepper, charred tomato wedge, and toasted bread triangle on a warm off-white stoneware plate"
+      "prompt": "Four juicy char-grilled flat oval Trabzon Akçaabat garlic beef meatballs with crisp sear marks served beside roasted green pepper, charred tomato wedge, and toasted bread triangle on a warm off-white stoneware plate",
+      "meat": true
     },
     "laz-boregi": {
       "title": "Laz Böreği",
@@ -2472,6 +2610,100 @@
         "salata büfesi"
       ],
       "prompt": "Turkish cafeteria selectable salad buffet spread in four matching small matte warm off-white stoneware bowls arranged in a neat 2x2 cluster: crisp chopped bright green iceberg lettuce, finely shredded deep purple red cabbage, vibrant grated orange carrot, and diced red tomato with green cucumber, accompanied by fresh lemon wedges on a tiny stoneware saucer and small clean stainless steel buffet serving tongs resting neatly beside the bowls on a warm beige stone tabletop"
+    },
+    "kuru-fasulye": {
+      "title": "Kuru Fasulye (Etsiz)",
+      "dishes": [
+        "kuru fasulye"
+      ],
+      "prompt": "Classic Turkish vegetarian meatless slow-simmered white haricot bean stew in glossy brick-red tomato paste broth with soft diced tomato and onion flecks, strictly zero meat, zero beef chunks, zero pastırma, in a warm off-white stoneware bowl"
+    },
+    "zeytinyagli-bamya": {
+      "title": "Zeytinyağlı Bamya",
+      "dishes": [
+        "zeytinyağlı bamya"
+      ],
+      "prompt": "Traditional Turkish vegetarian zeytinyağlı bamya stew of small whole tender green okra pods braised in bright tangy olive oil and diced ripe red tomato sauce with a thin lemon accent, strictly zero meat, zero beef cubes, strictly zero chickpeas or beans, in a warm off-white stoneware shallow bowl"
+    },
+    "etsiz-kapuska": {
+      "title": "Kapuska (Etsiz)",
+      "dishes": [
+        "zeytinyağlı kapuska"
+      ],
+      "prompt": "Homestyle Turkish vegetarian meatless kapuska shredded braised pale-green and white cabbage simmered in glossy tomato-pepper paste broth with tiny soft white rice grains and diced sweet red pepper, strictly zero minced meat, zero beef chunks, in a warm off-white stoneware shallow bowl"
+    },
+    "nohut": {
+      "title": "Nohut Yemeği (Etsiz)",
+      "dishes": [
+        "nohut"
+      ],
+      "prompt": "Homestyle Turkish vegetarian meatless stewed whole chickpeas simmered in rich glossy brick-red tomato-pepper paste broth with soft finely diced onions and tiny sweet red pepper flecks, strictly zero meat, zero beef chunks, in a warm off-white stoneware bowl"
+    },
+    "etsiz-patates-yemegi": {
+      "title": "Patates Yemeği (Etsiz)",
+      "dishes": [
+        "patates yemeği"
+      ],
+      "prompt": "Homestyle Turkish vegetarian meatless stewed diced yellow potato cubes simmered with bright orange diced carrot pieces and finely diced sweet green pepper in warm crimson tomato paste broth, strictly zero meat, zero beef chunks, zero minced meat, in a warm off-white stoneware shallow bowl"
+    },
+    "etsiz-patlican-musakka": {
+      "title": "Patlıcan Musakka (Etsiz)",
+      "dishes": [
+        "zeytinyağlı musakka",
+        "zeytinyağlı patlıcan musakka"
+      ],
+      "prompt": "Homestyle Turkish vegetarian meatless patlıcan musakka made of tender golden-roasted sliced eggplant rounds simmered with diced ripe red tomatoes, green pepper slices, and caramelized onions in glossy tomato-olive oil sauce garnished with parsley, strictly zero minced meat or beef, in a warm off-white stoneware shallow dish"
+    },
+    "etsiz-patates-oturtma": {
+      "title": "Patates Oturtma (Etsiz)",
+      "dishes": [
+        "zeytinyağlı patates oturtma"
+      ],
+      "prompt": "Homestyle Turkish vegetarian meatless patates oturtma layered with thick golden-baked potato medallions topped with sautéed spiced diced tomatoes, caramelized onions, and a blistered green pepper in savory tomato sauce, strictly zero minced meat or beef, on a warm off-white stoneware plate"
+    },
+    "meksika-salatasi": {
+      "title": "Meksika Salatası",
+      "dishes": [
+        "meksika salata"
+      ],
+      "prompt": "Turkish canteen Meksika salatası vibrant cold Mexican bean salad made of glossy dark red kidney beans, bright yellow sweet corn kernels, finely diced red bell pepper, chopped green scallions, and fresh parsley in olive oil-lemon sheen in a warm off-white stoneware bowl"
+    },
+    "ibiza-tatlisi": {
+      "title": "İbiza Tatlısı",
+      "dishes": [
+        "ibiza",
+        "ibiza tatlısı"
+      ],
+      "prompt": "Two neat rolled slices of Turkish İbiza tatlısı dessert coated outside in fine dark cocoa biscuit crumbs and rolled around thick snowy-white vanilla milk pudding with a pale-yellow banana round centered in the spiral on a warm off-white stoneware dessert plate"
+    },
+    "sari-burma": {
+      "title": "Sarı Burma",
+      "dishes": [
+        "burma",
+        "burma baklava",
+        "sarı burma",
+        "sarı burma tatlısı"
+      ],
+      "prompt": "Three golden-baked crinkled rolled Turkish Sarı Burma baklava logs lightly glistening with syrup and topped with finely crushed pistachio crumbs on a warm off-white stoneware dessert plate"
+    },
+    "kuzu-pirzola": {
+      "title": "Fırında Kuzu Pirzola",
+      "dishes": [
+        "fırında kuzu pirzola",
+        "kuzu pirzola",
+        "pirzola"
+      ],
+      "prompt": "Three oven-roasted seared Turkish Fırında Kuzu Pirzola lamb rib chops with clean exposed rib bones and savory browned herb crust alongside a charred green pepper and roasted tomato wedge on a warm off-white stoneware plate",
+      "meat": true
+    },
+    "etli-bezelye": {
+      "title": "Etli Bezelye",
+      "dishes": [
+        "etli bezelye"
+      ],
+      "prompt": "Homestyle Turkish Etli Bezelye green pea stew simmered with tender diced braised beef cubes, diced orange carrots, and yellow potato cubes in warm crimson tomato paste broth in a warm off-white stoneware shallow bowl",
+      "meat": true,
+      "vegetarianFallback": "bezelye"
     }
   }
 }

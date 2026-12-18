@@ -64,17 +64,18 @@ function displayItems(items: string[]) {
 
 const SOUP_PATTERN =
   /çorba|tavuk\s+suyu|mercimek|ezogelin|tarhana|yayla|şehriye|ayran\s*aşı|ayranaşı|düğün|kremalı|işkembe|kelle\s+paça|beyran|analı\s+kızlı|yuvalama|lebeniye|tutmaç/iu;
-const SALAD_PATTERN = /salata|limon|göbek|k\.?\s*lahana|roka|turşu|yeşillik/iu;
+const SALAD_PATTERN = /salata|limon|göbek|aysberg|iceberg|k\.?\s*lahana|roka|turşu|yeşillik/iu;
 const MAIN_CHOICE_PATTERN = /\(\s*SEÇ\.?\s*\)/iu;
 const VEGETARIAN_PREFIX_PATTERN = /^VJT\.\s*/iu;
 const INLINE_CALORIE_PATTERN = /\s*\(\s*(\d{1,4})\s*(?:kcal|kalor[iİı]|kal\.?)\s*\)\s*$/iu;
-const SOURCE_SPLIT_PATTERN = /\s*(?:\/|-)\s*/u;
-const REGIONAL_SALAD_PATTERN = /salata|limon|göbek|k\.?\s*lahana|roka|turşu|yeşillik|söğüş|piyaz|çoban/u;
+const REGIONAL_SALAD_PATTERN = /salata|limon|göbek|aysberg|iceberg|k\.?\s*lahana|roka|turşu|yeşillik|söğüş|piyaz|çoban/u;
 const REGIONAL_DESSERT_DRINK_PATTERN =
-  /içecek|meşrubat|ayran|şalgam|komposto|hoşaf|limonata|kola|fanta|gazoz|soda|meyve\s*suyu|meyve|elma|portakal|mandalina|muz|armut|çilek|kavun|karpuz|üzüm|kiraz|tatlı|baklava|tiramisu|helva|sütlaç|revani|kadayıf|künefe|keşkül|kazandibi|profiterol|trileçe|traliçe|ekler|pasta|kek|kurabiye|puding|aşure|irmik|lokma|tulumba|şekerpare|kemalpaşa|güllaç|magnolia|supangle|dondurma|hayrabolu|kalburabastı|laz\s*böreği|mozaik/u;
+  /içecek|meşrubat|ayran|şalgam|komposto|hoşaf|limonata|meyve\s*suyu|meyve|tatlı|baklava|tiramisu|helva|sütlaç|revani|kadayıf|künefe|keşkül|kazandibi|profiterol|trileçe|traliçe|kurabiye|puding|aşure|irmik|tulumba|şekerpare|kemalpaşa|güllaç|magnolia|supangle|dondurma|hayrabolu|kalburabastı|laz\s*böreği|mozaik|(?<![\p{L}])(?:kola|fanta|gazoz|soda|elma(?!\s+dilim)|portakal|mandalina|muz|armut|çilek|kavun|karpuz|üzüm|kiraz|ekler|pasta|kek|lokma|burma)(?![\p{L}])/u;
 const REGIONAL_ACCOMPANIMENT_PATTERN =
   /pilav|makarna|erişte|spagetti|spaghetti|lazanya|börek|lavaş|pide|ekmek|patates|püre|kuskus|mantı|mücver|bulgur|keşkek|fettuc|penne|burgu|fiyonk/u;
 const REGIONAL_COLD_EXTRA_PATTERN = /yoğurt|cacık|haydari|ezme|tarator|borani|humus|şakşuka|meze|zeytinyağlı|^zyt\./u;
+const BARE_STARCH_SIDE_PATTERN =
+  /^(?:(?:pirinç|bulgur|şehriyeli|sebzeli|meyhane|iç)\s+)?pilavı?$|^makarna$|^spagetti$|^erişte$|^lavaş$/u;
 
 function isLikelySoup(name: string) {
   const lower = name.toLocaleLowerCase("tr-TR");
@@ -92,19 +93,59 @@ function cleanRawDish(dish: MealDish): { baseText: string; calorie: number | nul
   return { baseText, calorie };
 }
 
+function isTurkishToggleSlash(leftWord: string, rightWord: string): boolean {
+  const left = leftWord.normalize("NFC").toLocaleLowerCase("tr-TR");
+  const right = rightWord.normalize("NFC").toLocaleLowerCase("tr-TR");
+  const matchLeft = left.match(/^([\p{L}]{2,})(l[ıiuü]|s[ıiuü]z)$/u);
+  const matchRight = right.match(/^([\p{L}]{2,})(l[ıiuü]|s[ıiuü]z)$/u);
+  return Boolean(matchLeft && matchRight && matchLeft[1] === matchRight[1] && matchLeft[2] !== matchRight[2]);
+}
+
 function splitCleanItems(text: string): string[] {
-  const split = text.split(SOURCE_SPLIT_PATTERN).map((part) => part.trim()).filter(Boolean);
-  const raw = split.length > 0 ? split : (text ? [text] : []);
+  const parts: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(/\s*(?:\/|-)\s*/gu)) {
+    const idx = match.index ?? 0;
+    const sep = match[0];
+    if (sep.includes("/")) {
+      const before = text.slice(0, idx).match(/[\p{L}]+$/u)?.[0] ?? "";
+      const after = text.slice(idx + sep.length).match(/^[\p{L}]+/u)?.[0] ?? "";
+      if (before && after && isTurkishToggleSlash(before, after)) {
+        continue;
+      }
+    }
+    const piece = text.slice(start, idx).trim();
+    if (piece) parts.push(piece);
+    start = idx + sep.length;
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  const raw = parts.length > 0 ? parts : (text ? [text] : []);
   return raw.map(displayItem);
 }
 
-function classifyRegionalSide(
+function parseRegionalMains(baseText: string): string[] | null {
+  let rawMains: string[];
+  if (MAIN_CHOICE_PATTERN.test(baseText)) {
+    const split = baseText.split(MAIN_CHOICE_PATTERN).map((part) => part.trim()).filter(Boolean);
+    if (split.length === 0 || split.length > 2) return null;
+    rawMains = split;
+  } else if (baseText.includes("/")) {
+    const split = baseText.split(/\s*\/\s*/u).map((part) => part.trim()).filter(Boolean);
+    rawMains = split.length >= 1 && split.length <= 2 ? split : [baseText];
+  } else {
+    rawMains = [baseText];
+  }
+  const mains = rawMains.map(displayItem);
+  return mains.length > 0 && mains.every(Boolean) ? mains : null;
+}
+
+function classifyExplicitRegionalSide(
   baseText: string,
   items: string[],
   calorie: number | null,
-  rowIndex: number,
-): MealSide {
-  const lower = baseText.toLocaleLowerCase("tr-TR");
+): MealSide | null {
+  const lower = baseText.normalize("NFC").toLocaleLowerCase("tr-TR");
   let kind: MealSide["kind"];
   let label: string;
 
@@ -117,15 +158,28 @@ function classifyRegionalSide(
   } else if (REGIONAL_ACCOMPANIMENT_PATTERN.test(lower)) {
     kind = "accompaniment";
     label = ui.mealLabels.accompaniment;
-  } else if (rowIndex === 2 && !REGIONAL_COLD_EXTRA_PATTERN.test(lower)) {
-    kind = "accompaniment";
-    label = ui.mealLabels.accompaniment;
-  } else {
+  } else if (REGIONAL_COLD_EXTRA_PATTERN.test(lower)) {
     kind = "extras";
     label = ui.mealLabels.extras;
+  } else {
+    return null;
   }
 
   return { kind, label, name: displayItems(items), items, calorie };
+}
+
+function classifyRegionalSide(
+  baseText: string,
+  items: string[],
+  calorie: number | null,
+  rowIndex: number,
+): MealSide {
+  const explicit = classifyExplicitRegionalSide(baseText, items, calorie);
+  if (explicit) return explicit;
+  if (rowIndex === 2) {
+    return { kind: "accompaniment", label: ui.mealLabels.accompaniment, name: displayItems(items), items, calorie };
+  }
+  return { kind: "extras", label: ui.mealLabels.extras, name: displayItems(items), items, calorie };
 }
 
 function presentSourceDishes(dishes: readonly MealDish[]): MealPresentation {
@@ -150,56 +204,72 @@ function presentSourceDishes(dishes: readonly MealDish[]): MealPresentation {
 }
 
 function presentRegionalMeal(menu: MealMenu): MealPresentation | null {
-  if (menu.dishes.length < 4 || menu.dishes.length > 6 || menu.dishes.some((dish) => !dish.name.trim())) {
+  if (menu.dishes.length < 3 || menu.dishes.length > 6 || menu.dishes.some((dish) => !dish.name.trim())) {
     return null;
   }
   const cleaned = menu.dishes.map(cleanRawDish);
-  const [soup, main, row2, ...rest] = cleaned;
+  const hasSoupFirst = isLikelySoup(cleaned[0]!.baseText);
+  if (hasSoupFirst && menu.dishes.length < 4) {
+    return null;
+  }
+  if (!hasSoupFirst && menu.dishes.length > 5) {
+    return null;
+  }
 
-  if (!isLikelySoup(soup.baseText) || /VJT\.|\(\s*SEÇ/iu.test(soup.baseText)) return null;
+  let soup: { baseText: string; calorie: number | null } | null = null;
+  let main: { baseText: string; calorie: number | null };
+  let firstSide: { baseText: string; calorie: number | null };
+  let rest: Array<{ baseText: string; calorie: number | null }>;
+
+  if (hasSoupFirst) {
+    [soup, main, firstSide, ...rest] = cleaned;
+    if (/VJT\.|\(\s*SEÇ/iu.test(soup.baseText)) return null;
+  } else {
+    [main, firstSide, ...rest] = cleaned;
+    const mainLower = main.baseText.normalize("NFC").toLocaleLowerCase("tr-TR");
+    if (
+      REGIONAL_SALAD_PATTERN.test(mainLower) ||
+      REGIONAL_DESSERT_DRINK_PATTERN.test(mainLower) ||
+      REGIONAL_COLD_EXTRA_PATTERN.test(mainLower) ||
+      BARE_STARCH_SIDE_PATTERN.test(mainLower)
+    ) {
+      return null;
+    }
+  }
+
   if (/VJT\./iu.test(main.baseText)) return null;
-  if (/SEÇ/iu.test(row2.baseText) || (/VJT\./iu.test(row2.baseText) && !VEGETARIAN_PREFIX_PATTERN.test(row2.baseText))) {
+  if (/SEÇ/iu.test(firstSide.baseText) || (/VJT\./iu.test(firstSide.baseText) && !VEGETARIAN_PREFIX_PATTERN.test(firstSide.baseText))) {
     return null;
   }
   if (rest.some((dish) => /VJT\.|\(\s*SEÇ/iu.test(dish.baseText))) return null;
 
-  let rawMains: string[];
-  if (MAIN_CHOICE_PATTERN.test(main.baseText)) {
-    const split = main.baseText.split(MAIN_CHOICE_PATTERN).map((part) => part.trim()).filter(Boolean);
-    if (split.length === 0 || split.length > 2) return null;
-    rawMains = split;
-  } else if (main.baseText.includes("/")) {
-    const split = main.baseText.split(/\s*\/\s*/u).map((part) => part.trim()).filter(Boolean);
-    rawMains = split.length >= 1 && split.length <= 2 ? split : [main.baseText];
-  } else {
-    rawMains = [main.baseText];
-  }
-  const mains = rawMains.map(displayItem);
-  if (mains.length === 0 || mains.some((name) => !name)) return null;
-
-  const soupItems = splitCleanItems(soup.baseText);
-  if (soupItems.length === 0) return null;
+  const mains = parseRegionalMains(main.baseText);
+  if (!mains) return null;
 
   let vegetarian: MealDish | null = null;
   let sharedCalorie: MealDish | null = null;
-  const sides: MealSide[] = [
-    {
+  const sides: MealSide[] = [];
+
+  if (soup) {
+    const soupItems = splitCleanItems(soup.baseText);
+    if (soupItems.length === 0) return null;
+    sides.push({
       kind: "soup",
       label: ui.mealLabels.soup,
       name: displayItems(soupItems),
       items: soupItems,
       calorie: soup.calorie,
-    },
-  ];
+    });
+  }
 
-  if (VEGETARIAN_PREFIX_PATTERN.test(row2.baseText)) {
-    const vegBody = row2.baseText.replace(VEGETARIAN_PREFIX_PATTERN, "").trim();
+  if (VEGETARIAN_PREFIX_PATTERN.test(firstSide.baseText)) {
+    const vegBody = firstSide.baseText.replace(VEGETARIAN_PREFIX_PATTERN, "").trim();
     if (!vegBody) return null;
     const vegItems = splitCleanItems(vegBody);
     if (vegItems.length === 0 || vegItems.length > 2) return null;
     vegetarian = {
       name: vegItems[0],
-      calorie: vegItems.length === 1 ? row2.calorie : null,
+      calorie: vegItems.length === 1 ? firstSide.calorie : null,
     };
     const accompaniment = vegItems.slice(1);
     if (accompaniment.length > 0) {
@@ -210,21 +280,33 @@ function presentRegionalMeal(menu: MealMenu): MealPresentation | null {
         items: accompaniment,
         calorie: null,
       });
-      if (row2.calorie !== null) {
-        sharedCalorie = { name: vegBody, calorie: row2.calorie };
+      if (firstSide.calorie !== null) {
+        sharedCalorie = { name: vegBody, calorie: firstSide.calorie };
       }
     }
   } else {
-    const row2Items = splitCleanItems(row2.baseText);
-    if (row2Items.length === 0) return null;
-    sides.push(classifyRegionalSide(row2.baseText, row2Items, row2.calorie, 2));
+    const firstSideItems = splitCleanItems(firstSide.baseText);
+    if (firstSideItems.length === 0) return null;
+    if (hasSoupFirst) {
+      sides.push(classifyRegionalSide(firstSide.baseText, firstSideItems, firstSide.calorie, 2));
+    } else {
+      const explicitFirst = classifyExplicitRegionalSide(firstSide.baseText, firstSideItems, firstSide.calorie);
+      if (!explicitFirst) return null;
+      sides.push(explicitFirst);
+    }
   }
 
   for (let idx = 0; idx < rest.length; idx++) {
-    const row = rest[idx];
+    const row = rest[idx]!;
     const items = splitCleanItems(row.baseText);
     if (items.length === 0) return null;
-    sides.push(classifyRegionalSide(row.baseText, items, row.calorie, idx + 3));
+    if (hasSoupFirst) {
+      sides.push(classifyRegionalSide(row.baseText, items, row.calorie, idx + 3));
+    } else {
+      const explicitSide = classifyExplicitRegionalSide(row.baseText, items, row.calorie);
+      if (!explicitSide) return null;
+      sides.push(explicitSide);
+    }
   }
 
   return {

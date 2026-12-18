@@ -372,3 +372,85 @@ test("presentMeal 4–6 satırlı bölge menülerini İstanbul'la aynı iki böl
     ],
   }).kind).toBe("source");
 });
+
+test("presentMeal çorbasız Diyarbakır menüsünü, lı/sız piyaz ayrımını ve tatlı sınırlarını doğru işler", () => {
+  const diyarbakir = presentMeal({
+    date: "2026-12-18T00:00:00",
+    city: "DIYARBAKIR",
+    dishes: [
+      { name: "FIRINDA KUZU PİRZOLA", calorie: null },
+      { name: "BULGUR PİLAVI", calorie: null },
+      { name: "YOĞURT", calorie: null },
+      { name: "MEYVE-ELMA", calorie: null },
+    ],
+  });
+  expect(diyarbakir).toEqual({
+    kind: "structured",
+    mains: ["Fırında Kuzu Pirzola"],
+    mainCalorie: null,
+    vegetarian: null,
+    sharedCalorie: null,
+    sides: [
+      { kind: "accompaniment", label: "Yanına", name: "Bulgur Pilavı", items: ["Bulgur Pilavı"], calorie: null },
+      { kind: "extras", label: "Diğer seçenekler", name: "Yoğurt", items: ["Yoğurt"], calorie: null },
+      { kind: "dessert", label: "Tatlı / içecek", name: "Meyve · Elma", items: ["Meyve", "Elma"], calorie: null },
+    ],
+  });
+
+  const antalya = presentMeal({
+    date: "2026-12-18T00:00:00",
+    city: "ANTALYA",
+    dishes: [
+      { name: "MERCİMEK ÇORBA", calorie: null },
+      { name: "IZGARA KÖFTE", calorie: null },
+      { name: "ANTALYA USULÜ PİYAZ YUMURTALI/YUMURTASIZ", calorie: null },
+      { name: "AYRAN", calorie: null },
+      { name: "SARI BURMA", calorie: null },
+    ],
+  });
+  expect(antalya.kind).toBe("structured");
+  if (antalya.kind !== "structured") throw new Error("expected structured");
+  expect(antalya.sides.find((side) => side.kind === "salad")?.items).toEqual([
+    "Antalya Usulü Piyaz Yumurtalı/Yumurtasız",
+  ]);
+  expect(antalya.sides.filter((side) => side.kind === "dessert").map((side) => side.name)).toEqual([
+    "Ayran",
+    "Sarı Burma",
+  ]);
+
+  const boundaryMenu = presentMeal({
+    date: "2026-12-18T00:00:00",
+    city: "ANKARA",
+    dishes: [
+      { name: "TAVUK ÇORBA", calorie: null },
+      { name: "IZGARA KÖFTE", calorie: null },
+      { name: "KEŞKEK", calorie: null },
+      { name: "KUŞ ÜZÜMLÜ PİRİNÇ PİLAVI", calorie: null },
+      { name: "PORTAKALLI KEREVİZ", calorie: null },
+      { name: "ELMA DİLİM PATATES", calorie: null },
+    ],
+  });
+  expect(boundaryMenu.kind).toBe("structured");
+  if (boundaryMenu.kind !== "structured") throw new Error("expected structured");
+  expect(boundaryMenu.sides.map((side) => [side.kind, side.name])).toEqual([
+    ["soup", "Tavuk Çorba"],
+    ["accompaniment", "Keşkek"],
+    ["accompaniment", "Kuş Üzümlü Pirinç Pilavı"],
+    ["extras", "Portakallı Kereviz"],
+    ["accompaniment", "Elma Dilim Patates"],
+  ]);
+
+  const aysbergMenu = presentMeal({
+    date: "2026-12-18T00:00:00",
+    city: "ANKARA",
+    dishes: [
+      { name: "TAVUK ÇORBA", calorie: null },
+      { name: "ETLİ BEZELYE", calorie: null },
+      { name: "PİRİNÇ PİLAVI", calorie: null },
+      { name: "AYSBERG", calorie: null },
+    ],
+  });
+  expect(aysbergMenu.kind).toBe("structured");
+  if (aysbergMenu.kind !== "structured") throw new Error("expected structured");
+  expect(aysbergMenu.sides.find((side) => side.kind === "salad")?.items).toEqual(["Aysberg"]);
+});
