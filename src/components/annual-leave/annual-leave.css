@@ -1071,6 +1071,7 @@
 }
 
 .annual-leave-year-strip {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1102,8 +1103,15 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(22px, 1fr));
   gap: 4px;
-  flex: 1 1 280px;
+  flex: 1 1 308px;
   max-width: 440px;
+}
+
+/* 12 ay × 22 px ve 11 aralık × 4 px. */
+@container (width < 308px) {
+  .annual-leave-month-strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .annual-leave-month-cell {

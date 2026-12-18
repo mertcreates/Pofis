@@ -58,46 +58,6 @@
 .pofi-room-modal .app-modal-body {
   padding: 16px 16px max(24px, env(safe-area-inset-bottom));
 }
-.pofi-room-modal .app-modal-body::before,
-.pofi-room-modal .app-modal-body::after {
-  content: "";
-  display: block;
-  position: sticky;
-  block-size: 0.75rem;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 180ms ease-out;
-}
-.pofi-room-modal .app-modal-body::before {
-  inset-block-start: 0;
-  margin-block-end: -0.75rem;
-  background: radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--ink) 14%, transparent), transparent);
-}
-.pofi-room-modal .app-modal-body::after {
-  inset-block-end: 0;
-  margin-block-start: -0.75rem;
-  background: radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--ink) 14%, transparent), transparent);
-}
-@supports (animation-timeline: scroll()) {
-  .pofi-room-modal .app-modal-body::before,
-  .pofi-room-modal .app-modal-body::after {
-    animation: pofi-scroll-shadow linear both;
-    animation-timeline: scroll();
-  }
-  .pofi-room-modal .app-modal-body::before {
-    animation-range: 0 2rem;
-  }
-  .pofi-room-modal .app-modal-body::after {
-    animation-direction: reverse;
-    animation-range: calc(100% - 2rem) 100%;
-  }
-}
-@keyframes pofi-scroll-shadow {
-  to {
-    opacity: 1;
-  }
-}
 .pofi-room-welcome {
   display: flex;
   flex-direction: column;

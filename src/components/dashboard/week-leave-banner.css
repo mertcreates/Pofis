@@ -2,8 +2,18 @@
   margin-bottom: 16px;
 }
 
+.week-leave-banner button.week-leave-conflict-btn,
+.week-leave-banner button.week-leave-plan-link {
+  line-height: 1.4;
+}
+
 .week-leave-banner--conflict .inline-notice {
   margin-bottom: 0;
+}
+
+/* İlk satırı ve simgeyi eylem yüksekliğinde aynı merkezde tut. */
+.week-leave-banner--conflict .inline-notice:has(.week-leave-conflict-actions) {
+  --notice-line: max(1lh, var(--control-sm));
 }
 
 .week-leave-banner--conflict .inline-notice > div {
@@ -20,6 +30,7 @@
 
 .week-leave-conflict-text {
   min-width: 0;
+  padding-block: calc((var(--notice-line, 1lh) - 1lh) / 2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -28,7 +39,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .week-leave-banner button.week-leave-conflict-btn {

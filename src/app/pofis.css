@@ -33,12 +33,18 @@
 .loading-state p {
   margin: 0;
 }
-.metrics {
+.dashboard {
+  --dashboard-gap: 16px;
+}
+.metrics,
+.middle-grid {
   display: grid;
+  gap: var(--dashboard-gap);
+  margin-bottom: var(--dashboard-gap);
+}
+.metrics {
   align-items: start;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
 }
 .metrics.metrics-today { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .metrics-today .duration-seconds { display: inline; }
@@ -75,10 +81,7 @@
 }
 .metric-value { margin-bottom: 12px; }
 .middle-grid {
-  display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
-  gap: 16px;
-  margin-bottom: 16px;
 }
 .middle-grid > * {
   min-width: 0;
@@ -179,7 +182,7 @@
   font-size: 12px;
   color: var(--secondary);
   background: var(--surface-subtle);
-  padding: 8px 12px;
+  padding: 4px 12px;
   border-radius: var(--radius-control);
   white-space: nowrap;
 }
@@ -1190,10 +1193,8 @@ body {
   .middle-grid {
     grid-template-columns: 1fr;
   }
-  .progress-panel,
-  .pofi-panel,
-  .chart-panel {
-    padding: 16px;
+  .dashboard {
+    --panel-padding: 16px;
   }
   .pofi-panel {
     min-height: 0;
@@ -1337,9 +1338,11 @@ body {
   }
 }
 @media (max-width: 520px) {
+  .dashboard {
+    --dashboard-gap: 8px;
+  }
   .metrics {
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
   }
   .metric {
     padding: 16px 12px;
@@ -1360,10 +1363,6 @@ body {
   .duration-seconds {
     display: block;
     font-size: 12px;
-  }
-  .middle-grid {
-    gap: 8px;
-    margin-bottom: 8px;
   }
   .progress-panel {
     min-height: 260px;
